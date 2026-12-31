@@ -1,0 +1,22 @@
+X:1
+T:The King of the Faeries
+C:Traditional (Ireland)
+S:Irish traditional set dance
+%%oca:title_de Der Feenkönig
+%%oca:arranger OcFlow
+%%oca:genre Folk song
+%%oca:firstbar 1
+%%oca:tip **Start slowly** (60 %) and keep the eighths even.
+%%oca:tip_de **Langsam beginnen** (60 %), die Achtel gleichmäßig.
+%%oca:tip The B natural in the **second part** is a new fingering: practise those bars alone.
+%%oca:tip_de Das H im **zweiten Teil** ist ein neuer Griff: diese Takte einzeln üben.
+M:4/4
+L:1/8
+Q:1/4=120
+K:Dm
+A2 |: DCDE FEFG | A2A2 F3G | A2D2 DEFD | EFED C3A |
+DCDE FEFG | AGFA c3B | A2D2 FEDC |1 D2DC D2A2 :|2 D2DC D4 ||
+d2d2 Acde | fgfe d3e | d2A2 AGA=B | cdc=B ABcA |
+d2d2 Acde | fgfe dedc | Acdf edce | d2dc d3e |
+f2fd e2ec | dcA=B c3d | cAGE FGA=B | cAGE FEDC |
+A2D2 DEFG | A2d2 dcde | d2A2 AGFE | D2DC D4 |]

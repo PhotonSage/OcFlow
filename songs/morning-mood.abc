@@ -1,0 +1,20 @@
+X:1
+T:Morning Mood
+C:Edvard Grieg
+S:Peer Gynt, Op. 23 (theme, simplified)
+%%oca:arranger OcFlow
+%%oca:year 1875
+%%oca:title_de Morgenstimmung
+%%oca:genre Classical
+%%oca:firstbar 1
+%%oca:tip_de **Fließend:** die Achtel wie Wellen, ohne Akzente.
+%%oca:tip **Flowing:** play the eighths like waves, no accents.
+%%oca:tip_de **Sechzehntel** erst langsam üben.
+%%oca:tip Practise the **sixteenths** slowly first.
+M:6/8
+L:1/8
+Q:1/4=80
+K:C
+GED CDE | GED CD/E/D/E/ | GEG AEA | GED C3 |
+dBA GAB | dBA GA/B/A/B/ | dBd eBe | dBA G3 |
+GED CDE | GED CD/E/D/E/ | GEG AEA | GED C3- | C6 |]
