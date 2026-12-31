@@ -5,6 +5,7 @@ The version number lives in `VERSION`.
 
 ## 0.2.0 – first public version
 
+- Phones: scrolling while a song plays no longer stops it
 - Sheet music with playback, moving cursor, loop, note selection, count-in, metronome, ornaments and tempo control
 - Fingering diagrams for 12-hole ocarinas and 6-hole pendants; transposing to your instrument
 - Follow mode: the song moves on when you play the right note

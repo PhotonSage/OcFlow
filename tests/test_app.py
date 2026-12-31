@@ -296,6 +296,27 @@ with sync_playwright() as p:
             hint = cal.evaluate("$('t_mic').className") == "warn"
             check(f"calibration via microphone, {label} signal", saved == want and hint == (not want))
             mic.close()
+    # --- phone: scrolling with a finger must not stop playback; a tap still moves the cursor ---
+    phone = browser.new_context(viewport={"width": 390, "height": 700}, has_touch=True, is_mobile=True).new_page()
+    phone.goto(URL)
+    phone.evaluate("loadSong(SONGS.findIndex(s=>s.title==='Ornament Study'))")
+    phone.evaluate("$('under').checked=true;$('under').onchange()")  # fingerings under the notes: a page long enough to scroll
+    phone.click("#play")
+    phone.wait_for_timeout(400)
+    box = phone.locator("#score .hit").nth(6).bounding_box()
+    x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+    cdp = phone.context.new_cdp_session(phone)
+    finger = lambda kind, pts: cdp.send("Input.dispatchTouchEvent", {"type": kind, "touchPoints": pts})
+    finger("touchStart", [{"x": x, "y": y}])
+    for i in range(1, 21):
+        finger("touchMove", [{"x": x + i, "y": y - 12 * i}]); phone.wait_for_timeout(16)
+    finger("touchEnd", [])
+    phone.wait_for_timeout(600)
+    check("phone: scrolling keeps the song playing", phone.evaluate("playing&&scrollY>50"))
+    phone.evaluate("scrollTo(0,0)"); phone.click("#play")
+    box = phone.locator("#score .hit").nth(3).bounding_box()
+    phone.touchscreen.tap(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+    check("phone: a tap on a note moves the cursor", phone.evaluate("curNote()") == 3)
     browser.close()
 
 print(f"\n{len(FAILED)} failed: {FAILED}" if FAILED else "\nAll tests passed.")

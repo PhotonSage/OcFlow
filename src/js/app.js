@@ -109,14 +109,21 @@ function mark(){rects.forEach((r,i)=>r.classList.toggle("sel",!!sel&&i>=sel[0]&&
 let drag=null;
 const at=e=>{const h=document.elementsFromPoint(e.clientX,e.clientY).find(x=>x.classList.contains("hit"));return h?+h.dataset.i:null};
 $("score").addEventListener("pointerdown",e=>{const knob=e.target.classList.contains("knob"),i=knob?curNote():at(e);if(i===null)return;
+ // A finger may only want to scroll: act once it is clear that it is a tap or a sideways drag
+ if(e.pointerType==="touch"&&!knob){drag={mode:"note",from:i,moved:false,was:false,touch:{x:e.clientX,y:e.clientY}};return}
  const was=playing;if(was)stop();
  if(e.shiftKey&&!knob){setSel(curNote(),i);drag={mode:"done",was};return}
  drag={mode:knob?"cursor":"note",from:i,moved:false,was};e.preventDefault()});
 addEventListener("pointermove",e=>{if(!drag||drag.mode=="done")return;const i=at(e);if(i===null)return;
+ const t=drag.touch;
+ if(t){const dx=Math.abs(e.clientX-t.x);if(dx<20||dx<Math.abs(e.clientY-t.y))return;drag.touch=null;drag.was=playing;if(playing)stop()}
  if(drag.mode=="cursor")setCursor(i);else if(i!==drag.from||drag.moved){drag.moved=true;setSel(drag.from,i)}});
-addEventListener("pointerup",()=>{if(!drag)return;if(drag.mode=="note"){if(drag.moved){pos=0;mark()}else setCursor(drag.from)}
+addEventListener("pointerup",()=>{if(!drag)return;if(drag.touch){drag.was=playing;if(playing)stop()}if(drag.mode=="note"){if(drag.moved){pos=0;mark()}else setCursor(drag.from)}
  const was=drag.was;drag=null;if(was)start(false)});
-addEventListener("pointercancel",()=>drag=null);
+// The browser took over (scrolling): leave playback alone, or resume it
+addEventListener("pointercancel",()=>{const was=drag&&drag.was;drag=null;if(was)start(false)});
+// While the user scrolls, playback does not pull the page back
+let scrolledAt=-1e9;for(const type of["touchmove","wheel"])addEventListener(type,()=>scrolledAt=performance.now(),{passive:true});
 $("score").addEventListener("dblclick",e=>{const i=at(e);if(i===null)return;const b=flat[i].bar,a=flat.indexOf(bars[b][0]);const was=playing;stop();setSel(a,a+bars[b].length-1);pos=0;mark();if(was)start(false)});
 function tone(f,t,dur,vol,type){const o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=f;o.type=type||"sine";
  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.02);g.gain.setValueAtTime(vol,t+Math.max(.025,dur-.05));g.gain.linearRampToValueAtTime(0,t+dur);
@@ -176,7 +183,7 @@ function start(countIn=$("cnt").checked){if(wm)waitStop();stop();ctx=ctx||new(wi
  let last=null;(function draw(){const t=ctx.currentTime;while(events.length&&events[0].e<t)events.shift();
   const ev=events.length&&events[0].s<=t?events[0]:null,el=ev?ev.el:null;
   if(el!==last){last&&last.classList.remove("now");if(el){el.classList.add("now");pos=ev.pos;drawCursor();if(ev.m!==null)lit(ev.m);const r=el.getBoundingClientRect();
-    if(r.top<$("transport").offsetHeight+20||r.bottom>innerHeight-40-$("bottom").offsetHeight)scrollBy({top:r.top-innerHeight/2,behavior:"smooth"})}last=el}
+    if(performance.now()-scrolledAt>3000&&(r.top<$("transport").offsetHeight+20||r.bottom>innerHeight-40-$("bottom").offsetHeight))scrollBy({top:r.top-innerHeight/2,behavior:"smooth"})}last=el}
   if(playing)raf=requestAnimationFrame(draw)})()}
 function stop(){if(typeof waitStop==="function"&&wm&&wm.done!==undefined)waitStop();playing=false;awake();clearInterval(timer);cancelAnimationFrame(raf);events=[];master&&master.disconnect();
  els.forEach(e=>e.classList.remove("now"));setBtn($("play"),"play")}
