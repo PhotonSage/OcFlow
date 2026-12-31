@@ -248,6 +248,18 @@ with sync_playwright() as p:
         print("     " + x)
     check("songs/: no warnings, complete bars, in range, lyrics fit", not problems)
 
+    # --- which song opens ---
+    first = browser.new_context().new_page()
+    first.goto(build(out=ROOT / "dist" / "public.html").as_uri())
+    want = "The River Is Flowing"
+    has = first.evaluate("t=>SONGS.some(s=>s.title===t)", want)
+    check("first visit opens the default song", first.evaluate("cur.title") == (want if has else first.evaluate("SONGS[0].title")))
+    first.evaluate("loadSong(SONGS.length-1)")
+    last = first.evaluate("cur.title")
+    first.reload()
+    check("later visits open the last song", first.evaluate("cur.title") == last)
+    first.context.close()
+
     # --- private songs and favourites stay out of the public build ---
     with tempfile.TemporaryDirectory() as tmp:
         tmp = pathlib.Path(tmp)
