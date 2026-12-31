@@ -1,0 +1,88 @@
+/* Song format: ABC notation with extra %%oca: lines (see docs/SONGFORMAT.md) */
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+// Tips: escape everything, allow only **bold**
+const tipHtml=s=>esc(s).replace(/\*\*(.+?)\*\*/g,"<b>$1</b>");
+const range=(a,b)=>Array.from({length:Math.max(0,b-a+1)},(_,i)=>a+i);
+const splitTunes=text=>String(text).replace(/^\uFEFF/gm,"").replace(/\r\n?/g,"\n").split(/\n(?=X:)/).filter(t=>/(^|\n)K:/.test(t)).map(t=>t.trim()+"\n");
+
+function parseSong(text){
+ const s={title:"",artist:"",composer:"",arranger:"",year:"",genre:"",source:"",tips:[],tips_de:[],title_de:"",tempo:90,swing:false,firstBar:1,order:null,text};
+ const head=[],body=[];let inBody=false,L=false,M="4/4";
+ for(const line of text.split("\n")){let m;
+  if(m=line.match(/^%%oca:(\w+)\s*(.*)$/)){const[,k,v]=m;
+   if(k=="tip")s.tips.push(v);else if(k=="tip_de")s.tips_de.push(v);else if(k=="swing")s.swing=v!="0";else if(k=="firstbar")s.firstBar=+v||0;
+   else if(k=="order")s.order=v.trim();else if(["artist","composer","arranger","year","genre","source","title_de","level"].includes(k))s[k]=v.trim();continue}
+  if(!inBody){
+   if(m=line.match(/^T:\s*(.*)/)){s.title=s.title||m[1].trim();continue}
+   if(m=line.match(/^C:\s*(.*)/)){s.composer=m[1].trim();continue}
+   if(m=line.match(/^S:\s*(.*)/)){s.source=m[1].trim();continue}
+   if(m=line.match(/^Q:\s*(?:(\d+)\/(\d+)\s*=\s*)?(\d+)/)){s.tempo=Math.max(40,Math.min(140,Math.round(m[3]*(m[1]?4*m[1]/m[2]:1))));continue}
+   if(line.startsWith("X:")||line.startsWith("%"))continue;
+   if(line.startsWith("M:"))M=line.slice(2).trim();
+   if(line.startsWith("L:"))L=true;
+   head.push(line);if(line.startsWith("K:"))inBody=true;
+  }else body.push(line)}
+ if(!inBody)throw new Error(T("The K: (key) line is missing."));
+ s.title=s.title||T("Untitled");s.artist=s.artist||s.composer||T("Unknown");
+ // Without L: the ABC standard says 1/16 for meters below 3/4, otherwise 1/8
+ const q=M.match(/^(\d+)\/(\d+)/);if(!L)head.unshift(q&&q[1]/q[2]<.75?"L:1/16":"L:1/8");
+ s.abc=["X:1",...head,...body].join("\n").trimEnd()+"\n";
+ const f=M=="C"?[4,4]:M=="C|"?[2,2]:(M.match(/^(\d+)\/(\d+)/)||[0,4,4]).slice(1).map(Number);
+ s.meter=f[0]*4/f[1];s.sig=f[1]==4?null:M;s.meterText=M=="C"?"4/4":M;
+ return s}
+
+// Notes of a piece bar by bar, straight from the notation library's parser
+function readBars(abc){
+ const tune=ABCJS.parseOnly(abc)[0],bars=[];
+ const SEMI=[0,2,4,5,7,9,11],ACC={sharp:1,flat:-1,natural:0,dblsharp:2,dblflat:-2};
+ const mod=(x,n)=>((x%n)+n)%n;
+ let key={},acc={},cur=[],depth=0,fac=1,repeat=false,ending=0;
+ const keyOf=k=>{const o={};for(const a of k.accidentals||[])o["cdefgab".indexOf(a.note.toLowerCase())]=ACC[a.acc];return o};
+ const midi=(step,a)=>60+12*Math.floor(step/7)+SEMI[mod(step,7)]+a;
+ const close=(endRepeat)=>{if(cur.length){cur.startRepeat=repeat;cur.endRepeat=endRepeat;cur.ending=ending;bars.push(cur);cur=[];repeat=false}
+  else if(endRepeat&&bars.length)bars[bars.length-1].endRepeat=true};
+ for(const line of tune.lines)for(const st of (line.staff||[]).slice(0,1)){
+  if(st.key)key=keyOf(st.key);
+  for(const e of st.voices[0]){
+   if(e.el_type=="key"){key=keyOf(e);continue}
+   if(e.el_type=="bar"){const right=e.type=="bar_right_repeat"||e.type=="bar_dbl_repeat";close(right);acc={};
+    if(e.type=="bar_left_repeat"||e.type=="bar_dbl_repeat")repeat=true;
+    if(e.startEnding)ending=parseInt(e.startEnding)||0;else if(e.endEnding||right)ending=0;continue}
+   if(e.el_type!="note")continue;
+   if(e.startTriplet)fac=e.tripletMultiplier;
+   const p=e.pitches&&e.pitches[e.pitches.length-1];
+   const n={d:e.duration*4*fac,midi:null,up:null,tie:false,slur:false,trill:(e.decoration||[]).some(d=>d=="trill"||d=="trillh")};
+   // Further ornaments: mordent (down), upper mordent (up), turn, staccato, fermata, grace note
+   const deco=e.decoration||[],has=(...x)=>x.some(y=>deco.includes(y));
+   n.orn=has("mordent","lowermordent")?"mordent":has("uppermordent","pralltriller")?"prall":has("turn")?"turn":null;
+   n.staccato=has("staccato");n.fermata=has("fermata");n.grace=[];
+   if(p){const st7=mod(p.pitch,7);
+    if(p.accidental)acc[p.pitch]=ACC[p.accidental]??0;
+    n.midi=midi(p.pitch,p.pitch in acc?acc[p.pitch]:key[st7]||0);
+    const near=s=>midi(s,s in acc?acc[s]:key[mod(s,7)]||0);
+    if(n.trill||n.orn){n.up=near(p.pitch+1);n.lo=near(p.pitch-1)}
+    n.grace=(e.gracenotes||[]).map(g=>midi(g.pitch,g.accidental?ACC[g.accidental]??0:g.pitch in acc?acc[g.pitch]:key[mod(g.pitch,7)]||0));
+    n.tie=!!p.startTie;depth+=(p.startSlur||[]).length}
+   depth+=(e.startSlur||[]).length;
+   depth=Math.max(0,depth-(p&&p.endSlur||[]).length-(e.endSlur||[]).length);
+   n.slur=depth>0;cur.push(n);
+   if(e.endTriplet)fac=1}}
+ close(false);
+ return{bars,warnings:(tune.warnings||[]).map(w=>w.replace(/<[^>]+>/g,""))}}
+
+// Indexes of bars with a wrong length (pickup and last bar excluded). A bar split by a repeat sign is fine.
+function wrongBars(bars,meter){const len=b=>b.reduce((s,n)=>s+n.d,0),full=x=>Math.abs(x-meter)<.01;
+ const split=i=>i>=0&&i+1<bars.length&&bars[i].endRepeat&&full(len(bars[i])+len(bars[i+1]));
+ return bars.map((b,i)=>i).filter(i=>i>0&&i<bars.length-1&&!full(len(bars[i]))&&!split(i)&&!split(i-1))}
+// Play order: %%oca:order "a-b,c" (bars from 0), otherwise from repeat signs
+function playOrder(bars,order){
+ if(order){const list=order.split(",").flatMap(x=>{const[a,b=a]=x.split("-").map(Number);return range(Math.max(0,a||0),Math.min(bars.length-1,b))}).slice(0,5000);if(list.length)return list}
+ const out=[];let i=0,from=0,pass=1;
+ while(i<bars.length&&out.length<5000){const b=bars[i];
+  if(b.startRepeat&&from!==i&&i>from){from=i;pass=1}
+  if(b.ending&&b.ending!==pass){i++;continue}
+  out.push(i);
+  if(b.endRepeat&&pass==1){pass=2;i=from;continue}
+  if(b.endRepeat){pass=1;from=i+1}
+  i++}
+ return out}

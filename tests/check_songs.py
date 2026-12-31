@@ -1,0 +1,55 @@
+#!/usr/bin/env python3
+"""Checks song files and names what is wrong with each.
+
+  python tests/check_songs.py            # the public songs in songs/
+  python tests/check_songs.py private    # your own songs
+"""
+import pathlib, sys
+
+from playwright.sync_api import sync_playwright
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+
+CHECK = r"""text=>{const out=[];
+ for(const tune of splitTunes(text)){const s=parseSong(tune),r=readBars(s.abc),say=m=>out.push(s.title+": "+m);
+  r.warnings.forEach(w=>say("ABC warning: "+w));
+  if(!r.bars.some(b=>b.some(n=>n.midi!==null))){say("no notes");continue}
+  wrongBars(r.bars,s.meter).forEach(i=>say("wrong length in bar "+(i+s.firstBar)));
+  const high=r.bars.flat().filter(n=>n.midi!==null&&(n.midi<57||n.midi>79)).length;
+  if(high)say(high+" notes outside the 12-hole ocarina (low A to high G)");
+  // lyrics: a w: line must not have more syllables than the music line above it has notes
+  let notes=0,row=0;
+  for(const line of s.abc.slice(s.abc.search(/^K:/m)).split("\n").slice(1)){
+   if(/^w:/.test(line)){const n=line.slice(2).trim().replace(/\\-/g,"~").split(/\s+|(?<=-)/).filter(x=>x&&x!=="|").length;
+    if(n>notes)say("music line "+row+": "+n+" syllables for "+notes+" notes")}
+   else if(!/^([A-Za-z]:|%)/.test(line)){row++;
+    notes=(line.replace(/![^!]*!|"[^"]*"|\{[^}]*\}|\[[A-Z]:[^\]]*\]/g,"").match(/[A-Ga-g]/g)||[]).length}}}
+ return out}"""
+
+
+def check_folder(page, folder):
+    """page must show a built app. Returns a list of problems."""
+    problems = []
+    for f in sorted(pathlib.Path(folder).glob("*.abc")):
+        try:
+            found = page.evaluate(CHECK, f.read_text(encoding="utf-8-sig"))
+        except Exception as e:  # a broken file must not stop the others
+            found = [str(e).splitlines()[0]]
+        problems += [f"{f.name}: {x}" for x in found]
+    return problems
+
+
+if __name__ == "__main__":
+    sys.path.insert(0, str(ROOT))
+    from build import build  # noqa: E402
+
+    folder = ROOT / (sys.argv[1] if len(sys.argv) > 1 else "songs")
+    url = build(out=ROOT / "dist" / "check.html", songs_dir=ROOT / "tests" / "fixtures").as_uri()
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        page = browser.new_page()
+        page.goto(url)
+        problems = check_folder(page, folder)
+        browser.close()
+    print("\n".join(problems) or f"All songs in {folder.name}/ look fine.")
+    sys.exit(1 if problems else 0)

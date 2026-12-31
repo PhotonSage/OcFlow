@@ -1,0 +1,7 @@
+# build output
+dist/
+public/
+__pycache__/
+# your own songs: whatever must not be published goes here
+private/
+.venv/

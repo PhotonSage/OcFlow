@@ -1,0 +1,2 @@
+# Only needed for the tests; building the app needs nothing but Python
+playwright==1.63.0

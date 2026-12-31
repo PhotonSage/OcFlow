@@ -1,0 +1,79 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Build app",
+      "type": "process",
+      "command": "${command:python.interpreterPath}",
+      "args": [
+        "build.py",
+        "--open"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": [],
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      }
+    },
+    {
+      "label": "Build app with my private songs",
+      "type": "process",
+      "command": "${command:python.interpreterPath}",
+      "args": [
+        "build.py",
+        "--extra",
+        "private",
+        "--open"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": [],
+      "group": "build"
+    },
+    {
+      "label": "Check songs",
+      "type": "process",
+      "command": "${command:python.interpreterPath}",
+      "args": [
+        "tests/check_songs.py"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Check my private songs",
+      "type": "process",
+      "command": "${command:python.interpreterPath}",
+      "args": [
+        "tests/check_songs.py",
+        "private"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Run all tests",
+      "type": "process",
+      "command": "${command:python.interpreterPath}",
+      "args": [
+        "tests/test_app.py"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": [],
+      "group": {
+        "kind": "test",
+        "isDefault": true
+      }
+    }
+  ]
+}

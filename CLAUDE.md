@@ -1,0 +1,19 @@
+# OcFlow – notes for Claude
+
+Practice app for the 12-hole and 6-hole ocarina. The result is a single offline HTML file (`python3 build.py`).
+
+- Modules in `src/js/` are concatenated into one script in the order `ORDER` (build.py): no import/export.
+  `main.js` starts last.
+- `abc.js` format and parser · `app.js` sheet, playback, fingerings · `library.js` · `editor.js` · `theme.js` · `ui.js` ·
+  `pitch.js` (pitch detection, pure) · `tuner.js`, `cal.js`, `wait.js` (microphone features)
+- Always read notes from `ABCJS.parseOnly`, not with your own regular expressions.
+- Everything from song files is untrusted input: pass it through `esc()` / `tipHtml()` before `innerHTML`.
+- No runtime dependencies; the app must work offline via `file://`.
+- Only free songs in `songs/`. `private/` is never committed and never used in tests.
+- Run `python3 tests/test_app.py` before every commit.
+- English everywhere. UI strings are `T("English text")` or fixed text in index.html, with German in `i18n.js`.
+- For visible changes update `CHANGELOG.md` and `VERSION`.
+
+## Layout notes
+- `record.js`: play a song in (microphone to ABC).
+- Behaviour tests use `tests/fixtures/`, never `songs/`; `tests/check_songs.py` validates song folders.

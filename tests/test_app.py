@@ -1,0 +1,302 @@
+#!/usr/bin/env python3
+"""End-to-end tests of the built app. Needs: pip install playwright && playwright install chromium
+Run: python3 tests/test_app.py"""
+import math, pathlib, re, shutil, struct, sys, tempfile, wave
+
+from playwright.sync_api import sync_playwright
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from build import build  # noqa: E402
+sys.path.insert(0, str(ROOT / "tests"))
+from check_songs import check_folder  # noqa: E402
+
+# The behaviour tests use their own fixed songs, so that songs/ can be changed freely
+URL = build(out=ROOT / "dist" / "test.html", songs_dir=ROOT / "tests" / "fixtures").as_uri()
+FAILED = []
+
+
+def check(name, cond):
+    print(("ok   " if cond else "FAIL ") + name)
+    if not cond:
+        FAILED.append(name)
+
+
+def melody_wav(path, notes, octave, bpm=90, rate=48000):
+    """A synthetic ocarina: sine tones (fingered MIDI number, beats) with short gaps.
+    octave is the sounding pitch of fingered C4 as set in the instrument menu."""
+    data = [0.0] * rate
+    for midi, beats in notes:
+        freq, n = 440 * 2 ** ((midi + octave - 69) / 12), int((beats * 60 / bpm - 0.06) * rate)
+        data += [0.4 * min(1, i / 900, (n - i) / 900) * math.sin(2 * math.pi * freq * i / rate) for i in range(n)]
+        data += [0.0] * int(0.06 * rate)
+    data += [0.0] * (rate * 8)
+    with wave.open(str(path), "wb") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(rate)
+        w.writeframes(b"".join(struct.pack("<h", int(x * 32767)) for x in data))
+
+
+with sync_playwright() as p:
+    browser = p.chromium.launch()
+    errors = []
+    page = browser.new_page(viewport={"width": 1200, "height": 900}, locale="en-US")
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.on("console", lambda m: m.type == "error" and errors.append(m.text))
+    page.on("dialog", lambda d: d.accept())
+    page.goto(URL)
+    count = page.evaluate("SONGS.length")
+    check("free songs loaded", count >= 4)
+    check("every note has an element in the sheet", page.evaluate(
+        "SONGS.every((s,i)=>{loadSong(i);return flat.length>0&&flat.every(n=>n.el)&&els.length===flat.length})"))
+    check("all bars of all songs are complete", page.evaluate(
+        "SONGS.every(s=>{const b=readBars(s.abc).bars;return b.slice(1,-1).every(x=>Math.abs(barLen(x)-s.meter)<.01)})"))
+    check("the editor does not change notes", page.evaluate("""SONGS.every(s=>{openEditor(s);const t=parseSong(editorText());$('editor').close();
+        const f=x=>{const b=readBars(x.abc).bars;return JSON.stringify([b,playOrder(b,x.order),x.tempo,x.tips])};return f(s)===f(t)})"""))
+    check("repeat with 1st/2nd ending", page.evaluate("""(()=>{const b=readBars('X:1\\nM:4/4\\nL:1/4\\nK:G\\n|: CDEF |1 G4 :|2 A4 |]\\n').bars;
+        return JSON.stringify([playOrder(b),b[0].map(n=>n.midi)])})()""") == "[[0,1,0,2],[60,62,64,66]]")
+    evil = "X:1\nT:<img src=x onerror=window.pwned=1>\nC:<b>x</b>\n%%oca:tip <script>window.pwned=1</script>\nM:4/4\nL:1/4\nK:C\nCDEF|\n"
+    check("import works", page.evaluate("t=>addSongs(t)", evil) == 1)
+    check("song files cannot inject HTML", page.evaluate("!window.pwned && !document.querySelector('main img, #tips img')"))
+    page.reload()
+    check("own songs survive a reload", page.evaluate("SONGS.length") == count + 1)
+    bad = "X:1\nT:Bad keys\n%%oca:tips x\n%%oca:text x\n%%oca:meter x\n%%oca:order 0-300000000\nK:C\nCDEF|\n"
+    page.evaluate("t=>addSongs(t)", bad)
+    page.reload()
+    check("hostile song file cannot break the app", page.evaluate("SONGS.some(s=>s.title==='Bad keys'&&Array.isArray(s.tips)&&playOrder(readBars(s.abc).bars,s.order).length===1)"))
+    page.evaluate("saveTexts(userTexts().filter(t=>!t.includes('Bad keys')));loadLibrary();loadSong(0)")
+    n = page.evaluate("userTexts().length")
+    page.evaluate("addSongs(BUILTIN.join('\\n'))")
+    check("importing a backup does not copy built-in songs", page.evaluate("userTexts().length") == n)
+    check("all built-in songs fit the 12-hole ocarina", page.evaluate(
+        "SONGS.filter(s=>!s.user).every(s=>readBars(s.abc).bars.flat().every(n=>n.midi===null||n.midi>=57&&n.midi<=79))"))
+    check("built-in songs: no warnings, complete bars, nothing out of range in the original key", page.evaluate(
+        "SONGS.filter(s=>!s.user).every(s=>{const r=readBars(s.abc);return !r.warnings.length&&r.bars.slice(1,-1).every(b=>Math.abs(barLen(b)-s.meter)<.01)&&r.bars.flat().every(n=>n.midi===null||n.midi>=57&&n.midi<=79)})"))
+    r = page.evaluate("""(()=>{loadSong(1);transpose(2);$('bpm').value=60;$('bpm').oninput();loadSong(0);loadSong(1);const a=[trans,+$('bpm').value];
+        transpose(0);$('pct').onclick();a.push(+$('bpm').value===cur.tempo);return a})()""")
+    check("transposition and tempo are remembered per song", r == [2, 60, True])
+    check("nonsense is rejected", page.evaluate("addSongs('hallo')") == 0)
+    # Note test: detection with synthetic signals, scoring with given frequencies
+    check("pitch accurate to 3 cents", page.evaluate("""[44100,48000].every(sr=>[165,330,392,523.25,880,1175,1760,2349].every(f=>{
+        const b=Float32Array.from({length:4096},(_,i)=>.3*Math.sin(2*Math.PI*f*i/sr)+.06*Math.sin(4*Math.PI*f*i/sr)+.01*Math.sin(i*i));
+        const g=detectPitch(b,sr);return g&&Math.abs(1200*Math.log2(g/f))<3}))"""))
+    check("silence and noise give no pitch", page.evaluate("""(()=>{let s=1;const n=Float32Array.from({length:4096},()=>{s=(s*16807)%2147483647;return (s/2147483647-.5)*.3});
+        return detectPitch(new Float32Array(4096),48000)===null&&detectPitch(n,48000)===null})()"""))
+    res = page.evaluate("""(()=>{$('test').click();tm={mode:'measure',running:true,queue:[60,62,64],i:0,results:[],recent:[],quiet:0};newNote();
+        const play=(m,c)=>{for(let k=0;k<40;k++)tunerStep(freqOf(m)*2**(c/1200),.05);for(let k=0;k<10;k++)tunerStep(null,.05)};
+        play(60,3);play(62,-30);play(67,0);return {r:tm.results.map(x=>[x.m,Math.round(x.cents),x.wrong]),done:!$('t_report').hidden}})()""")
+    check("scoring: good, flat, wrong fingering", res == {"r": [[60, 3, False], [62, -30, False], [64, 300, True]], "done": True})
+    page.evaluate("$('tuner').close()")
+    page.click("#play")
+    page.wait_for_timeout(600)
+    check("playback highlights a note", page.evaluate("document.querySelectorAll('#score .now').length") == 1)
+    page.click("#play")
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.wait_for_timeout(600)
+    check("no sideways scrolling on phones", page.evaluate("document.documentElement.scrollWidth<=innerWidth"))
+    page.evaluate("loadSong(SONGS.findIndex(s=>s.title==='All My Little Ducklings')); openEditor(cur)")
+    page.click("#eabc"); page.click("#f_body"); page.keyboard.press("End"); page.keyboard.press("Space")
+    check("space in the editor does not start the main player", page.evaluate("!playing"))
+    page.wait_for_timeout(400)  # the preview is redrawn with a delay
+    page.locator("#preview .hit").nth(1).scroll_into_view_if_needed()
+    a, b = [page.locator("#preview .hit").nth(i).bounding_box() for i in (1, 4)]
+    page.mouse.move(a["x"] + a["width"] / 2, a["y"] + a["height"] / 2); page.mouse.down()
+    page.mouse.move(b["x"] + b["width"] / 2, b["y"] + b["height"] / 2, steps=5); page.mouse.up()
+    check("editor: dragging selects notes", page.evaluate("JSON.stringify(esel)") == "[1,4]")
+    page.click("#eplay"); page.wait_for_timeout(400)
+    check("editor: current note of the selection highlighted", page.evaluate("enotes.findIndex(n=>n.el.classList.contains('now'))") in range(1, 5))
+    page.click("#eplay")
+    check("editor: stop removes the highlight", page.evaluate("!document.querySelector('#preview .now')"))
+    page.click("#enew")
+    check("New empties the editor", page.evaluate("$('f_title').value===''&&$('f_body').value===''"))
+    page.evaluate("$('f_body').value='C2 D2 |]'; $('f_body').setSelectionRange(8,8)")
+    page.locator("#keys button").nth(4).click()
+    check("editor: a key inserts in front of the closing bar", page.evaluate("$('f_body').value") == "C2 D2 E2 |]")
+    page.click("#edel"); page.click('[data-dur="4"]'); page.click("#edot"); page.locator("#keys button").nth(2).click()
+    check("editor: delete and dotted length", page.evaluate("$('f_body').value") == "C2 D2 C6 |]")
+    page.evaluate("$('editor').close()")
+    r = page.evaluate("""(()=>{$('holes').value='6';$('holes').dispatchEvent(new Event('change'));
+        const r=[Object.keys(COVER).length,HI,bad(0).length>=0,COVER[61]===undefined,[...$('dockkeys').children].filter(b=>!b.hidden).length];
+        $('holes').value='12';$('holes').dispatchEvent(new Event('change'));return [...r,HI,Object.keys(COVER).length]})()""")
+    check("6-hole mode: own fingerings and range, and back", r == [13, 76, True, True, 13, 79, 23])
+    r = page.evaluate("""(()=>{openEditor(null);$('f_body').value='C D |]\\nw: la la';$('f_body').setSelectionRange(99,99);insert('E');const v=$('f_body').value;$('editor').close();return v})()""")
+    check("editor: notes are inserted before the closing bar, not into the lyrics", r == "C D E |]\nw: la la")
+    r = page.evaluate("""(()=>{openEditor(null);$('f_title').value='Level test';$('f_level').value='3';$('f_body').value='C D E F|]';
+        const t=editorText(),s=parseSong(t);$('editor').close();return [t.includes('%%oca:level 3'),level(s)]})()""")
+    check("editor: difficulty can be set by hand", r == [True, 2])
+    r = page.evaluate("""(()=>{cur={...cur,abc:'X:1\\nK:C\\nC D |]\\nW: two\\nW:\\nW: three'};$('lyrics').checked=true;showVerses();
+        const a=[...$('verses').children].map(p=>p.textContent).join('\\n');$('lyrics').checked=false;showVerses();const b=$('verses').textContent;$('lyrics').checked=true;loadSong(0);return [a,b]})()""")
+    check("further verses appear below the music and can be switched off", r == ["two\nthree", ""])
+    r = page.evaluate("""(()=>{openEditor(null);const n=(m,on,off)=>({m,on,off});
+        const a=transcribe([n(62,0,.9),n(66,1,1.45),n(67,1.5,1.95),n(69,2,3.9),n(70,4,4.9)],{tempo:60,meter:4,key:'D'});
+        const got=[];const tr=noteTracker(x=>got.push(x.m));for(let i=0;i<20;i++)tr.step(60,.2,.03);tr.step(60,.05,.03);for(let i=0;i<10;i++)tr.step(60,.2,.03);tr.step(64,.2,.03);for(let i=0;i<10;i++)tr.step(62,.2,.03);tr.end();
+        $('editor').close();return [a,got,readBars('X:1\\nL:1/8\\nK:D\\n'+a).bars.flat().filter(x=>x.midi).map(x=>x.midi)]})()""")
+    check("play in: notes become correct ABC with key and bar lines", r[2] == [62,66,67,69,70] and r[0].endswith("|]"))
+    check("play in: tonguing splits notes, short glitches are ignored", r[1] == [60,60,62])
+    r = page.evaluate("""(async()=>{loadSong(0);start(false);const keys=[...$('rail').children];const out=[];
+        for(const b of [keys[1],keys[2],keys[3]]){b.click();await new Promise(r=>setTimeout(r,500));out.push(playing&&!!document.querySelector('#score .now'))}
+        $('under').click();await new Promise(r=>setTimeout(r,500));out.push(playing&&!!document.querySelector('#score .now'));$('under').click();stop();return out})()""")
+    check("playback continues when switching panels or view", r == [True, True, True, True])
+    orn = page.evaluate("""(()=>{const n=readBars('X:1\\nL:1/4\\nK:C\\n{d}c !mordent!G !pralltriller!G !turn!G | .C !fermata!C !trill!E |]\\n').bars.flat();
+        return [n[0].grace, n[1].orn, n[1].lo, n[2].orn, n[2].up, n[3].orn, n[4].staccato, n[5].fermata, n[6].trill]})()""")
+    check("ornaments are parsed", orn == [[74], "mordent", 65, "prall", 69, "turn", True, True, True])
+    page.evaluate("loadSong(SONGS.findIndex(s=>s.title==='Ornament Study'))")
+    page.click("#play"); page.wait_for_timeout(600)
+    ends = page.evaluate("[events.at(-1).e - events.at(-1).s, 4*60/+$('bpm').value]")
+    check("fermata is held longer", ends[0] > ends[1] * 1.6)
+    page.click("#play")
+    page.evaluate("$('under').checked=false; $('under').click(); $('under').checked||$('under').click()")
+    page.reload()
+    check("settings survive a reload", page.evaluate("$('under').checked"))
+    page.evaluate("document.documentElement.dataset.theme='dark'; dispatchEvent(new Event('beforeprint'))")
+    check("printing is always light", page.evaluate("document.documentElement.dataset.theme") == "light")
+    page.evaluate("dispatchEvent(new Event('afterprint')); openEditor(cur)")
+    page.fill("#f_title", "Ungespeichert")
+    page.evaluate("window.confirm=()=>false")
+    page.click("#eclose")
+    check("editor asks before discarding", page.evaluate("$('editor').open"))
+    page.evaluate("window.confirm=()=>true")
+    page.click("#eclose")
+    page.evaluate("$('under').checked=false; $('under').onchange()")
+    w = page.evaluate("""(()=>{loadSong(SONGS.findIndex(s=>s.title==='All My Little Ducklings'));$('loop').checked=false;pos=0;wm={close(){}};waitBegin();
+        const hz=m=>440*2**((m+ +$('oct').value-69)/12),play=(m,k=5)=>{for(let i=0;i<k;i++)waitStep(m?hz(m):null,m?.2:0,.05)},r=[];
+        play(62,10);r.push(pos,wm.missed);play(60);r.push(pos);play(62);play(64);play(65);play(67);r.push(pos);play(67);r.push(pos);play(0,2);play(67);r.push(pos);waitStop();return r})()""")
+    check("follow mode: wrong note waits, right one advances, repeated note needs a new attack", w == [0, True, 1, 5, 5, 6])
+    w = page.evaluate("""(async()=>{$('loop').checked=false;pos=0;$('waitbar').hidden=false;wm={close(){}};waitBegin();setCursor(3);dispatchEvent(new Event('pointerup'));await new Promise(r=>setTimeout(r,30));
+        const r=[$('w_note').textContent];for(let i=0;i<200&&wm;i++)waitAdvance();r.push($('w_msg').textContent.startsWith('Done'),wm,$('waitbar').hidden);waitStop();r.push($('waitbar').hidden);return r})()""")
+    check("follow mode: click jumps, end shows summary, the close button closes", w == ["F", True, None, False, True])
+    w = page.evaluate("""(()=>{loadSong(SONGS.findIndex(s=>s.title==='All My Little Ducklings'));pos=0;wm={close(){}};waitBegin();
+        for(let i=0;i<5;i++)waitStep(440*2**((60.65+ +$('oct').value-69)/12),.2,.05);const p=pos;waitStop();return p})()""")
+    check("follow mode: 65 cents off still counts", w == 1)
+    w = page.evaluate("(()=>{const r=[];for(const on of[false,true,false]){$('vo').checked=on;$('vo').dispatchEvent(new Event('change'));r.push($('dkeys').disabled)}return r})()")
+    check("key pad switch is greyed out without virtual ocarina", w == [True, False, True])
+    r = []
+    box = "#bv" if page.is_visible("#bv") else "#pbv"
+    for val in ("110", "999", ""):
+        page.fill(box, val); page.press(box, "Enter"); r.append(page.evaluate("[$('bpm').value,$('bv').value,$('pbv').value]"))
+    check("typing BPM: apply, clamp, discard empty", r == [["110"]*3, ["140"]*3, ["140"]*3])
+    r = page.evaluate("""(()=>{$('test').click();document.querySelector('[data-mode=long]').click();tm={mode:'long',running:true,quiet:0};longReset();
+        const hold=(c,s)=>{for(let k=0;k<s/.05;k++)tunerStep(freqOf(67)*2**(c(k*.05)/1200),.05);for(let k=0;k<10;k++)tunerStep(null,.05);return $('t_msg').textContent},
+        out=[hold(()=>2,3),hold(()=>25,3),hold(t=>t<2?0:-30,3),hold(t=>Math.sin(t*9)*30,3),$('t_step').textContent.includes('s')];tm.running=false;$('tuner').close();return out})()""")
+    check("breath trainer: steady, sharp, sagging, wobbly", "Steady and in tune" in r[0] and "sharp" in r[1] and "Sagged" in r[2] and "Wobbly" in r[3] and r[4] is True)
+    r = page.evaluate("""(async()=>{let n=0;Object.defineProperty(navigator,'wakeLock',{configurable:true,value:{request:async()=>{n++;return{release:async()=>{n--},addEventListener(){}}}}});
+        const w=()=>new Promise(r=>setTimeout(r,30)),out=[];start(false);await w();out.push(n);stop();await w();out.push(n);return out})()""")
+    check("screen stays on during playback and is released", r == [1, 0])
+    r = page.evaluate("""(()=>{$('test').click();document.querySelector('[data-mode=cal]').click();const oct=+$('t_oct').value;store.set('cal-'+oct,'{}');
+        const hz=m=>440*2**((m+oct-69)/12),blow=(m,s)=>{for(let k=0;k<s/.05;k++)calStep(m===null?null:hz(m),.05)};tm={mode:'cal',running:true};calBegin();
+        blow(58.6,2);const a=calLoad(oct)[60];blow(null,.6);blow(66.0,2);blow(null,.6);blow(71.2,2);const c=calLoad(oct),out=[a,c[67],c[72]];
+        out.push(Math.round(fingered(hz(58.6),oct)*10)/10,Math.round(fingered(hz(66),oct)*10)/10,Math.round(fingered(hz(71.2),oct)*10)/10);
+        tm={mode:'free',running:false};$('tuner').close();out.push(Math.round(fingered(hz(58.6),oct)));store.set('cal-'+oct,'{}');return out})()""")
+    check("calibration: measure three notes, offset compensated everywhere", r == [-1.4, -1, -0.8, 60, 67, 72, 60])
+    r = page.evaluate("""(async()=>{const oct=$('oct').value;store.set('cal-'+oct,'{}');calSkipped=false;$('wait').click();const a=[!$('w_ask').hidden,!!wm];
+        $('wait').click();a.push($('waitbar').hidden);$('test').click();a.push(tm.mode);$('tuner').close();store.set('cal-'+oct,'{"60":0}');$('test').click();a.push($('t_cal').querySelector('button')===null);$('tuner').close();store.set('cal-'+oct,'{}');return a})()""")
+    check("uncalibrated: offer calibration first", r == [True, False, True, "cal", True])
+    # Languages: every T() text has a German entry, English is the default even with a German browser
+    used = {m for f in (ROOT / "src" / "js").glob("*.js") for m in re.findall(r'\bT\("((?:[^"\\]|\\.)*)"', f.read_text(encoding="utf-8"))}
+    check("all texts translated", not page.evaluate("k=>k.filter(x=>!Object.hasOwn(DE,x)&&!['Editor','Genre','Swing','Tempo','Instrument','Mordent','Staccato'].includes(x))", sorted(used)))
+    other = browser.new_page(viewport={"width": 1200, "height": 900}, locale="de-DE")
+    other.on("pageerror", lambda e: errors.append(str(e)))
+    other.goto(URL)
+    check("English by default", other.evaluate("LANG") == "en")
+    collect = """(()=>{let t=document.body.innerText;$('pick').click();t+=$('lib').innerText;$('lib').close();openEditor(cur);t+=$('editor').innerText;$('editor').close();
+        $('about').click();t+=$('info-dlg').querySelector('h2').innerText+$('info-dlg').querySelectorAll('p')[0].innerText;$('info-dlg').close();$('test').click();t+=$('tuner').innerText;$('tuner').close();for(const id of ['p-key','p-inst','p-view','tips','p-info']){openPanel(id);t+=$(id).innerText}
+        return t+[...document.querySelectorAll('[title],[placeholder],[aria-label],option')].map(e=>[e.title,e.placeholder,e.getAttribute('aria-label'),e.tagName==='OPTION'?e.text:''].join(' ')).join(' ')})()"""
+    german = re.findall(r"\w*[äöüÄÖÜß]\w*|\b(?:und|der|das|Takt|Lied|Noten|Griff|wie|nicht)\b", other.evaluate(collect).replace("Für Elise", ""))  # a title, not German UI
+    check(f"no German left in English {sorted(set(german))[:8]}", not german)
+    other.click("#lang")
+    other.wait_for_load_state()
+    check("switching to German persists", other.evaluate("LANG") == "de")
+    text = other.evaluate(collect)
+    check("German interface and tips", "Bibliothek" in text and "Übetipps" in text)
+    check("no console errors", not errors)
+    # --- further behaviour ---
+    page.goto(URL); page.evaluate("localStorage.clear()"); page.reload()
+    check("public test build has no default favourites", page.evaluate("DEFAULT_FAVS.length===0&&favs().size===0"))
+    r = page.evaluate("""(()=>{const a=parseSong('X:1\\nT:a\\nQ:1/4=999\\nM:2/4\\nK:C\\nCD|'),b=parseSong('\\uFEFFX:1\\r\\nT:b\\r\\nQ:1/8=60\\r\\nK:C\\r\\nCD|'.replace(/^\\uFEFF/,''));
+        const c=splitTunes('\\uFEFFX:1\\r\\nT:c\\r\\nK:C\\r\\nCD|');return [a.tempo,a.abc.includes('L:1/16'),b.tempo,b.meter,c.length,parseSong(c[0]).title]})()""")
+    check("parser: tempo limits, default note length, Windows files with BOM", r == [140, True, 40, 4, 1, "c"])
+    r = page.evaluate("""(()=>{const keys=keyAccidentals('Dm'),bar={};const a=[writeNote(70,keys,bar),writeNote(71,keys,bar),writeNote(71,keys,bar),writeNote(70,keys,bar),writeNote(57,{},{}),writeNote(79,{},{})];
+        openEditor(null);$('f_meter').value='3/4';const t=transcribe([{m:60,on:0,off:1},{m:62,on:1,off:2},{m:64,on:2,off:4},{m:65,on:4,off:5}],{tempo:60,meter:3,key:'C'});$('editor').close();return [a,t]})()""")
+    check("play in: accidentals per key and bar, ties across bar lines", r[0] == ["B", "=B", "B", "_B", "A,", "g"] and r[1] == "C2 D2 E2- | E2 F2 z2 |]")
+    r = page.evaluate("""(()=>{loadSong(SONGS.findIndex(s=>s.title==='All My Little Ducklings'));const low=()=>Math.min(...notes().map(n=>n.midi+trans));
+        $('low').click();const a=low();transpose(12);const out=bad(trans).length>0&&$('range').classList.contains('warn');$('fit').click();const b=bad(trans).length;transpose(0);return [a,out,b]})()""")
+    check("transposing: lowest note, range warning, easy fingering", r == [60, True, 0])
+    r = page.evaluate("""(()=>{const s=SONGS.findIndex(s=>s.title==='Amazing Grace');loadSong(s);const k=songKey(cur);$('pick').click();
+        const fav=()=>[...document.querySelectorAll('#songs .song')].find(c=>c.textContent.includes('Amazing Grace')).querySelector('.fav');
+        fav().click();const a=favs().has(k);$('favonly').checked=true;cards();const n=document.querySelectorAll('#songs .song').length;$('favonly').checked=false;
+        $('search').value='zzzz';cards();const none=document.querySelectorAll('#songs .song').length;$('search').value='';cards();fav().click();const b=favs().has(k);$('lib').close();return [a,n,none,b]})()""")
+    check("library: favourites, filter and search", r == [True, 1, 0, False])
+    r = page.evaluate("""(()=>{const n=SONGS.length;addSongs('X:1\\nT:Delete me\\nK:C\\nCDEF|');const a=SONGS.length-n;$('del').disabled=false;$('del').click();return [a,SONGS.length-n]})()""")
+    check("own songs can be deleted", r == [1, 0])
+    with page.expect_download() as dl:
+        page.evaluate("$('backup').onclick()")
+    text = pathlib.Path(dl.value.path()).read_text(encoding="utf-8")
+    check("backup contains every song", text.count("\nT:") == page.evaluate("SONGS.length"))
+    r = page.evaluate("""(()=>{const w=x=>{const r=readBars('X:1\\nM:4/4\\nL:1/4\\nK:C\\n'+x);return wrongBars(r.bars,4)};
+        return [w('CDEF|CDE :: F|CDEF|C|'),w('CDEF|CDE|FGAB|CDEF|')]})()""")
+    check("bar lengths: a bar split by a repeat sign is fine, a short bar is not", r == [[], [1]])
+    page.evaluate("loadSong(SONGS.findIndex(s=>s.title==='Amazing Grace'));$('grips').checked=true;panel()")
+    check("fingering strip shows a staff and a diagram per note", page.evaluate(
+        "[...document.querySelectorAll('#chart .grip')].length>3&&[...document.querySelectorAll('#chart .grip')].every(g=>g.querySelectorAll('svg').length===2&&g.querySelector('svg').getBoundingClientRect().height>40)"))
+    page.screenshot(path=str(ROOT / "dist" / "strip.png"))
+    page.evaluate("$('grips').checked=false;panel()")
+    check("no errors in further behaviour", not errors)
+
+    # --- the songs that will be published ---
+    page.goto(URL)
+    problems = check_folder(page, ROOT / "songs")
+    for x in problems:
+        print("     " + x)
+    check("songs/: no warnings, complete bars, in range, lyrics fit", not problems)
+
+    # --- private songs and favourites stay out of the public build ---
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = pathlib.Path(tmp)
+        (tmp / "mine.abc").write_text("X:1\nT:Only Mine\nK:C\nCDEF|\n", encoding="utf-8-sig")
+        (tmp / "favorites.txt").write_text("Only Mine\n", encoding="utf-8-sig")
+        private = build(extra=tmp, out=tmp / "p.html", songs_dir=ROOT / "tests" / "fixtures")
+        public = build(out=tmp / "o.html")
+        check("public build contains nothing private", "Only Mine" not in public.read_text(encoding="utf-8"))
+        page.goto(private.as_uri()); page.evaluate("localStorage.clear()"); page.reload()
+        a = page.evaluate("favs().has('only mine|')")
+        page.evaluate("store.set('favs','[]')"); page.reload()
+        check("personal build: favourite set once, removing it lasts", a and not page.evaluate("favs().has('only mine|')"))
+        (tmp / "empty").mkdir()
+        try:
+            build(out=tmp / "e.html", songs_dir=tmp / "empty"); ok = False
+        except SystemExit:
+            ok = True
+        check("build refuses an empty song folder", ok)
+
+        # --- real microphone path with a synthetic recording ---
+        melody_wav(tmp / "mel.wav", [(60, 1), (62, 1), (64, 1), (65, 1), (67, 2), (67, 2), (69, .5), (69, .5), (71, 1), (72, 2), (67, 4)], int(page.evaluate("$('oct').value")))
+        mic = p.chromium.launch(args=["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream",
+                                      f"--use-file-for-fake-audio-capture={tmp / 'mel.wav'}%noloop", "--autoplay-policy=no-user-gesture-required"])
+        rec = mic.new_context(permissions=["microphone"]).new_page()
+        rec.goto(URL)
+        rec.evaluate("openEditor(null)"); rec.click("#erec"); rec.wait_for_timeout(13500); rec.click("#erec")
+        got = rec.evaluate("$('f_body').value")
+        check(f"play in through the microphone: {got}", got == "C2 D2 E2 F2 | G4 G4 | AA B2 c4 | G8 |]")
+        mic.close()
+
+        # --- calibration by clicking, as a user does it; also with a very weak signal ---
+        for label, level, want in (("normal", 0.4, True), ("quiet", 0.008, True), ("silent", 0.0005, False)):
+            octave = int(page.evaluate("$('oct').value"))
+            with wave.open(str(tmp / "c.wav"), "wb") as w:
+                w.setnchannels(1); w.setsampwidth(2); w.setframerate(48000)
+                f = 440 * 2 ** ((60 + octave - 69) / 12)
+                w.writeframes(b"".join(struct.pack("<h", int(level * 32767 * math.sin(2 * math.pi * f * i / 48000)))
+                                       for i in range(48000 * 10)))
+            mic = p.chromium.launch(args=["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream",
+                                          f"--use-file-for-fake-audio-capture={tmp / 'c.wav'}%noloop",
+                                          "--autoplay-policy=no-user-gesture-required"])
+            cal = mic.new_context(permissions=["microphone"]).new_page()
+            cal.goto(URL)
+            cal.click("#test"); cal.click("#t_start"); cal.wait_for_timeout(4500)
+            saved = cal.evaluate("isCal($('t_oct').value)")
+            hint = cal.evaluate("$('t_mic').className") == "warn"
+            check(f"calibration via microphone, {label} signal", saved == want and hint == (not want))
+            mic.close()
+    browser.close()
+
+print(f"\n{len(FAILED)} failed: {FAILED}" if FAILED else "\nAll tests passed.")
+sys.exit(1 if FAILED else 0)

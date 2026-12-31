@@ -1,0 +1,30 @@
+X:1
+T:Ornament Study
+C:OcFlow
+%%oca:title_de Verzierungs-Etüde
+%%oca:genre Exercise
+%%oca:tip_de **So liest du das Stück:** je zwei Takte eine Verzierung. Verzierte Töne bläst du in einem Atem, nur die Finger bewegen sich.
+%%oca:tip_de **Vorschlag (Takt 1–2):** kleine Note vor der Hauptnote. Ganz kurz den Ton darüber anspielen und sofort den Finger setzen, ohne neu anzustoßen.
+%%oca:tip_de **Mordent (Takt 3–4):** gezackte Linie mit senkrechtem Strich. Hauptton, kurz den Ton darunter, zurück. Dafür tippt der nächste Finger einmal aufs Loch.
+%%oca:tip_de **Pralltriller (Takt 5–6):** dieselbe Linie ohne Strich. Hauptton, kurz den Ton darüber, zurück. Ein Finger hebt kurz ab.
+%%oca:tip_de **Doppelschlag (Takt 7–8):** liegendes S. Ton darüber, Hauptton, Ton darunter, Hauptton. Erst langsam als vier gleiche Töne üben, dann zusammenziehen.
+%%oca:tip_de **Staccato (Takt 9–10):** Punkt am Notenkopf. Jeden Ton mit „tü“ anstoßen und nach der halben Länge den Atem stoppen.
+%%oca:tip_de **Triller (Takt 11):** tr. Schnell zwischen Hauptton und Ton darüber wechseln, ruhig beginnen und dann schneller werden. Den Finger locker halten.
+%%oca:tip_de **Fermate (Schluss):** Bogen mit Punkt. Den Ton länger halten als notiert, gleichmäßig weiterblasen, damit er nicht absinkt.
+%%oca:tip_de **Übeweg:** jede Stelle markieren, Schleife an und mit halbem Tempo beginnen.
+%%oca:tip **How to read this study:** one ornament every two bars. Play each ornamented note in one breath; only your fingers move.
+%%oca:tip **Grace note (bars 1–2):** the small note before the main one. Touch the note above very briefly and drop your finger at once, without tonguing again.
+%%oca:tip **Mordent (bars 3–4):** zigzag with a vertical stroke. Main note, a flick to the note below, back again. The next finger taps its hole once.
+%%oca:tip **Upper mordent (bars 5–6):** the zigzag without the stroke. Main note, a flick to the note above, back again. One finger lifts briefly.
+%%oca:tip **Turn (bars 7–8):** a sideways S. Note above, main note, note below, main note. Practise as four even notes first, then speed up.
+%%oca:tip **Staccato (bars 9–10):** a dot at the note head. Start each note with “tu” and stop the air halfway through.
+%%oca:tip **Trill (bar 11):** tr. Alternate quickly between the main note and the one above, starting calmly and speeding up. Keep the finger relaxed.
+%%oca:tip **Fermata (end):** an arc with a dot. Hold the note longer than written and keep blowing evenly so the pitch does not sag.
+%%oca:tip **How to practise:** select each spot, switch on the loop and start at half tempo.
+M:4/4
+L:1/4
+Q:1/4=70
+K:C
+{d}c2 {B}A2 | {A}G2 {F}E2 | !mordent!G2 !mordent!A2 | !mordent!F2 E2 |
+!pralltriller!E2 !pralltriller!F2 | !pralltriller!G2 A2 | !turn!G2 !turn!A2 | !turn!F2 E2 |
+.C .E .G .c | .B .G .D .F | !trill!E2 !trill!D2 | !fermata!C4 |]

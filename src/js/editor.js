@@ -1,0 +1,155 @@
+/* Song editor: form + ABC notes with live preview */
+const FIELDS=["title","composer","artist","arranger","genre","level","year","source","tempo","meter","key","firstbar","order"];
+const KEYNOTES=[["A,",T("low A")],["B,",T("low B")],["C","C"],["D","D"],["E","E"],["F","F"],["G","G"],["A","A"],["B",LANG==="de"?"H":"B"],["c","C′"],["d","D′"],["e","E′"],["f","F′"],["g","G′"]];
+let tipKey="tip",otherLines=[],unit="1/8",edTimer,edPlaying=false,edStop,past=[],future=[];
+// Own undo history, because inserting with the buttons bypasses the browser's
+const remember=()=>{const v=$("f_body").value;if(past.at(-1)!==v){past.push(v);future=[]}};
+function undo(){const t=$("f_body");while(past.length&&past.at(-1)===t.value)past.pop();if(!past.length)return;future.push(t.value);t.value=past.pop();preview()}
+function redo(){const t=$("f_body");if(!future.length)return;past.push(t.value);t.value=future.pop();preview()}
+function editorText(){const v=id=>$("f_"+id).value.replace(/\n/g," ").trim(),L=["X:1","T:"+(v("title")||T("Untitled"))];
+ if(v("composer"))L.push("C:"+v("composer"));if(v("source"))L.push("S:"+v("source"));
+ for(const k of["artist","arranger","year","genre","level"])if(v(k))L.push(`%%oca:${k} ${v(k)}`);
+ if($("f_swing").checked)L.push("%%oca:swing 1");
+ L.push("%%oca:firstbar "+(v("firstbar")||1));if(v("order"))L.push("%%oca:order "+v("order"));
+ for(const t of $("f_tips").value.split("\n"))if(t.trim())L.push(`%%oca:${tipKey} ${t.trim()}`);
+ L.push(...otherLines);
+ L.push("M:"+v("meter"),"L:"+unit,"Q:1/4="+(v("tempo")||90),"K:"+v("key"),$("f_body").value.replace(/\n\s*\n/g,"\n").trim());
+ return L.join("\n")+"\n"}
+function fill(s){const src=s?s.text:"";const get=re=>(src.match(re)||[])[1];
+ const val={title:s&&s.title,composer:s&&s.composer,artist:s&&s.artist!==s.composer&&s.artist!==T("Unknown")?s.artist:"",arranger:s&&s.arranger,genre:s&&s.genre,level:s&&s.level,year:s&&s.year,source:s&&s.source,
+  tempo:s?s.tempo:90,meter:get(/^M:\s*(.*)$/m)||"4/4",key:(get(/^K:\s*(.*)$/m)||"C").trim(),firstbar:s?s.firstBar:1,order:s&&s.order};
+ if(val.meter==="C")val.meter="4/4";
+ unit=src?parseSong(src).abc.match(/^L:\s*(\S+)/m)[1]:"1/8";
+ for(const k of FIELDS){const el=$("f_"+k);if(el.tagName==="SELECT"&&![...el.options].some(o=>o.value===val[k]))el.add(new Option(val[k]));el.value=val[k]??""}
+ $("f_swing").checked=!!(s&&s.swing);// The tips of the displayed language are edited; the others and the German title are kept
+ tipKey=s&&songTips(s)===s.tips_de&&s.tips_de.length||!s&&LANG==="de"?"tip_de":"tip";
+ otherLines=s?[...(tipKey==="tip"?s.tips_de.map(t=>"%%oca:tip_de "+t):s.tips.map(t=>"%%oca:tip "+t)),...(s.title_de?["%%oca:title_de "+s.title_de]:[])]:[];
+ // keep header lines without a form field (N:, Z:, R: ...)
+ if(s)otherLines.push(...src.slice(0,src.search(/^K:/m)).split("\n").filter(l=>/^[ABDFGHINORWZ]:/.test(l)));
+ $("f_tips").value=s?s[tipKey==="tip"?"tips":"tips_de"].join("\n"):"";
+ $("f_body").value=s?src.slice(src.search(/^K:.*$/m)).replace(/^K:.*\n/,"").replace(/^%%oca:.*\n/gm,"").trim():"";
+ $("egrip").innerHTML=""}
+// Typical mistakes made while typing a song in
+function problems(song,read){const out=[...read.warnings.slice(0,3)],bars=read.bars;
+ const wrong=wrongBars(bars,song.meter).map(i=>i+song.firstBar);
+ if(wrong.length)out.push(T("Wrong bar length in bar {n}.",{n:wrong.slice(0,8).join(", ")}));
+ const bad=bars.flat().filter(n=>n.midi!==null&&(n.midi<57||n.midi>HI||COVER[n.midi]===undefined)).length;
+ if(bad)out.push(T("{n} notes cannot be played on the selected ocarina.",{n:bad}));
+ if(/\[[=^_]?[A-Ga-g]/.test($("f_body").value)||/^V:/m.test($("f_body").value))out.push(T("One voice only: the top note of a chord counts, other voices are ignored."));
+ return out}
+function preview(){const text=editorText(),msg=$("emsg");
+ if(edPlaying)edHalt();enotes=[];esel=null;
+ try{const s=parseSong(text),head=s.abc.indexOf("\n",s.abc.search(/^K:/m))+1;
+  const w=Math.max(300,$("preview").clientWidth-24);
+  const vo=ABCJS.renderAbc("preview",s.abc,{add_classes:true,responsive:"resize",staffwidth:w,selectTypes:false,wrap:{minSpacing:1.5,maxSpacing:2.7,preferredMeasuresPerLine:w>600?4:2}})[0];
+  setupPreview(vo,head);
+  const read=readBars(s.abc),p=problems(s,read);
+  const wrong=new Set(wrongBars(read.bars,s.meter));for(const n of enotes)n.el.classList.toggle("badbar",wrong.has(n.bar));msg.className=p.length?"warn":"";msg.textContent=p.length?p.join(" "):T("✓ No problems found.")}
+ catch(e){msg.className="warn";msg.textContent=e.message}}
+const later=()=>{clearTimeout(edTimer);edTimer=setTimeout(preview,250)};
+let clean="";   // State when opened, to detect unsaved changes
+function openEditor(song){stop();fill(song);past=[];future=[];clean=editorText();$("lib").close();$("editor").showModal();$("editor").focus();edTab(false)}
+// The closing bar line stays at the end: typing "at the end" means in front of it
+function caret(){const t=$("f_body"),end=t.value.search(/\s*\|\](?=\s*(?:\n[wW]:.*)*\s*$)/);let a=t.selectionStart,b=t.selectionEnd;
+ if(a===b&&end>=0&&a>end)a=b=end;return[t,a,b]}
+function changed(t){if(!t.hidden&&matchMedia("(pointer:fine)").matches)t.focus();preview();
+ enotes.findLast(n=>n.from>=0&&n.from<t.selectionEnd)?.el.scrollIntoView({block:"nearest"})}
+function insert(str){remember();const[t,a,b]=caret(),pre=t.value.slice(0,a);
+ t.setRangeText((pre&&!/[\s(}!.]$/.test(pre)&&!str.startsWith(")")&&str!=="-"?" ":"")+str,a,b,"end");changed(t)}
+// Delete the selection, otherwise the last note or sign before the cursor
+function erase(){const[t,a,b]=caret();let from=a;
+ if(a===b){const m=t.value.slice(0,a).match(/[ \t]*(?:(?:![a-z]+!|\{[^}]*\}|\.)*[=^_]?[A-Ga-gz][,']*[\d\/]*[<>]?|\(3|:\||\|:|\S)\s*$/);if(!m)return;from=m.index}
+ remember();t.setRangeText("",from,b,"end");changed(t)}
+// Length in eighths -> notation relative to the song's unit length L:
+function suffix(eighths){const[a,b]=unit.split("/").map(Number);let n=eighths*2*b,d=16*a;for(let x=n,y=d;;){if(!y){n/=x;d/=x;break}[x,y]=[y,x%y]}
+ return(n===1?"":n)+(d===1?"":"/"+d)}
+function beep(note){const k=$("f_key").value,read=readBars(`X:1\nL:1/4\nK:${k}\n${note}\n`),m=read.bars[0]?.[0]?.midi;if(m==null)return;
+ edHalt();ctx=ctx||new(window.AudioContext||window.webkitAudioContext)();ctx.resume();master=ctx.createGain();master.connect(output());
+ tone(440*2**((m+12-69)/12)*2**((+$("oct").value-12)/12),ctx.currentTime+.02,.35,.3);
+ $("egrip").innerHTML=diagram(m,null)}
+// Sheet in the editor: select as in the main window, highlight the current note while listening
+let enotes=[],esel=null,edrag=null,eraf;
+function setupPreview(vo,head){
+ const drawn=vo.lines.flatMap(l=>(l.staff||[]).slice(0,1).flatMap(s=>s.voices[0].filter(e=>e.el_type==="note")));
+ const els=[...document.querySelectorAll("#preview .abcjs-note.abcjs-v0,#preview .abcjs-rest.abcjs-v0")];
+ const read=readBars(parseSong(editorText()).abc).bars;
+ enotes=read.flatMap((b,bar)=>b.map(n=>(n.bar=bar,n)));
+ enotes.forEach((n,i)=>{n.el=els[i];n.from=drawn[i]?drawn[i].startChar-head:-1;n.to=drawn[i]?drawn[i].endChar-head:-1});
+ if(enotes.some(n=>!n.el))return void(enotes=[]);
+ const bx=enotes.map(n=>(n.el.querySelector(".abcjs-notehead")||n.el).getBBox()),sb=enotes.map(n=>staffBox(n.el)),mid=i=>bx[i].x+bx[i].width/2;
+ const same=(i,j)=>j>=0&&j<enotes.length&&Math.abs(sb[i].y-sb[j].y)<5;
+ enotes.forEach((n,i)=>{const x=same(i,i-1)?(mid(i-1)+mid(i))/2:bx[i].x-10,x2=same(i,i+1)?(mid(i)+mid(i+1))/2:bx[i].x+bx[i].width+10;
+  n.rect=svgEl("rect",{x,width:Math.max(4,x2-x),y:sb[i].y-6,height:sb[i].height+12,class:"hit","data-e":i});n.el.ownerSVGElement.appendChild(n.rect)});
+ markPreview()}
+function markPreview(){enotes.forEach((n,i)=>n.rect.classList.toggle("sel",!!esel&&i>=esel[0]&&i<=esel[1]));
+ $("einfo").textContent=!esel?T("Click sets the start, drag selects notes, double-click selects a bar."):esel[0]===esel[1]?T("Starts at the marked note."):T("Selection: {n} notes",{n:esel[1]-esel[0]+1})}
+const eat=e=>{const h=document.elementsFromPoint(e.clientX,e.clientY).find(x=>x.dataset&&x.dataset.e!==undefined);return h?+h.dataset.e:null};
+$("preview").addEventListener("pointerdown",e=>{const i=eat(e);if(i===null)return;e.preventDefault();edHalt();edrag={from:i};esel=[i,i];markPreview()});
+$("preview").addEventListener("pointermove",e=>{if(!edrag)return;const i=eat(e);if(i===null)return;esel=[Math.min(i,edrag.from),Math.max(i,edrag.from)];markPreview()});
+addEventListener("pointerup",()=>{if(!edrag)return;edrag=null;
+ if(esel&&esel[0]===esel[1]){const n=enotes[esel[0]],t=$("f_body");if(n.from>=0){t.focus({preventScroll:true});t.setSelectionRange(n.from,n.to)}}});
+$("preview").addEventListener("dblclick",e=>{const i=eat(e);if(i===null)return;const b=enotes[i].bar;
+ esel=[enotes.findIndex(n=>n.bar===b),enotes.findLastIndex(n=>n.bar===b)];markPreview()});
+$("eall").onclick=()=>{edHalt();esel=null;markPreview()};
+function edHalt(){edPlaying=false;clearTimeout(edStop);cancelAnimationFrame(eraf);master&&master.disconnect();
+ for(const n of enotes)n.el.classList.remove("now");setBtn($("eplay"),"play",T("Listen"))}
+function edPlay(){
+ let s;try{s=parseSong(editorText())}catch(e){return preview()}
+ if(!enotes.length)return;
+ // Selection: exactly these notes. A single click: from there. Otherwise the whole piece with repeats.
+ const bars=readBars(s.abc).bars,all=playOrder(bars,s.order).flatMap(b=>enotes.filter(n=>n.bar===b));
+ const list=!esel?all:esel[0]===esel[1]?all.slice(Math.max(0,all.indexOf(enotes[esel[0]]))):enotes.slice(esel[0],esel[1]+1);
+ if(!list.length)return;
+ edHalt();ctx=ctx||new(window.AudioContext||window.webkitAudioContext)();ctx.resume();master=ctx.createGain();master.connect(output());
+ const beat=60/s.tempo,mult=2**((+$("oct").value-12)/12),times=[];let t=ctx.currentTime+.1;
+ const hz=m=>440*2**((m+12-69)/12)*mult;
+ for(let i=0;i<list.length;i++){const n=list[i];times.push([t,n.el]);
+  if(n.midi!==null&&!(i&&list[i-1].tie)){let d=n.d,h=holdOf(n),j=i;while(list[j].tie&&list[j+1]){d+=list[++j].d;h+=holdOf(list[j])}
+   voice(n,hz,t,(d+h)*beat-(n.slur?0:.02),true)}
+  t+=(n.d+holdOf(n))*beat}
+ edPlaying=true;setBtn($("eplay"),"stop",T("Stop"));
+ let last;const follow=()=>{if(!edPlaying)return;const el=times.findLast(x=>x[0]<=ctx.currentTime)?.[1];
+  if(el!==last){last?.classList.remove("now");el?.classList.add("now");el?.scrollIntoView({block:"nearest"});last=el}
+  eraf=requestAnimationFrame(follow)};follow();
+ edStop=setTimeout(()=>$("eloop").checked?edPlay():edHalt(),(t-ctx.currentTime)*1000)}
+$("eplay").onclick=()=>edPlaying?edHalt():edPlay();
+let graceNext=false;   // Grace note chosen: the next note gets the note above as a grace note
+for(const[n,label]of[...KEYNOTES,["z",T("Rest")],[" |",T("Bar |")],["(",T("Slur (")],[")",T(") End")],["-",T("Tie")],["(3",T("Triplet")],["!trill!",T("Trill")],["{d}",T("Grace note")],["!mordent!",T("Mordent")],["!pralltriller!",T("Upper mordent")],["!turn!",T("Turn")],[".",T("Staccato")],["!fermata!",T("Fermata")],[" |:","|:"],[" :|",":|"]]){
+ const b=document.createElement("button");b.textContent=label;b.type="button";
+ const isNote=/^[A-Ga-gz],?$/.test(n);
+ const help={"z":"Rest of the chosen length","|":"Bar line: end of a bar","(":"Start a slur: play without tonguing again",")":"End the slur","-":"Tie: joins two equal notes","(3":"Triplet: the next three notes in the time of two","!trill!":"Trill on the next note","{d}":"Grace note: the next note gets a quick note from above.","!mordent!":"Mordent on the next note: flick to the note below.","!pralltriller!":"Upper mordent on the next note: flick to the note above.","!turn!":"Turn: note above, main note, note below, main note.",".":"Staccato: play the next note short.","!fermata!":"Fermata: hold the next note longer.","|:":"Repeat starts","#":"",":|":"Repeat ends"}[n.trim()];
+ b.title=help?T(help):T("Insert note {x}",{x:label});
+ b.onclick=()=>{if(n==="{d}"){graceNext=!graceNext;b.setAttribute("aria-pressed",graceNext);return}
+  if(!isNote)return insert(n.trim());const acc=n==="z"?"":$("acc").value;
+  let grace="";if(graceNext&&n!=="z"){const k=KEYNOTES.findIndex(x=>x[0]===n);grace="{"+(KEYNOTES[k+1]?.[0]??"a")+"}";graceNext=false;$("orn").querySelector('[aria-pressed]').setAttribute("aria-pressed",false)}
+  insert(grace+acc+n+suffix(+$("dur").value));setAcc("");if(n!=="z")beep(acc+n)};
+ $(isNote&&n!=="z"?"keys":n==="z"||n===" |"?"basic":"orn").appendChild(b)}
+const press=(sel,on)=>{for(const b of document.querySelectorAll(sel))b.setAttribute("aria-pressed",on(b))};
+function setLen(){const b=$("editor").querySelector('[data-dur][aria-pressed=true]'),d=+b.dataset.dur,can=d>=1&&d<=4;
+ $("edot").disabled=!can;$("dur").value=d*(can&&$("edot").getAttribute("aria-pressed")==="true"?1.5:1)}
+function setAcc(v){$("acc").value=v;press("#editor [data-acc]",b=>b.dataset.acc===v)}
+for(const b of document.querySelectorAll("#editor [data-dur]"))b.onclick=()=>{press("#editor [data-dur]",x=>x===b);setLen()};
+for(const b of document.querySelectorAll("#editor [data-acc]"))b.onclick=()=>setAcc($("acc").value===b.dataset.acc?"":b.dataset.acc);
+$("edot").onclick=()=>{press("#edot",b=>b.getAttribute("aria-pressed")!=="true");setLen()};
+{const b=document.createElement("button");b.type="button";b.id="edel";b.textContent=T("⌫ Delete");b.title=T("Delete the selected or last note");b.onclick=erase;$("basic").appendChild(b)}
+$("emore").onclick=()=>{$("orn").hidden=!$("orn").hidden;$("emore").setAttribute("aria-expanded",!$("orn").hidden)};
+$("eabc").onclick=()=>{$("f_body").hidden=!$("f_body").hidden;$("eabc").setAttribute("aria-pressed",!$("f_body").hidden)};
+function edTab(info){$("ed_notes").hidden=info;$("ed_info").hidden=!info;$("tab_notes").setAttribute("aria-pressed",!info);$("tab_info").setAttribute("aria-pressed",info);if(info)edHalt();else preview()}
+$("tab_notes").onclick=()=>edTab(false);$("tab_info").onclick=()=>edTab(true);
+$("editor").addEventListener("input",e=>{if(!["dur","acc","eloop"].includes(e.target.id))later()});
+$("editor").addEventListener("close",edHalt);
+$("edit").onclick=()=>openEditor(cur);
+$("new").onclick=()=>openEditor(null);
+$("enew").onclick=()=>{if(editorText()!==clean&&!confirm(T("Discard unsaved changes?")))return;
+ edHalt();fill(null);past=[];future=[];clean=editorText();edTab(false);$("f_title").focus()};
+const mayLeave=()=>editorText()===clean||confirm(T("Discard unsaved changes?"));
+$("eclose").onclick=()=>{if(mayLeave())$("editor").close()};
+$("editor").addEventListener("cancel",e=>{if(!mayLeave())e.preventDefault()});   // Esc key
+$("edl").onclick=()=>download(fileName($("f_title").value),editorText());
+$("esave").onclick=()=>{if(!$("f_title").value.trim()){edTab(false);$("emsg").textContent=T("Please enter a title.");$("emsg").className="warn";$("f_title").focus();return}
+ const text=editorText();edHalt();
+ if(addSongs(text))$("editor").close();else{$("emsg").className="warn";$("emsg").textContent=T("Not saved: the song has no notes yet, or your browser does not allow saving.")}};
+$("undo").onclick=undo;$("redo").onclick=redo;
+$("f_body").addEventListener("beforeinput",e=>{if(e.inputType==="historyUndo"||e.inputType==="historyRedo")e.preventDefault();else remember()});
+$("editor").addEventListener("keydown",e=>{if(!(e.ctrlKey||e.metaKey))return;const k=e.key.toLowerCase();
+ if(k==="z"&&!e.shiftKey){e.preventDefault();undo()}else if(k==="y"||(k==="z"&&e.shiftKey)){e.preventDefault();redo()}});
