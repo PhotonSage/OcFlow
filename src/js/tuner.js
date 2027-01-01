@@ -20,6 +20,18 @@ function show_(m,cents,msg,cls=""){const c=m===null?undefined:COVER[m];
  $("t_needle").innerHTML=needle(cents);$("t_cents").textContent=cents===null?"":signed(cents)+" "+T("cents");
  $("t_msg").textContent=msg;$("t_msg").className=cls}
 
+// Pitch curve of the tuner: the last seconds as fingered notes; silence leaves a gap
+const GRAPH_S=10;
+function graphAdd(x,dt){tm.time=(tm.time||0)+dt;(tm.graph=tm.graph||[]).push([tm.time,x]);
+ while(tm.graph[0][0]<tm.time-GRAPH_S)tm.graph.shift();graphDraw()}
+// Always the whole range of the ocarina, so the grid is there from the start and never jumps
+function graphDraw(){const lo=57,hi=HI+1,H=200,y=m=>(6+(hi-m)/(hi-lo)*(H-12)).toFixed(1),X=t=>((t-tm.time+GRAPH_S)/GRAPH_S*310).toFixed(1),g=tm.graph||[];
+ let s="",d="",pen="M";
+ for(let m=lo;m<=hi;m++)s+=`<line x1="0" x2="312" y1="${y(m)}" y2="${y(m)}"${m%12===0?' class="c"':""}/>`+([1,3,6,8,10].includes(m%12)?"":`<text x="318" y="${+y(m)+3}">${esc(nname(m))}</text>`);
+ // a single stray reading (no neighbour close by) is a glitch of the detector, not a tone
+ const near=(a,b)=>b&&b[1]!==null&&Math.abs(a-b[1])<2;
+ g.forEach(([t,x],i)=>{if(x===null||x<lo-.5||x>hi+.5||!(near(x,g[i-1])||near(x,g[i+1]))){pen="M";return}d+=pen+X(t)+" "+y(x);pen="L"});
+ $("t_graph").innerHTML=`<svg viewBox="0 0 360 ${H}" role="img" aria-label="${esc(T("Pitch curve"))}">${s}<path d="${d}"/></svg>`}
 // One measurement: after 0.3 s of attack, collect values for 1.2 s
 function newNote(){const target=tm.queue[tm.i];Object.assign(tm,{target,values:[],held:0,quiet:0,wait:false});
  $("t_step").textContent=T("{i} of {n}",{i:tm.i+1,n:tm.queue.length});show_(target,null,T("Finger this note and hold it steady."))}
@@ -30,7 +42,7 @@ function finishNote(){const c=median(tm.values),dev=median(tm.values.map(v=>Math
 function nextNote(){tm.i++;tm.i<tm.queue.length?newNote():report()}
 // called for every analysis window: f = frequency or null, dt = seconds since the last one
 function tunerStep(f,dt){if(!tm.running)return;
- if(tm.mode==="free"){if(!f){tm.quiet+=dt;if(tm.quiet>.4){tm.recent=[];show_(null,null,T("Play a note."))}return}
+ if(tm.mode==="free"){graphAdd(f?fingered(f):null,dt);if(!f){tm.quiet+=dt;if(tm.quiet>.4){tm.recent=[];show_(null,null,T("Play a note."))}return}
   tm.quiet=0;tm.recent.push(fingered(f));if(tm.recent.length>7)tm.recent.shift();
   const x=median(tm.recent),m=Math.round(x),c=(x-m)*100;
   if(m<57||m>HI)return show_(null,null,T("Out of range: is the right ocarina selected?"),"mid");
@@ -63,7 +75,7 @@ function report(){tm.running=false;const res=tm.results,good=res.filter(r=>!r.wr
  tunerUi()}
 
 function tunerUi(){setBtn($("t_start"),tm.running?"stop":"mic",tm.running?T("End"):T("Start microphone"));$("t_skip").hidden=$("t_again").hidden=!(tm.running&&["quiz","measure"].includes(tm.mode));
- $("t_micbox").hidden=!tm.running;$("t_hear").hidden=!tm.running||["free","cal"].includes(tm.mode);$("t_setbox").hidden=tm.mode!=="quiz";$("t_longbox").hidden=tm.mode!=="long";if(!tm.running&&!["long","cal"].includes(tm.mode))$("t_step").textContent="";calInfo()}
+ $("t_micbox").hidden=!tm.running;$("t_graph").hidden=tm.mode!=="free";if(tm.mode==="free")graphDraw();$("t_hear").hidden=!tm.running||["free","cal"].includes(tm.mode);$("t_setbox").hidden=tm.mode!=="quiz";$("t_longbox").hidden=tm.mode!=="long";if(!tm.running&&!["long","cal"].includes(tm.mode))$("t_step").textContent="";calInfo()}
 let micRequest=0,micStarting=false;
 // Shows that the microphone works, and says why nothing happens when it does not
 function micStatus(h,f,level,dt){h.sound=level>.003?0:h.sound+dt;h.tone=f||level<=.003?0:h.tone+dt;
@@ -128,7 +140,10 @@ async function openMic(onFrame){
  const buf=new Float32Array(an.fftSize);let raf=0,open=true,last=performance.now();
  const loop=now=>{if(!open)return;raf=requestAnimationFrame(loop);const dt=(now-last)/1000;if(dt<.03)return;last=now;
   an.getFloatTimeDomainData(buf);let e=0;for(let i=0;i<1024;i++)e+=buf[i]*buf[i];
-  onFrame(detectPitch(buf,ac.sampleRate),Math.sqrt(e/1024),Math.min(dt,.1))};
+  // Quietest 5 ms block of the newest audio: catches the short gap of a tongued note
+  let dip=Infinity;for(let i=Math.max(0,an.fftSize-Math.ceil(ac.sampleRate*Math.min(dt,.08))-256);i+256<=an.fftSize;i+=256){
+   let q=0;for(let j=i;j<i+256;j++)q+=buf[j]*buf[j];dip=Math.min(dip,Math.sqrt(q/256))}
+  onFrame(detectPitch(buf,ac.sampleRate),Math.sqrt(e/1024),Math.min(dt,.1),dip)};
  raf=requestAnimationFrame(loop);mics++;awake();
  return{name:stream.getAudioTracks()[0]?.label||"",close(){if(!open)return;open=false;mics--;if(!mics)audioMode("playback");awake();cancelAnimationFrame(raf);stream.getTracks().forEach(t=>t.stop());ac.close()}}}
 async function tunerStart(){if(micStarting)return;micStarting=true;const request=++micRequest;stop();edHalt();

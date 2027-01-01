@@ -161,6 +161,35 @@ with sync_playwright() as p:
         const hz=m=>440*2**((m+ +$('oct').value-69)/12),play=(m,k=5)=>{for(let i=0;i<k;i++)waitStep(m?hz(m):null,m?.2:0,.05)},r=[];
         play(62,10);r.push(pos,wm.missed);play(60);r.push(pos);play(62);play(64);play(65);play(67);r.push(pos);play(67);r.push(pos);play(0,2);play(67);r.push(pos);waitStop();return r})()""")
     check("follow mode: wrong note waits, right one advances, repeated note needs a new attack", w == [0, True, 1, 5, 5, 6])
+    w = page.evaluate("""(()=>{pos=0;wm={close(){}};waitBegin();const hz=m=>440*2**((m+ +$('oct').value-69)/12),
+        play=(m,level,k)=>{for(let i=0;i<k;i++)waitStep(m?hz(m):null,level,.035)},r=[];
+        play(62,.2,6);play(60,.2,6);play(62,.2,6);play(64,.2,6);play(65,.2,6);play(67,.2,6);r.push(pos);
+        play(67,.11,5);play(0,.2,3);play(67,.2,10);play(67,.13,5);play(67,.2,5);r.push(pos);   // wavering breath, lost pitch
+        play(67,.03,1);play(67,.2,5);r.push(pos);                                             // tongued
+        play(72,.2,14);r.push(!!document.querySelector('#score .miss text'),!!document.querySelector('#score .wrong'));
+        waitStop();r.push(!!document.querySelector('#score .miss,#score .wrong'));return r})()""")
+    check("follow mode: a held note is not counted twice, a tongued one is", w[:3] == [5, 5, 6])
+    check("follow mode: a wrong tone is shown on the sheet and cleared", w[3:] == [True, True, False])
+    w = page.evaluate("""(()=>{pos=0;wm={close(){}};waitBegin();const hz=m=>440*2**((m+ +$('oct').value-69)/12),r=[];
+        const note=(s,gap=.08)=>{const m=waitNote().midi+trans;for(let i=0;i<Math.round((s-gap)/.04);i++)waitStep(hz(m),.2,.04);for(let i=0;i<Math.round(gap/.04);i++)waitStep(null,0,.04)};
+        const beats=()=>lengths(seq()[pos]).full,run=(spb,k,f=1)=>{for(let i=0;i<k;i++)note(beats()*spb*f)};
+        const marks=c=>[...wm.off.values()].filter(v=>v.verdict===c).length;
+        run(.8,6);r.push(wm.inTime,wm.off.size,Math.round(60/ownSpb()));
+        run(.8,1,2);run(.8,1,.45);run(.8,1);r.push(marks('long'),marks('short'));waitStop();r.push(document.querySelectorAll('#score .dur').length);return r})()""")
+    check("follow mode: note lengths follow the player's own tempo", w[0] >= 2 and w[1] == 0 and 70 <= w[2] <= 80)
+    check("follow mode: too long and too short notes are marked", w[3:] == [1, 1, 0])
+    w = page.evaluate("""(()=>{pos=0;wm={close(){}};waitBegin();const hz=m=>440*2**((m+ +$('oct').value-69)/12);
+        const note=(s,wobble)=>{const m=waitNote().midi+trans,k=Math.round((s-.08)/.04);for(let i=0;i<k;i++){const dip=wobble&&i>k/3&&i<k/3+3;waitStep(hz(m),dip?.04:.2,.04)}for(let i=0;i<2;i++)waitStep(null,0,.04)};
+        const beats=()=>lengths(seq()[pos]).full;for(let i=0;i<5;i++)note(beats()*.8);note(beats()*.8,true);note(beats()*.8);
+        const a=wm.off.size;if(document.querySelectorAll('#score g.dur').length>2)return ['too many bars'];note(beats()*1.8);note(beats()*.8);durSummary();
+        const words=[...document.querySelectorAll('#score .dur.word')].map(t=>t.textContent);const r=[a,words,document.querySelectorAll('#score g.dur').length];waitStop();return r})()""")
+    check("follow mode: a wavering breath does not cut a note short", w[0] == 0)
+    p_ = page.evaluate("""(()=>{pos=0;wm={close(){}};waitBegin();const hz=m=>440*2**((m+ +$('oct').value-69)/12);
+        for(let n=0;n<9;n++){const m=waitNote().midi+trans,k=Math.round(lengths(seq()[pos]).note*.8/.04)-2;
+          for(let i=0;i<k;i++)waitStep(hz(m),.2,.04);for(let i=0;i<20;i++)waitStep(null,0,.04)}
+        const r=[Math.round(60/ownSpb()),wm.off.size];waitStop();return r})()""")
+    check("follow mode: pauses between notes do not slow down the expected tempo", 68 <= p_[0] <= 82 and p_[1] == 0)
+    check("follow mode: after a run only the notes that were off are named", w[1] == ["long"] and w[2] == 0)
     w = page.evaluate("""(async()=>{$('loop').checked=false;pos=0;$('waitbar').hidden=false;wm={close(){}};waitBegin();setCursor(3);dispatchEvent(new Event('pointerup'));await new Promise(r=>setTimeout(r,30));
         const r=[$('w_note').textContent];for(let i=0;i<200&&wm;i++)waitAdvance();r.push($('w_msg').textContent.startsWith('Done'),wm,$('waitbar').hidden);waitStop();r.push($('waitbar').hidden);return r})()""")
     check("follow mode: click jumps, end shows summary, the close button closes", w == ["F", True, None, False, True])
@@ -349,6 +378,61 @@ with sync_playwright() as p:
     upload(mine.replace("CDEF", "GABc"))
     check("import of an identical song asks nothing", len(seen) == before)
     imp.close()
+
+    # --- key picker, facts line, names and size of the fingerings ---
+    kp = browser.new_page()
+    kp.on("pageerror", lambda e: errors.append(str(e)))
+    kp.goto(URL)
+    r = kp.evaluate("""(()=>{openPanel('p-key');const b=[...$('keygrid').children];
+        const other=b.find(x=>!x.classList.contains('cur')),s=+other.dataset.s;other.click();
+        return [b.length,new Set(b.map(x=>x.querySelector('b').textContent)).size,trans===s,
+          $('keygrid').querySelector('.cur b').textContent,$('facts').textContent]})()""")
+    check("key picker: twelve different keys, click transposes", r[0] == 12 and r[1] == 12 and r[2])
+    check("facts line names the chosen key and tempo", r[3] in r[4] and "BPM" in r[4])
+    r = kp.evaluate("""(()=>{$('under').checked=true;$('under').onchange();const n=()=>document.querySelectorAll('#score .ug text').length,
+        w=()=>+document.querySelector('#score .ug').getAttribute('width');const a=n(),m=w();
+        $('gsize').value='s';$('gsize').onchange();const small=w();$('names').checked=false;$('names').onchange();return [a,n(),small<m]})()""")
+    check("note names under fingerings can be switched off", r[0] > 0 and r[1] == 0)
+    check("compact fingerings are smaller", r[2])
+    kp.close()
+
+    # --- follow mode: intonation hint and position of the marks ---
+    ph = browser.new_page()
+    ph.on("pageerror", lambda e: errors.append(str(e)))
+    ph.goto(URL)
+    r = ph.evaluate("""(()=>{const go=cal=>{store.set('cal-'+$('oct').value,cal);pos=0;wm={close(){}};waitBegin();const ys=[];
+        for(const o of[0,-.45,.45,0]){const m=waitNote().midi+trans,f=440*2**((m+o+ +$('oct').value-69)/12);
+          for(let i=0;i<12;i++)waitStep(f,.2,.04);for(let i=0;i<2;i++)waitStep(null,0,.04)}
+        const found=[...wm.off.values()].map(e=>e.pitch).filter(Boolean);durSummary();
+        const gaps=[...document.querySelectorAll('#score .dur.word.sum')].map(t=>{const w=document.querySelector('#score .abcjs-top-line').getBBox().y;return w-t.getAttribute('y')});
+        waitStop();return [found,gaps.every(g=>g<40)]};
+        return [go('{}'),go('{"60":0}')]})()""")
+    check("follow mode: a flat or sharp note is named, only with a calibration", r[0][0] == [] and r[1][0] == ["low", "high"])
+    check("follow mode: the words sit just above their own staff", r[1][1])
+    ph.close()
+
+    # --- follow mode: back to the start, note lengths can be hidden ---
+    fb = browser.new_page()
+    fb.on("pageerror", lambda e: errors.append(str(e)))
+    fb.goto(URL)
+    r = fb.evaluate("""(()=>{$('waitbar').hidden=false;wm={close(){}};pos=0;waitBegin();waitAdvance();waitAdvance();$('w_back').click();const a=[pos===waitFrom(0),wm.done];
+        setSel(3,6);pos=2;$('w_back').click();a.push(curNote()===3);$('w_len').click();a.push(document.body.classList.contains('nolen'),localStorage.getItem('wlen'));waitStop();return a})()""")
+    check("follow mode: back to the start of piece or selection", r[:3] == [True, 0, True])
+    check("follow mode: note lengths can be switched off", r[3:] == [True, "0"])
+    fb.close()
+
+    # --- tuner: pitch curve ---
+    pg = browser.new_page()
+    pg.on("pageerror", lambda e: errors.append(str(e)))
+    pg.goto(URL)
+    r = pg.evaluate("""(()=>{$('tuner').showModal();tm={mode:'free',running:true,recent:[],quiet:0};const hz=m=>440*2**((m+ +$('t_oct').value-69)/12),
+        run=(m,k)=>{for(let i=0;i<k;i++)tunerStep(m?hz(m):null,.05)};run(60,10);run(0,3);run(67,10);
+        const d=$('t_graph').querySelector('path').getAttribute('d'),a=[d.split('M').length-1,$('t_graph').textContent.includes('G')];run(67,400);a.push(tm.graph.length<=202);return a})()""")
+    check("tuner: pitch curve with a gap at silence, keeps the last 10 s", r == [2, True, True])
+    r = pg.evaluate("""(()=>{tm={mode:'free',running:false};tunerUi();const n=()=>$('t_graph').querySelectorAll('line').length,a=[n()>20];tm.running=true;tm.recent=[];tm.quiet=0;
+        tunerStep(440*2**((79+ +$('t_oct').value-69)/12),.05);tunerStep(null,.05);a.push($('t_graph').querySelector('path').getAttribute('d'));return a})()""")
+    check("tuner: grid is there before any sound, a stray reading is not drawn", r == [True, ""])
+    pg.close()
 
     # --- iOS: declare media playback (silent switch), switch while the microphone is open ---
     fake = p.chromium.launch(args=["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"])

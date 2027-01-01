@@ -22,6 +22,7 @@ const ICONS={
  plus:'<path d="M12 5v14M5 12h14"/>',
  undo:'<path d="M9 7L4 12l5 5"/><path d="M4 12h11a5 5 0 0 1 0 10"/>',
  redo:'<path d="M15 7l5 5-5 5"/><path d="M20 12H9a5 5 0 0 0 0 10"/>',
+ len:'<path d="M4 8h16M4 16h9" stroke-width="3.5"/>',
  again:'<path d="M4 12a8 8 0 1 0 3-6.2M4 4v5h5"/>'
 };
 const icon=n=>`<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n]}</svg>`;

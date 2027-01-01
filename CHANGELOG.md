@@ -3,6 +3,21 @@
 All notable changes to this project. Versions follow [Semantic Versioning](https://semver.org/).
 The version number lives in `VERSION`.
 
+## 0.3.0
+
+- Key picker: all twelve keys at a glance, each with difficulty and whether it fits your ocarina
+- Note names under the fingerings (can be switched off)
+- Fingerings under the notes in three sizes: compact, normal, large
+- Level, key, range and tempo under the song title
+- Tuner: pitch curve of the last 10 seconds
+- Follow mode: button back to the start of the piece or selection; note lengths can be switched off
+- Follow mode: a slightly sharp or flat note no longer counts as the neighbouring one that follows
+- Follow mode: names notes that were clearly flat or sharp (with a calibrated ocarina); marks sit right above their own staff
+- The “Microphone” menu is now called “Tune & train”
+- Follow mode: shows how long you hold each note, measured against your own tempo; after a run, notes that were too short or too long are named
+- Follow mode: one long note is no longer counted as two; a repeated note needs a short break
+- Follow mode: a wrong tone turns the note red and shows on the staff what was heard
+
 ## 0.2.2
 
 - Import asks before replacing your own songs and reports songs it had to skip

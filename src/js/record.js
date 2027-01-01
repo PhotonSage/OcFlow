@@ -61,7 +61,7 @@ async function recStart(){edHalt();stop();const token=rec={notes:[]};
  token.tracker=noteTracker(n=>{token.notes.push(n);if(rec===token)recShow()});
  const tempo=Math.max(40,Math.min(140,+$("f_tempo").value||90));
  token.pulse=setInterval(()=>{$("ebeat").classList.add("on");setTimeout(()=>$("ebeat").classList.remove("on"),120)},60000/tempo);
- $("emsg").textContent=T("Play now. The dot shows the beat ({t} BPM).",{t:tempo})+(isCal($("oct").value)?"":" "+T("Tip: calibrate first under Microphone, otherwise notes may be wrong."));$("emsg").className=""}
+ $("emsg").textContent=T("Play now. The dot shows the beat ({t} BPM).",{t:tempo})+(isCal($("oct").value)?"":" "+T("Tip: calibrate first under Tune & train, otherwise notes may be wrong."));$("emsg").className=""}
 $("erec").onclick=()=>rec?recStop():recStart();
 for(const id of["eplay","esave","edl","undo","redo","tab_info","tab_notes","enew"])$(id).addEventListener("click",recStop,true);
 $("editor").addEventListener("close",recStop);

@@ -24,7 +24,7 @@ Am Laptop oder Monitor haben die Noten am meisten Platz, das Handy ist praktisch
 **Ein Stück lernen**
 - Wiedergabe mit Cursor, Tempo, Einzähler und Metronom
 - Schwere Stellen in Schleife: ein paar Töne auswählen und wiederholen
-- Griffe als virtuelle Ocarina, als Griffleiste unten, unter den Noten oder ausgeblendet
+- Griffe als virtuelle Ocarina, als Griffleiste unten, unter den Noten (mit Notennamen, in drei Größen) oder ausgeblendet
 - Asiatisches 12-Loch-System und englisches 6-Loch-System (Anhänger)
 
 **An dein Instrument anpassen**

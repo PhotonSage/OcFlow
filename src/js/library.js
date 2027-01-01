@@ -2,10 +2,13 @@
 // Rough difficulty estimate from semitones, range and tempo
 const LEVELS=[T("Easy"),T("Medium"),T("Hard")],levelCache=new Map();
 function level(s){if(/^[123]$/.test(s.level))return s.level-1;   // set by hand with %%oca:level
- if(!levelCache.has(s.text)){const n=readBars(s.abc).bars.flat().filter(n=>n.midi!==null),m=n.map(x=>x.midi);
-  const sharp=n.filter(x=>[1,3,6,8,10].includes(x.midi%12)).length/n.length,fast=n.filter(x=>x.d*60/s.tempo<.25).length/n.length;
-  const pts=(sharp>.02)+(sharp>.12)+(Math.max(...m)-Math.min(...m)>14)+(fast>.05)+(fast>.3);
-  levelCache.set(s.text,pts<2?0:pts<4?1:2)}return levelCache.get(s.text)}
+ if(!levelCache.has(s.text))levelCache.set(s.text,estimate(readBars(s.abc).bars.flat().filter(n=>n.midi!==null),s.tempo,0));
+ return levelCache.get(s.text)}
+// Difficulty of the notes, played shift semitones higher
+function estimate(n,tempo,shift){const m=n.map(x=>x.midi+shift);
+ const sharp=m.filter(x=>[1,3,6,8,10].includes(x%12)).length/n.length,fast=n.filter(x=>x.d*60/tempo<.25).length/n.length;
+ const pts=(sharp>.02)+(sharp>.12)+(Math.max(...m)-Math.min(...m)>14)+(fast>.05)+(fast>.3);
+ return pts<2?0:pts<4?1:2}
 const favs=()=>{try{return new Set(JSON.parse(store.get("favs"))||[])}catch(e){return new Set}};
 const picked={level:new Set,group:new Set};
 // Favourites that come with a personal build (private/favorites.txt): added once, can be removed again
