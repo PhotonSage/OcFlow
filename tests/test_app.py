@@ -560,23 +560,26 @@ with sync_playwright() as p:
           go(()=>{play(60);for(const m of [65,69,64,72,60,71])play(m)}), // trying out fingerings
           go(()=>{play(60);play(62);for(let k=0;k<3;k++){play(65);play(67)}}),
           go(()=>{play(60);play(62);play(63);play(65);play(67);play(69)}), // one wrong note, then on with the piece
-          go(()=>{for(const m of [60,62,64,65,67])play(m);waitStep(hz(67),.03,.04,.03);waitStep(null,0,.04,0);play(69)})]})()""")  # last: second G far too short
+          go(()=>{for(const m of [60,62,64,65,67])play(m);waitStep(hz(67),.03,.04,.03);waitStep(null,0,.04,0);play(69)}),
+          go(()=>{for(const m of [60,62,64,65])play(m);for(const dip of [.2,.2,.2,.02,.2,.2,.2,.2])waitStep(hz(67),.2,.035,dip)})]})()""")  # last: second G far too short
     check("follow mode: a soft note counts", r[0] == 3)
     check("follow mode: catches up after a missed note, not before three tones in a row", r[1:3] == [1, 5])
     check("follow mode: trying out other notes does not move on", r[3] == 1 and r[4] == 2)
     check("follow mode: goes on after a wrong note", r[5] >= 6)
     check("follow mode: a repeated note played too short does not stop it", r[6] == 6)
+    check("follow mode: breath wavering right after the attack is no second note", r[7] == 5)
     r = cu.evaluate("""(()=>{const oct=$('oct').value,out=[];calSkipped=false;store.set(calKey(oct),'{"60":0.9,"67":0}');$('wait').click();
         out.push(!$('w_ask').hidden,$('w_msg').textContent.includes('90'));$('wait').click();
         $('test').click();document.querySelector('[data-mode=cal]').click();tm.running=true;calBegin();
         const hold=(m,o)=>{for(let i=0;i<50;i++)calStep(440*2**((m+o+ +oct-69)/12),.04);for(let i=0;i<12;i++)calStep(null,.04)};
         const why=()=>!$('t_why').hidden&&$('t_why').textContent.includes('C +90');
-        hold(60,.9);hold(67,0);out.push(tm.i,why());hold(60,.1);out.push(why());hold(67,0);out.push(tm.i,$('t_why').hidden,calLoad(oct)[60]);
+        hold(60,.9);hold(67,0);out.push(tm.i,why());hold(60,.1);out.push(tm.i,$('t_why').hidden,calLoad(oct)[60]);
         calEnd();out.push($('t_dvals').textContent.startsWith('C +10 (before +90)'));$('t_over').click();out.push(calLoad(oct)[60],calUneven(oct),calList().length);
         $('calopen').click();tm.running=true;calBegin();hold(60,.9);hold(67,0);hold(60,.9);hold(67,0);hold(72,0);$('t_over').click();out.push(calUneven(oct));
+        $('calopen').click();tm.running=true;calBegin();hold(60,.7);hold(67,-.44);hold(72,0);out.push(tm.i,tm.cal[60]===undefined);hold(60,.17);out.push(tm.i);calEnd();$('t_drop').click();
         tunerStop();$('tuner').close();return out})()""")
     check("follow mode: an uneven calibration is pointed out", r[:2] == [True, True])
-    check("calibration: C and G that do not fit are asked again, once", r[2:] == [0, True, True, 2, True, 0.9, True, 0.1, False, 1, False])
+    check("calibration: if C and G do not fit, only C is asked again, then G", r[2:] == [0, True, 2, True, 0.9, True, 0.1, False, 1, False, 0, True, 2])
     cu.close()
 
     # --- calibrations: one instrument everywhere, saved list, file ---
@@ -594,10 +597,10 @@ with sync_playwright() as p:
         $('c_sel').selectedIndex=0;$('c_sel').onchange();out.push(isCal(12),calList().length);$('c_sel').selectedIndex=1;$('c_sel').onchange();return out})()""")
     check("calibration: several can be kept, named, switched and turned off", r == [["none", "C alto", "My <b>alto</b>"], -0.2, 0.1, False, 2])
     r = cl.evaluate("""(()=>{const out=[],go=(g,b)=>{$('calopen').click();const oct=+$('t_oct').value;tm.running=true;calBegin();for(const[m,o]of[[60,g],[67,g]]){for(let i=0;i<50;i++)calStep(440*2**((m+o+oct-69)/12),.04);for(let i=0;i<12;i++)calStep(null,.04)}
-          $('t_start').click();const open=!$('t_done').hidden&&$('t_live').hidden;if(b)$(b).click();out.push([open,calLoad(12)[60],calList().length,$('t_over').hidden]);$('tuner').close()};
+          $('t_start').click();const open=!$('t_done').hidden&&$('t_live').hidden;if(b)$(b).click();out.push([open,calLoad(12)[60],calList().length,$('t_over').hidden&&!$('t_ok').hidden]);$('tuner').close()};
         const keep=calList(),id=calActive(12).id;go(.3,'t_drop');go(.3,null);go(.3,'t_asnew');out.push(calActive(12).name);store.set('cals',JSON.stringify(keep));calUse(12,keep.find(e=>e.id===id));calPanel();
-        $('calopen').click();out.push($('t_done').hidden,$('t_live').hidden);$('tuner').close();return out})()""")
-    check("calibration: discarding or closing keeps the old one, a new one is added", r == [[True, 0.1, 2, True], [True, 0.1, 2, False], [True, 0.3, 3, True], "C alto 2", True, False])
+        $('calopen').click();out.push(micStarting,$('t_done').hidden,$('t_live').hidden);$('tuner').close();return out})()""")
+    check("calibration: discarding or closing keeps the old one, a new one is added", r == [[True, 0.1, 2, True], [True, 0.1, 2, False], [True, 0.3, 3, True], "C alto 2", True, True, False])
     with cl.expect_download() as d:
         cl.evaluate("$('c_save').onclick()")
     saved = pathlib.Path(d.value.path()).read_bytes()

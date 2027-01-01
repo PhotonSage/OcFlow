@@ -12,6 +12,8 @@ The version number lives in `VERSION`.
 - Editor: short help with the most important ABC signs and an example to try
 - “Tune & train” fits on the screen without scrolling: note and pitch curve sit side by side, all exercises are in one row
 - Less scrolling in small windows: editor help in two columns, more sheet in the editor, header and library filters in one row
+- Calibration: starts listening right away, shows how long to hold, repeats only the note that does not fit and ends with a “Done” button
+- Follow mode: breath wavering right after the attack no longer counts as a second note
 - The editor keeps comments, further titles and unknown settings of a song file
 
 ## 0.3.0
