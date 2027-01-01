@@ -26,6 +26,7 @@ The version number lives in `VERSION`.
 - Lyrics: words on crowded lines no longer touch each other
 - Fingerings under the notes have a more even size on phones
 - Editor: the ABC text keeps its height when the ornaments are open; the keys for low A and B read ↓A and ↓B
+- Follow mode: a long, soft last note no longer counts as the first note when the piece or a part starts again
 - Follow mode: after a run only the close button is left, the others had no effect there
 
 ## 0.3.0

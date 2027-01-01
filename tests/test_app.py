@@ -576,6 +576,13 @@ with sync_playwright() as p:
     check("follow mode: goes on after a wrong note", r[5] >= 6)
     check("follow mode: a repeated note played too short does not stop it", r[6] == 6)
     check("follow mode: breath wavering right after the attack is no second note", r[7] == 5)
+    r = cu.evaluate("""(()=>{loadSong(SONGS.findIndex(s=>s.title==='All My Little Ducklings'));const hz=m=>440*2**((m+ +$('oct').value-69)/12),loop=$('loop').checked;
+        const s=seq(),last=s.length-1-[...s].reverse().findIndex(i=>waitable(i)),m=flat[s[last]].midi+trans,out=[flat[s[0]].midi+trans===m];$('loop').checked=true;
+        const play=(l,f=m)=>{for(const x of l)waitStep(f&&hz(f),x,.05,x)};
+        for(const wave of[[.01,.06,.06,.06,.06,.06,.06,.06],[.06,.06,.06,.06,.022,.06,.06,.06],[.06,.06,.06,.06,.003,.06,.06,.06]]){
+          sel=null;wm={close(){}};waitBegin();pos=last;waitArm();waitShow();play([.12,.12,.12,.12],m+2);play(wave);out.push(pos)}
+        play([.003,.003]);play([.06,.06,.06,.06]);waitStop();$('loop').checked=loop;pos=0;return out})()""")
+    check("follow mode: a long soft last note is not the first note of the next round, a tongued one is", r == [True, 0, 0, 1])
     r = cu.evaluate("""(()=>{const oct=$('oct').value,out=[];calSkipped=false;store.set(calKey(oct),'{"60":0.9,"67":0}');$('wait').click();
         out.push(!$('w_ask').hidden,$('w_msg').textContent.includes('90'));$('wait').click();
         $('test').click();document.querySelector('[data-mode=cal]').click();tm.running=true;calBegin();

@@ -63,13 +63,16 @@ function waitShow(msg,cls){const n=waitNote(),m=n.midi+trans,c=COVER[m];wm.shown
  $("w_note").textContent=nname(m);$("waitbar").style.setProperty("--done",Math.round(100*pos/seq().length)+"%");$("w_msg").textContent=msg||T("Play this note.");$("waitbar").dataset.cls=cls||""}
 function waitArm(){Object.assign(wm,{held:0,wrong:null,wrongFor:0,missed:false,stale:true,strays:0,rep:false,gapAt:null})}
 function waitBegin(){const p=waitFrom(pos);pos=p<0?waitFrom(0):p;if(pos<0){pos=0;return waitStop()}
- wm={close:wm?.close,grace:0,t:0,done:0,first:0,joined:0,hard:{},heard:[],devs:[],counted:false,tone:null,toneFor:0,toneN:0,strays:0,prev:null,again:false,peak:0,gap:null,mute:0,cur:null,beats:[],rated:0,inTime:0,off:new Map()};durClear();$("w_tempo").textContent="";waitArm();waitShow()}
+ wm={close:wm?.close,grace:0,t:0,done:0,first:0,joined:0,hard:{},heard:[],devs:[],counted:false,tone:null,toneFor:0,toneN:0,strays:0,prev:null,again:false,level:0,last:null,peak:0,gap:null,mute:0,cur:null,beats:[],rated:0,inTime:0,off:new Map()};durClear();$("w_tempo").textContent="";waitArm();waitShow()}
 function waitAdvance(skipped,msg){const n=waitNote(),i=seq()[pos],onset=wm.t-wm.held;
- if(skipped){wm.cur?.g.remove();wm.cur=null;wm.grace=0}
+ if(skipped){wm.cur?.g.remove();wm.cur=wm.last=null;wm.grace=0}
  else{durClose(onset,!wm.missed&&wm.cur?.next===i);
-  const c=wm.cur={i,el:n.el,m:n.midi+trans,t0:onset,sound:wm.held,cents:[],...lengths(i)};durBar(c);
+  const c=wm.cur={i,el:n.el,m:n.midi+trans,t0:onset,sound:wm.held,cents:[],...lengths(i)};durBar(c);wm.last={t0:onset,note:c.note};   // kept when the piece starts over
   // it may ring on for its whole length without counting as a wrong tone
   wm.grace=wm.t+Math.max(1,c.note*(ownSpb()??60/+$("bpm").value)*1.5-c.sound);
+  // A new attack is measured against this note alone: the break before it, or a louder note before it, must not
+  // make a soft note pass as two (the end of a part and its repeat often share the same note)
+  wm.gap=null;wm.peak=wm.level;
   const s=seq();c.next=s[waitFrom(pos+1)];wm.done++;if(!wm.missed)wm.first++}
  wm.prev=n.midi+trans;
  let next=waitFrom(pos+1);
@@ -115,14 +118,16 @@ function waitTrack(x,dt){x-=drift();
 function waitStep(f,level,dt,dip=level){if(!wm)return;const run=wm;waitHear(f,level,dt,dip);
  if(wm!==run)return;if(!f){wm.tone=null;return}
  waitTrack(fingered(f,+$("oct").value),dt)}
-function waitHear(f,level,dt,dip){wm.t+=dt;
+function waitHear(f,level,dt,dip){wm.t+=dt;wm.level=level;
  // New attack: the breath (nearly) stops and the tone comes back. Wavering breath or a pitch
  // the detector loses for a moment must not count, or one long note would pass as two.
  if(dip<wm.peak*.45){wm.gapAt??=wm.t;wm.gap=Math.min(wm.gap??dip,dip);wm.peak*=.98}
- else{if(wm.gap!==null&&dip>Math.max(wm.gap*2,wm.peak*.25)){wm.gap=null;
+ else{if(wm.gap!==null&&dip>Math.max(wm.gap*2.5,wm.peak*.25)){const shallow=wm.gap>wm.peak*.3,l=wm.last,
+    len=l?l.note*(ownSpb()??60/+$("bpm").value):0,since=l?wm.t-l.t0:9;wm.gap=null;
    // the breath may waver right after the attack: too early for the same note once more
-   if(wm.again&&wm.cur&&wm.t-wm.cur.t0<Math.min(.2,.6*wm.cur.note*(ownSpb()??60/+$("bpm").value)))wm.peak=level;
-   else{wm.again=false;wm.stale=false;wm.peak=level;
+   if(wm.again&&since<Math.min(.2,.6*len))wm.peak=level;
+   // the tongue nearly stops the sound. A long soft note that only swells and fades has not ended yet
+   else if(!(wm.again&&shallow&&since<.7*len)){wm.again=false;wm.stale=false;wm.peak=level;
    if(wm.cur&&waitNote().midi+trans===wm.cur.m)wm.cur.done=true}}
   wm.peak=Math.max(level,wm.peak*.98)}
  // how long the last note is held: up to the last moment its pitch is heard. Short dips in the
