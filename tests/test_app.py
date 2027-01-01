@@ -212,7 +212,7 @@ with sync_playwright() as p:
     check("screen stays on during playback and is released", r == [1, 0])
     r = page.evaluate("""(()=>{$('test').click();document.querySelector('[data-mode=cal]').click();const oct=+$('t_oct').value;store.set('cal-'+oct,'{}');
         const hz=m=>440*2**((m+oct-69)/12),blow=(m,s)=>{for(let k=0;k<s/.05;k++)calStep(m===null?null:hz(m),.05)};tm={mode:'cal',running:true};calBegin();
-        blow(58.6,2);const a=calLoad(oct)[60];blow(null,.6);blow(66.0,2);blow(null,.6);blow(71.2,2);const c=calLoad(oct),out=[a,c[67],c[72]];
+        blow(58.6,2);const a=tm.cal[60];blow(null,.6);blow(66.0,2);blow(null,.6);blow(71.2,2);calEnd();const c=calLoad(oct),out=[a,c[67],c[72]];
         out.push(Math.round(fingered(hz(58.6),oct)*10)/10,Math.round(fingered(hz(66),oct)*10)/10,Math.round(fingered(hz(71.2),oct)*10)/10);
         tm={mode:'free',running:false};$('tuner').close();out.push(Math.round(fingered(hz(58.6),oct)));store.set('cal-'+oct,'{}');return out})()""")
     check("calibration: measure three notes, offset compensated everywhere", r == [-1.4, -1, -0.8, 60, 67, 72, 60])
@@ -328,6 +328,11 @@ with sync_playwright() as p:
         except SystemExit:
             ok = True
         check("build refuses an empty song folder", ok)
+        try:
+            build(extra=tmp / "empty", out=tmp / "e.html"); ok = False
+        except SystemExit:
+            ok = True
+        check("personal build refuses a folder without songs", ok)
 
         # --- real microphone path with a synthetic recording ---
         melody_wav(tmp / "mel.wav", [(60, 1), (62, 1), (64, 1), (65, 1), (67, 2), (67, 2), (69, .5), (69, .5), (71, 1), (72, 2), (67, 4)], int(page.evaluate("$('oct').value")))
@@ -353,7 +358,7 @@ with sync_playwright() as p:
                                           "--autoplay-policy=no-user-gesture-required"])
             cal = mic.new_context(permissions=["microphone"]).new_page()
             cal.goto(URL)
-            cal.click("#test"); cal.click("#t_start"); cal.wait_for_timeout(4500)
+            cal.click("#test"); cal.click("#t_start"); cal.wait_for_timeout(4500); cal.click("#t_start")
             saved = cal.evaluate("isCal($('t_oct').value)")
             hint = cal.evaluate("$('t_mic').className") == "warn"
             check(f"calibration via microphone, {label} signal", saved == want and hint == (not want))
@@ -541,6 +546,79 @@ with sync_playwright() as p:
     check("follow mode: intonation is measured against concert pitch, not the calibration", r[0] == [])
     check("follow mode: a note that rings on is not called wrong", r[1] and r[2] != "bad")
     ph.close()
+
+    # --- follow mode: soft and missed notes, catching up, uneven calibration ---
+    cu = browser.new_page()
+    cu.on("pageerror", lambda e: errors.append(str(e)))
+    cu.goto(URL)
+    r = cu.evaluate("""(()=>{loadSong(SONGS.findIndex(s=>s.title==='All My Little Ducklings'));store.set(calKey($('oct').value),'{"60":0}');
+        const hz=m=>440*2**((m+ +$('oct').value-69)/12),play=(m,lv=.2)=>{for(let i=0;i<6;i++)waitStep(hz(m),lv,.04);waitStep(null,0,.04,0)},
+          go=f=>{pos=0;wm={close(){}};waitBegin();f();const p=pos;waitStop();return p};
+        return [go(()=>{play(60);play(62,.03);play(64)}),              // a soft note right after a loud one
+          go(()=>{play(60);play(64);play(65)}),                        // D missing: two tones are not enough
+          go(()=>{play(60);play(64);play(65);play(67)}),               // D missing: three in a row catch up
+          go(()=>{play(60);for(const m of [65,69,64,72,60,71])play(m)}), // trying out fingerings
+          go(()=>{play(60);play(62);for(let k=0;k<3;k++){play(65);play(67)}}),
+          go(()=>{play(60);play(62);play(63);play(65);play(67);play(69)}), // one wrong note, then on with the piece
+          go(()=>{for(const m of [60,62,64,65,67])play(m);waitStep(hz(67),.03,.04,.03);waitStep(null,0,.04,0);play(69)})]})()""")  # last: second G far too short
+    check("follow mode: a soft note counts", r[0] == 3)
+    check("follow mode: catches up after a missed note, not before three tones in a row", r[1:3] == [1, 5])
+    check("follow mode: trying out other notes does not move on", r[3] == 1 and r[4] == 2)
+    check("follow mode: goes on after a wrong note", r[5] >= 6)
+    check("follow mode: a repeated note played too short does not stop it", r[6] == 6)
+    r = cu.evaluate("""(()=>{const oct=$('oct').value,out=[];calSkipped=false;store.set(calKey(oct),'{"60":0.9,"67":0}');$('wait').click();
+        out.push(!$('w_ask').hidden,$('w_msg').textContent.includes('90'));$('wait').click();
+        $('test').click();document.querySelector('[data-mode=cal]').click();tm.running=true;calBegin();
+        const hold=(m,o)=>{for(let i=0;i<50;i++)calStep(440*2**((m+o+ +oct-69)/12),.04);for(let i=0;i<12;i++)calStep(null,.04)};
+        const why=()=>!$('t_why').hidden&&$('t_why').textContent.includes('C +90');
+        hold(60,.9);hold(67,0);out.push(tm.i,why());hold(60,.1);out.push(why());hold(67,0);out.push(tm.i,$('t_why').hidden,calLoad(oct)[60]);
+        calEnd();out.push($('t_dvals').textContent.startsWith('C +10 (before +90)'));$('t_over').click();out.push(calLoad(oct)[60],calUneven(oct),calList().length);
+        $('calopen').click();tm.running=true;calBegin();hold(60,.9);hold(67,0);hold(60,.9);hold(67,0);hold(72,0);$('t_over').click();out.push(calUneven(oct));
+        tunerStop();$('tuner').close();return out})()""")
+    check("follow mode: an uneven calibration is pointed out", r[:2] == [True, True])
+    check("calibration: C and G that do not fit are asked again, once", r[2:] == [0, True, True, 2, True, 0.9, True, 0.1, False, 1, False])
+    cu.close()
+
+    # --- calibrations: one instrument everywhere, saved list, file ---
+    cl = browser.new_page()
+    cl.on("pageerror", lambda e: errors.append(str(e)))
+    asked = []
+    cl.on("dialog", lambda d: (asked.append(d.message), d.accept("My <b>alto</b>") if d.type == "prompt" else d.accept()))
+    cl.goto(URL)
+    cl.evaluate("""window.calPlay=(c,g)=>{const oct=+$('t_oct').value;tm.running=true;calBegin();for(const[m,o]of[[60,c],[67,g]]){for(let i=0;i<50;i++)calStep(440*2**((m+o+oct-69)/12),.04);for(let i=0;i<12;i++)calStep(null,.04)}calEnd();$('tuner').close()};0""")
+    r = cl.evaluate("""(()=>{const before=$('c_info').textContent;$('test').click();document.querySelector('[data-mode=cal]').click();$('t_oct').value='12';$('t_oct').dispatchEvent(new Event('change'));
+        calPlay(.1,0);$('wait').click();const a=[$('oct').value,$('w_ask').hidden,$('w_cal_').textContent,$('c_info').textContent.startsWith('C +10'),before.startsWith('No calibration')];waitStop();return a})()""")
+    check("calibration: the ocarina chosen while calibrating is used everywhere", r == ["12", True, "Calibration: C alto", True, True])
+    cl.evaluate("""$('c_new').onclick();calPlay(-.2,-.2)"""); cl.evaluate("$('c_ren').onclick()")
+    r = cl.evaluate("""(()=>{const names=()=>[...$('c_sel').options].map(o=>o.text.split(' · ')[0]),out=[names(),calLoad(12)[60]];$('c_sel').selectedIndex=1;$('c_sel').onchange();out.push(calLoad(12)[60]);
+        $('c_sel').selectedIndex=0;$('c_sel').onchange();out.push(isCal(12),calList().length);$('c_sel').selectedIndex=1;$('c_sel').onchange();return out})()""")
+    check("calibration: several can be kept, named, switched and turned off", r == [["none", "C alto", "My <b>alto</b>"], -0.2, 0.1, False, 2])
+    r = cl.evaluate("""(()=>{const out=[],go=(g,b)=>{$('calopen').click();const oct=+$('t_oct').value;tm.running=true;calBegin();for(const[m,o]of[[60,g],[67,g]]){for(let i=0;i<50;i++)calStep(440*2**((m+o+oct-69)/12),.04);for(let i=0;i<12;i++)calStep(null,.04)}
+          $('t_start').click();const open=!$('t_done').hidden&&$('t_live').hidden;if(b)$(b).click();out.push([open,calLoad(12)[60],calList().length,$('t_over').hidden]);$('tuner').close()};
+        const keep=calList(),id=calActive(12).id;go(.3,'t_drop');go(.3,null);go(.3,'t_asnew');out.push(calActive(12).name);store.set('cals',JSON.stringify(keep));calUse(12,keep.find(e=>e.id===id));calPanel();
+        $('calopen').click();out.push($('t_done').hidden,$('t_live').hidden);$('tuner').close();return out})()""")
+    check("calibration: discarding or closing keeps the old one, a new one is added", r == [[True, 0.1, 2, True], [True, 0.1, 2, False], [True, 0.3, 3, True], "C alto 2", True, False])
+    with cl.expect_download() as d:
+        cl.evaluate("$('c_save').onclick()")
+    saved = pathlib.Path(d.value.path()).read_bytes()
+    cl.reload()
+    check("calibration: still in use after a reload", cl.evaluate("[calLoad(12)[60],$('c_sel').selectedIndex]") == [0.1, 1])
+    cl.evaluate("localStorage.clear()"); cl.reload()
+    load = lambda data: (cl.set_input_files("#c_file", files=[{"name": "c.json", "mimeType": "application/json", "buffer": data}]), cl.wait_for_timeout(200))
+    load(saved)
+    check("calibration: a file brings them back", cl.evaluate("calList().map(e=>[e.name,e.cal[60]])") == [["C alto", 0.1], ["My <b>alto</b>", -0.2]])
+    load(saved)
+    load(b'{"ocflow":"calibrations","cals":[{"name":"x","oct":"12","cal":{"60":"<img>"}},{"name":"y","oct":"99","cal":{"60":0}},{"name":"z","oct":"12","cal":{"60":1e9}},null]}')
+    load(b"X:1")
+    check("calibration: loading twice adds nothing, bad files are refused", cl.evaluate("calList().length") == 2 and sum("No calibrations" in a for a in asked) == 2)
+    one = b'{"ocflow":"calibrations","version":1,"cals":[{"name":"Solo","oct":"19","six":false,"cal":{"60":0.3,"67":0.2},"at":"2027-01-01"}]}'
+    load(one)
+    check("calibration: a single one is used right away, with its ocarina", cl.evaluate("[$('oct').value,calLoad(19)[60],calActive(19).name]") == ["19", 0.3, "Solo"])
+    cl.evaluate("localStorage.clear();store.set('cal-5','{\"60\":0.2}')"); cl.reload()
+    check("calibration: one from an older version is taken over", cl.evaluate("[calActive(5).name,calLoad(5)[60]]") == ["F4 Tenor", 0.2])
+    cl.evaluate("calUse(5,null)"); cl.reload()
+    check("calibration: turned off stays off", not cl.evaluate("isCal(5)"))
+    cl.close()
 
     # --- follow mode: back to the start, note lengths can be hidden ---
     fb = browser.new_page()

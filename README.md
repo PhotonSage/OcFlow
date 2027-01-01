@@ -9,10 +9,22 @@ https://github.com/user-attachments/assets/e02d3b9f-3fe2-4078-8ab2-7becd7ec2b63
 ## Why
 I play the ocarina and no app quite fit, so I built my own. Free, no account, nothing leaves your device.
 
+## Focus
+OcFlow helps you become a better ocarina player, straight from sheet music.
+It is for hobby players who want to improve and take on harder pieces.
+- **Sheet music first.** Fingerings are there to look things up.
+- **Practise the hard parts.** Select a passage, slow it down, repeat it.
+- **Honest feedback.** Follow mode listens and shows what was off.
+
+**Deliberately not:**
+- No accounts, ads or tracking
+- No tab-only mode
+- No points or streaks
+
 ## Quick start
 1. [Open the app](https://photonsage.github.io/OcFlow/) and pick a song from the library.
 2. Choose your ocarina under **Instrument**.
-3. Press play and follow the virtual ocarina.
+3. Press play and follow the notes; the virtual ocarina shows the fingering.
 
 A laptop or monitor gives the sheet the most room; the phone is handy on the go.
 
@@ -31,7 +43,7 @@ A laptop or monitor gives the sheet the most room; the phone is handy on the go.
 
 **Play and get feedback** (microphone, processed on your device only)
 - Follow mode: the song only moves on when you play the right note
-- Calibration to your own ocarina
+- Calibration to your own ocarina, one for each instrument, saved and loaded as a file
 - Tuner, breath trainer, fingering quiz and intonation check
 
 **Your songbook**
@@ -64,9 +76,9 @@ python3 build.py --open           # -> dist/index.html, opens in your browser
 
 On Windows, type `python` instead of `python3`.
 
-**Your own songs:** put `.abc` files into a folder `private/` (ignored by git) and run
-`python3 build.py --extra private`. The result is `dist/index-private.html`. An optional
-`private/favorites.txt` with one title per line marks those songs as favourites.
+**Your own songs:** put `.abc` files into a folder `private/songs/` (ignored by git) and run
+`python3 build.py --extra private/songs`. The result is `dist/index-private.html`. An optional
+`private/songs/favorites.txt` with one title per line marks those songs as favourites.
 
 ### Tests
 ```bash
@@ -75,7 +87,7 @@ source .venv/bin/activate         # Windows PowerShell: .venv\Scripts\Activate.p
 pip install -r requirements-dev.txt
 playwright install chromium
 python tests/test_app.py          # the app and all songs in songs/
-python tests/check_songs.py private   # only check your own songs
+python tests/check_songs.py private/songs   # only check your own songs
 ```
 
 The behaviour tests use their own songs in `tests/fixtures/`, so you can add and remove songs in `songs/`

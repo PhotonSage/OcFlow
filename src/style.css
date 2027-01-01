@@ -221,7 +221,7 @@ header .right button:hover,#pick:hover{background:var(--hover)}
 @media(max-width:340px){#transport{padding-left:4px;padding-right:4px}.pill{padding:0 3px}.pill .tog{width:25px}#wait{width:36px}#transport input[type=range]#bpm{width:38px}}
 .logo{background:none;width:36px;height:36px}.logo svg{width:36px;height:36px;display:block}
 .tchart.long polyline{fill:none;stroke:var(--accent);stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}.tchart.long{max-width:420px}#t_longbox[hidden]{display:none}
-#t_cal{font-size:12px;color:var(--mute);margin:-4px 0 6px}#t_reset[hidden]{display:none}
+#t_cal{font-size:12px;color:var(--mute);margin:-4px 0 6px}
 #t_cal{max-width:400px;margin:0 auto 8px;line-height:1.5}#t_cal.warn{background:var(--warn-bg);color:var(--warn);border-radius:12px;padding:8px 10px}#t_cal button{display:flex;margin:6px auto 0;font-size:13px}
 #t_go[hidden],#w_ask[hidden]{display:none}#calopen{background:var(--accent);border-color:var(--accent);color:#fff}
 #waitbar.ask{flex-wrap:wrap;justify-content:center;padding-right:52px}#waitbar.ask .w_text{flex-basis:100%;text-align:center}#waitbar.ask #w_msg{font-size:14px;color:var(--text)}#waitbar.ask #w_note{display:none}
@@ -235,3 +235,5 @@ header .right button:hover,#pick:hover{background:var(--hover)}
 #ebeat.on{opacity:.9}
 #editor #erecmode{width:auto;flex:0 0 auto;margin:0}
 #t_micbox{display:flex;flex-direction:column;gap:4px;margin:8px 0;overflow-wrap:anywhere}#t_micbox[hidden]{display:none}#t_level{width:100%;height:10px}#t_mic.warn{color:#c2410c;font-weight:600}
+#c_info{font-size:12px;color:var(--mute);margin:0;line-height:1.5}#c_info.warn{background:var(--warn-bg);color:var(--warn);border-radius:12px;padding:8px 10px}.calrow button{font-size:12px;padding:5px 10px}#c_sel{min-width:0;max-width:65%}#w_cal_{font-size:11px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#waitbar.ask #w_cal_{display:none}
+#t_why{background:var(--warn-bg);color:var(--warn);border-radius:12px;padding:10px 12px;font-size:15px;line-height:1.45;max-width:420px;margin:0 auto 10px}#t_why[hidden]{display:none}#t_done{max-width:420px;margin:18px auto;line-height:1.5}#t_done[hidden]{display:none}#t_done h3{margin:0 0 6px;font-size:20px}#t_done p{margin:6px 0}#t_dvals{color:var(--mute);font-size:14px}

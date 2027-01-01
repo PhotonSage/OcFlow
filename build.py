@@ -2,7 +2,7 @@
 """Builds a single offline HTML file from src/, vendor/ and songs/. Standard library only.
 
   python3 build.py                      -> dist/index.html (only the free songs from songs/)
-  python3 build.py --extra private      -> dist/index-private.html (plus your own .abc files)
+  python3 build.py --extra private/songs -> dist/index-private.html (plus your own .abc files)
 """
 import argparse, json, os, pathlib, webbrowser
 
@@ -18,7 +18,10 @@ def read(*parts):
 def build(extra=None, out=None, songs_dir=None):
     files = sorted(pathlib.Path(songs_dir or ROOT / "songs").glob("*.abc"))
     if extra:
-        files += sorted(pathlib.Path(extra).glob("*.abc"))
+        own = sorted(pathlib.Path(extra).glob("*.abc"))
+        if not own:
+            raise SystemExit(f"No .abc files found in {extra}.")
+        files += own
     if not files:
         raise SystemExit("No .abc files found: the app needs at least one song in songs/.")
     # utf-8-sig: some Windows editors put an invisible mark in front of the file

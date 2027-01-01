@@ -25,7 +25,7 @@ function setHoles(){if($("holes").value!=="6")$("holes").value="12";   // unknow
 $("holes").addEventListener("change",()=>{setHoles();low?$("low").onclick():transpose(trans);if($("vo").checked)showNote(shown??60)});
 $("lyrics").addEventListener("change",()=>redraw());
 /* Start: only once all modules are loaded */
-setHoles();
+setHoles();calPanel();
 loadLibrary();seedFavs();
 // The song opened last; on the first visit this one (or the first song, if it is not there)
 const FIRST_SONG="The River Is Flowing";

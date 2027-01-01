@@ -10,10 +10,22 @@ https://github.com/user-attachments/assets/e02d3b9f-3fe2-4078-8ab2-7becd7ec2b63
 Ich spiele Ocarina und keine App hat so richtig gepasst, also habe ich meine eigene gebaut. Kostenlos, ohne Konto,
 nichts verlässt dein Gerät.
 
+## Fokus
+OcFlow hilft dir, nach Noten ein besserer Ocarina-Spieler zu werden.
+Die App ist für Hobbyspieler, die besser werden und sich an schwerere Stücke wagen wollen.
+- **Noten zuerst.** Die Griffbilder sind zum Nachschlagen da.
+- **Schwere Stellen üben.** Stelle auswählen, langsamer stellen, wiederholen.
+- **Ehrliche Rückmeldung.** Der Folgemodus hört zu und zeigt, was nicht gepasst hat.
+
+**Bewusst nicht:**
+- Kein Konto, keine Werbung, kein Tracking
+- Kein reiner Tabulatur-Modus
+- Keine Punkte oder Serien
+
 ## Schnellstart
 1. [App öffnen](https://photonsage.github.io/OcFlow/) und ein Lied aus der Bibliothek wählen.
 2. Unter **Instrument** deine Ocarina einstellen.
-3. Abspielen und der virtuellen Ocarina folgen.
+3. Abspielen und den Noten folgen; die virtuelle Ocarina zeigt den Griff.
 
 Die Oberfläche ist zunächst englisch; der Knopf 🌐 schaltet auf Deutsch um.
 Am Laptop oder Monitor haben die Noten am meisten Platz, das Handy ist praktisch für unterwegs.
@@ -33,7 +45,7 @@ Am Laptop oder Monitor haben die Noten am meisten Platz, das Handy ist praktisch
 
 **Spielen und Rückmeldung bekommen** (Mikrofon, Auswertung nur auf deinem Gerät)
 - Folgemodus: Das Lied geht erst weiter, wenn du den richtigen Ton spielst
-- Kalibrierung auf deine eigene Ocarina
+- Kalibrierung auf deine eigene Ocarina, für jedes Instrument eine eigene, als Datei speicher- und ladbar
 - Stimmgerät, Atemtrainer, Griffe abfragen und Ocarina vermessen
 
 **Dein Liederbuch**
@@ -66,9 +78,9 @@ python3 build.py --open           # -> dist/index.html, öffnet sich im Browser
 
 Unter Windows `python` statt `python3`.
 
-**Eigene Lieder:** `.abc`-Dateien in einen Ordner `private/` legen (wird von git ignoriert) und
-`python3 build.py --extra private` ausführen. Ergebnis: `dist/index-private.html`. Eine optionale
-`private/favorites.txt` mit einem Titel pro Zeile markiert diese Lieder als Favoriten.
+**Eigene Lieder:** `.abc`-Dateien in einen Ordner `private/songs/` legen (wird von git ignoriert) und
+`python3 build.py --extra private/songs` ausführen. Ergebnis: `dist/index-private.html`. Eine optionale
+`private/songs/favorites.txt` mit einem Titel pro Zeile markiert diese Lieder als Favoriten.
 
 ### Tests
 ```bash
@@ -77,7 +89,7 @@ source .venv/bin/activate         # Windows PowerShell: .venv\Scripts\Activate.p
 pip install -r requirements-dev.txt
 playwright install chromium
 python tests/test_app.py          # App und alle Lieder in songs/
-python tests/check_songs.py private   # nur die eigenen Lieder prüfen
+python tests/check_songs.py private/songs   # nur die eigenen Lieder prüfen
 ```
 
 Die Verhaltenstests nutzen eigene Lieder in `tests/fixtures/`, du kannst `songs/` also frei ändern.
