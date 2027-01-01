@@ -63,7 +63,7 @@
 <small>Audio is analysed on this device only; it is not stored or sent.</small></dialog>
 <dialog id="editor" aria-label="Song editor" tabindex="-1">
 <div class="edhead"><button id="eclose" aria-label="Close" data-ic="close"></button><input id="f_title" placeholder="Title" aria-label="Title" title="Name of the song. Required for saving."><button id="undo" title="Undo (Ctrl+Z)" data-ic="undo"></button><button id="redo" title="Redo (Ctrl+Y)" data-ic="redo"></button><button id="eplay" title="Listen. With notes marked, only the selection." data-ic="play"><span>Listen</span></button><button id="esave" title="Save to the open song folder, otherwise in this browser." class="primary">Save</button></div>
-<div class="edtabs"><span class="seg"><button type="button" id="tab_notes" aria-pressed="true">Notes</button><button type="button" id="tab_info" aria-pressed="false">Song details</button></span><button id="enew" title="Start an empty sheet" data-ic="plus"><span>New</span></button><button id="edl" title="Download the song as a text file, e.g. to share it. Your private notes are left out.">.abc</button></div>
+<div class="edtabs"><span class="seg"><button type="button" id="tab_notes" aria-pressed="true">Notes</button><button type="button" id="tab_info" aria-pressed="false">Song details</button></span><button id="enew" title="Start an empty sheet" data-ic="plus"><span>New</span></button><button id="edl" title="Download the song as a text file, e.g. to share it. Your private notes are left out.">.abc</button><button type="button" id="ehelp" title="How the editor and the notation work">Help</button></div>
 <section id="ed_notes">
 <div class="ebar"><span id="einfo"></span><label class="switch" title="Repeat the selection or piece."><input id="eloop" type="checkbox">Loop</label><button id="eall" title="Clear the selection and play everything.">Whole piece</button><button type="button" id="eabc" aria-pressed="false" title="Show the notes as ABC text">ABC text</button></div>
 <div class="edwrap"><div class="edsheet"><div id="preview"></div></div><div id="egrip"></div></div>
@@ -79,6 +79,12 @@
 <h3>Practice</h3><label title="Hints shown under “Practice” for this song. One per line.">Practice tips (one per line, **bold**)<textarea id="f_tips" rows="3"></textarea></label><label title="Only for you: kept in the song file and in the full backup, left out when you save a single song.">My notes (private)<textarea id="f_notes" rows="3"></textarea></label>
 <h3>Advanced</h3><div class="edfields"><label title="Number of the first bar. Use 0 if the song starts with a pickup.">Number of first bar<input id="f_firstbar" type="number" min="0"></label><label title="Bar order, counted from 0. 0-7,0-3 plays bars 1–8, then 1–4 again.">Play order (empty = repeat signs)<input id="f_order" placeholder="0-7,0-3"></label></div>
 </section></dialog>
+
+<dialog id="help" aria-label="Editor help"><div class="libhead"><h2>Write a song</h2><button id="h_close" aria-label="Close" data-ic="close"></button></div>
+<ol><li>Choose a length, then tap the notes at the bottom. They go to the cursor.</li><li>“Listen” plays it. Drag across the sheet to hear only that part.</li><li>Enter a title and save.</li></ol>
+<h3>Notes as text (ABC)</h3><p>The editor writes this for you. “ABC text” shows it, and you can type there too.</p>
+<table><tbody id="h_abc"></tbody></table>
+<div class="row"><button id="h_try" class="primary">Try an example</button><small>Opens a short tune with its ABC text. Nothing is saved until you press Save.</small></div></dialog>
 
 <script>/*VENDOR*/</script>
 <script>

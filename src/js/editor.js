@@ -160,3 +160,18 @@ $("undo").onclick=undo;$("redo").onclick=redo;
 $("f_body").addEventListener("beforeinput",e=>{if(e.inputType==="historyUndo"||e.inputType==="historyRedo")e.preventDefault();else remember()});
 $("editor").addEventListener("keydown",e=>{if(!(e.ctrlKey||e.metaKey))return;const k=e.key.toLowerCase();
  if(k==="z"&&!e.shiftKey){e.preventDefault();undo()}else if(k==="y"||(k==="z"&&e.shiftKey)){e.preventDefault();redo()}});
+// Short help: the most important signs, each with its drawing, and a tune to try out
+// The numbers depend on the unit length (L:) of the open song, so the list is made for that song
+const signs=()=>{const n=(x,...len)=>len.map(l=>x+suffix(l)).join(" ");return[["C D E F G A B",T("lower octave: capital letters")],["c d e f g",T("upper octave: small letters")],["A, B,",T("the two lowest notes: with a comma")],
+ [n("C",1,2,3,4,8),T("length: eighth, quarter, dotted quarter, half, whole")],[n("z",2),T("rest, here a quarter")],
+ ["^F _B =F",T("sharp, flat, natural")],[`|: ${n("C",4)} | ${n("D",4)} :|`,T("bar line and repeat signs; the end is |]")],["(C D E)",T("slur: tongue only the first note")]]};
+const EXAMPLE="X:1\nT:"+T("Example")+"\nC:Ludwig van Beethoven\nM:4/4\nL:1/8\nQ:1/4=100\nK:C\nE2 E2 F2 G2 | G2 F2 E2 D2 | C2 C2 D2 E2 | E3 D D4 |]\n";
+$("ehelp").onclick=()=>{edHalt();const box=$("h_abc");box.innerHTML="";$("help").showModal();$("help").scrollTop=0;
+ for(const[abc,text]of signs()){const r=box.insertRow();r.innerHTML=`<td><code>${esc(abc)}</code></td><td class="sheet"></td><td>${esc(text)}</td>`;
+  ABCJS.renderAbc(r.cells[1],`X:1\nL:${unit}\nK:C\n${abc}`,{add_classes:true,staffwidth:190,scale:.7,paddingtop:0,paddingbottom:0,paddingleft:0,paddingright:0});
+  }
+ // cut off the empty space around the drawings, all in the same scale
+ const svgs=[...box.querySelectorAll("svg")],bb=svgs.map(s=>s.getBBox()),w=Math.max(...bb.map(b=>b.x+b.width))+2;
+ svgs.forEach((s,i)=>{s.style.cssText=s.closest("td").style.cssText="";s.setAttribute("viewBox",`0 ${bb[i].y-1} ${w} ${bb[i].height+2}`);s.setAttribute("width",w*.7);s.setAttribute("height",(bb[i].height+2)*.7)})};
+$("h_close").onclick=()=>$("help").close();
+$("h_try").onclick=()=>{if(!mayLeave())return;$("help").close();fill(parseSong(EXAMPLE));edSong=null;past=[];future=[];clean=editorText();edTab(false);if($("f_body").hidden)$("eabc").click()};

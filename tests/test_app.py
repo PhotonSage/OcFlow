@@ -390,6 +390,29 @@ with sync_playwright() as p:
     check("import of an identical song asks nothing", len(seen) == before)
     imp.close()
 
+    # --- editor help: the signs are drawn, the example opens as a new song, unsaved changes are safe ---
+    he = browser.new_page()
+    said, go = [], [False]
+    he.on("pageerror", lambda e: errors.append(str(e)))
+    he.on("dialog", lambda d: (said.append(d.message), d.accept() if go[0] else d.dismiss()))
+    he.goto(URL); he.click("#edit"); he.click("#ehelp")
+    signs_ok = """(()=>{const d=n=>readBars('X:1\\nL:'+unit+'\\nK:C\\n'+n).bars.flat().map(x=>x.d).join();
+        return [$('h_abc').rows.length===8&&[...$('h_abc').rows].every(r=>{const s=r.querySelector('svg'),q=s.getBoundingClientRect(),n=[...s.querySelectorAll('.abcjs-note,.abcjs-rest')];return n.length&&n.every(x=>x.getBoundingClientRect().right<=q.right)})&&signs().every(([a])=>!readBars('X:1\\nL:'+unit+'\\nK:C\\n'+a).warnings.length),d(signs()[3][0])]})()"""
+    check("help: every sign is drawn, free of warnings, lengths as described", he.evaluate(signs_ok) == [True, "0.5,1,1.5,2,4"])
+    he.evaluate("$('help').close();unit='1/4';$('ehelp').click()")
+    check("help: lengths fit a song with another unit", he.evaluate(signs_ok) == [True, "0.5,1,1.5,2,4"])
+    he.keyboard.press("Escape")
+    he.set_viewport_size({"width": 390, "height": 844}); he.click("#ehelp")
+    check("help: no sideways scrolling on phones", he.evaluate("$('help').scrollWidth<=$('help').clientWidth"))
+    he.set_viewport_size({"width": 1200, "height": 900}); he.keyboard.press("Escape")
+    check("help: Esc closes only the help", he.evaluate("!$('help').open&&$('editor').open"))
+    he.evaluate("$('f_title').value='Changed'"); he.click("#ehelp"); he.click("#h_try")
+    check("help: the example asks before it replaces unsaved changes", len(said) == 1 and he.evaluate("$('f_title').value") == "Changed")
+    go[0] = True; he.click("#h_try")
+    r = he.evaluate("[$('f_title').value,$('f_body').hidden,edSong,$('help').open,$('emsg').className,editorText()===clean,userTexts().length]")
+    check("help: the example opens with its text and is not saved", r == ["Example", False, None, False, "", True, 0])
+    he.close()
+
     # --- song folder: edits go straight into the files (a folder inside the browser stands in for a real one) ---
     html = (ROOT / "dist" / "test.html").read_text(encoding="utf-8")
     # a profile on disk: in a private window Chromium crashes when it reads a remembered folder of this kind

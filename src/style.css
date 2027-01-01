@@ -229,3 +229,8 @@ header .right button:hover,#pick:hover{background:var(--hover)}
 #ebeat.on{opacity:.9}
 #editor #erecmode{width:auto;flex:0 0 auto;margin:0}
 #t_micbox{display:flex;flex-direction:column;gap:4px;margin:8px 0;overflow-wrap:anywhere}#t_micbox[hidden]{display:none}#t_level{width:100%;height:10px}#t_mic.warn{color:#c2410c;font-weight:600}
+#help{width:min(620px,94vw);max-height:92dvh;font-size:14px;line-height:1.5}#help h3{margin:16px 0 2px;font-size:15px}#help p{margin:0 0 8px;color:var(--mute);font-size:13px}#help ol{margin:12px 0;padding-left:20px}
+#help table{width:100%;border-collapse:collapse;margin-bottom:14px}#help td{line-height:1.35;padding:4px 10px 4px 0;border-top:1px solid var(--line)}#help code{font:600 14px ui-monospace,monospace;white-space:nowrap}#help .sheet{width:170px;color:var(--ink)}#help .sheet svg{display:block}
+#help .row small{flex:1;min-width:180px;color:var(--mute)}
+/* phone: text below the signs, drawing on the right */
+@media(max-width:600px){#help{padding:12px}#help tbody{display:block}#help table{display:block}#help tr{display:grid;grid-template-columns:minmax(0,1fr) 150px;gap:2px 8px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}#help td{border:0;padding:0}#help .sheet{grid-area:1/2/3/3;width:150px}#help .sheet svg{width:150px;height:auto}#help td:last-child{font-size:13px;color:var(--mute)}#help code{font-size:13px}}
