@@ -37,6 +37,8 @@ A laptop or monitor gives the sheet the most room; the phone is handy on the go.
 **Your songbook**
 - Editor with live preview; with “Play in” you play and OcFlow writes the notes
 - Songs are plain [ABC notation](docs/SONGFORMAT.md), lyrics included
+- Open a folder with your songs and save edits straight into the files (Chrome and Edge)
+- Private notes per song
 - Search, difficulty filter, favourites, import, export and backup
 - Print to PDF, light and dark mode
 

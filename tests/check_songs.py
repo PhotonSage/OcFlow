@@ -29,10 +29,14 @@ CHECK = r"""text=>{const out=[];
 
 def check_folder(page, folder):
     """page must show a built app. Returns a list of problems."""
+    public = pathlib.Path(folder).resolve() == ROOT / "songs"
     problems = []
     for f in sorted(pathlib.Path(folder).glob("*.abc")):
+        text = f.read_text(encoding="utf-8-sig")
+        if public and "%%oca:note" in text:
+            problems.append(f"{f.name}: private note (%%oca:note) in a public song")
         try:
-            found = page.evaluate(CHECK, f.read_text(encoding="utf-8-sig"))
+            found = page.evaluate(CHECK, text)
         except Exception as e:  # a broken file must not stop the others
             found = [str(e).splitlines()[0]]
         problems += [f"{f.name}: {x}" for x in found]

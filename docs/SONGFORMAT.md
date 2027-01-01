@@ -30,6 +30,7 @@ E E F G | G F E D |]
 | `T:` | title; together with `C:` the key under which an import replaces a song |
 | `Q:` | tempo (40–140 quarter notes per minute) |
 | `%%oca:tip`, `%%oca:tip_de` | practice tips, English and German; one language alone is shown in both |
+| `%%oca:note` | private note, one per line; only for you, not allowed in `songs/` |
 | `%%oca:order` | play order of the bars, counted from 0; without it `\|:` `:\|` `[1` `[2` apply |
 | `%%oca:firstbar` | number of the first bar (0 with a pickup) |
 | `%%oca:swing` | eighths long-short |

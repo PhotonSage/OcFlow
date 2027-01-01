@@ -8,7 +8,7 @@ import argparse, json, os, pathlib, webbrowser
 
 ROOT = pathlib.Path(__file__).resolve().parent
 NAME = "OcFlow"  # app name, change it here
-ORDER = ["i18n.js", "icons.js", "abc.js", "app.js", "library.js", "editor.js", "record.js", "theme.js", "ui.js", "pitch.js", "tuner.js", "cal.js", "wait.js", "main.js"]
+ORDER = ["i18n.js", "icons.js", "abc.js", "app.js", "library.js", "editor.js", "folder.js", "record.js", "theme.js", "ui.js", "pitch.js", "tuner.js", "cal.js", "wait.js", "main.js"]
 
 
 def read(*parts):

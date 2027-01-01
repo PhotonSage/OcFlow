@@ -10,35 +10,50 @@ function estimate(n,tempo,shift){const m=n.map(x=>x.midi+shift);
  const pts=(sharp>.02)+(sharp>.12)+(Math.max(...m)-Math.min(...m)>14)+(fast>.05)+(fast>.3);
  return pts<2?0:pts<4?1:2}
 const favs=()=>{try{return new Set(JSON.parse(store.get("favs"))||[])}catch(e){return new Set}};
-const picked={level:new Set,group:new Set};
+const picked={level:new Set,genre:null};   // genre null = all
+// Genres get a symbol and a colour (hue); unknown ones look like "Other"
+const GENRES={"Folk song":["leaf",140],"Classical":["hall",215],"Baroque":["crown",38],"Video game":["pad",265],"Christmas":["tree",165],"Film":["film",340],"Jazz":["moon",235],"Pop":["mic",315],"Sacred":["church",190],"Exercise":["target",20]};
+const genreOf=s=>s.genre||"Other",look=g=>Object.hasOwn(GENRES,g)?GENRES[g]:["note",225];
 // Favourites that come with a personal build (private/favorites.txt): added once, can be removed again
 function seedFavs(){let seen=[];try{seen=JSON.parse(store.get("favseed"))||[]}catch(e){}
  const keys=SONGS.filter(s=>DEFAULT_FAVS.includes(s.title)).map(songKey).filter(k=>!seen.includes(k));
  if(!keys.length)return;store.set("favs",JSON.stringify([...new Set([...favs(),...keys])]));store.set("favseed",JSON.stringify([...seen,...keys]))}
-function filterBox(id,kind,values){const box=$(id);box.innerHTML="";
- for(const[v,label]of values){const n=SONGS.filter(s=>(kind=="level"?level(s):s.artist)===v).length;if(!n)continue;
-  const l=document.createElement("label");l.className="check";l.innerHTML=`<input type="checkbox"${picked[kind].has(v)?" checked":""}>${esc(label)}<small>${n}</small>`;
-  l.firstChild.onchange=e=>{picked[kind][e.target.checked?"add":"delete"](v);cards()};box.appendChild(l)}}
-function list(){filterBox("f-level","level",LEVELS.map((l,i)=>[i,l]));filterBox("f-group","group",[...new Set(SONGS.map(s=>s.artist))].sort((a,b)=>T(a).localeCompare(T(b))).map(g=>[g,T(g)]));cards()}
-function cards(){const q=$("search").value.toLowerCase().trim(),box=$("songs"),fav=favs();box.innerHTML="";
+// Buttons for difficulty and genre
+function chip(box,html,on,click,cls){const b=document.createElement("button");b.type="button";b.className=cls;b.innerHTML=html;b.setAttribute("aria-pressed",on);b.onclick=click;box.appendChild(b);return b}
+const bars3=l=>`<i class="lv l${l+1}" aria-hidden="true"><i></i><i></i><i></i></i>`;
+function list(){const lv=$("f-level"),box=$("f-genre"),count=new Map;lv.innerHTML=box.innerHTML="";
+ LEVELS.forEach((name,l)=>chip(lv,bars3(l)+name,picked.level.has(l),()=>{picked.level.has(l)?picked.level.delete(l):picked.level.add(l);list()},"chip"));
+ for(const s of SONGS)count.set(genreOf(s),(count.get(genreOf(s))||0)+1);
+ if(!count.has(picked.genre))picked.genre=null;
+ const tile=(g,name,n,[ic,hue])=>chip(box,`${icon(ic)}<span>${esc(name)}<small>${n}</small></span>`,picked.genre===g,()=>{picked.genre=picked.genre===g?null:g;list()},"tile").style.setProperty("--h",hue);
+ tile(null,T("All songs"),SONGS.length,["note",225]);
+ // largest first, "Other" last
+ for(const[g,n]of[...count].sort((a,b)=>(a[0]==="Other")-(b[0]==="Other")||b[1]-a[1]||T(a[0]).localeCompare(T(b[0]),LANG)))tile(g,T(g),n,look(g));
+ cards()}
+function cards(){const q=$("search").value.toLowerCase().trim(),box=$("songs"),fav=favs(),by=$("sort").value;box.innerHTML="";
+ const title=(a,b)=>songTitle(a[0]).localeCompare(songTitle(b[0]),LANG);
  const hit=SONGS.map((s,i)=>[s,i]).filter(([s])=>[s.title,s.title_de,s.artist,s.composer,s.arranger,s.genre,T(s.genre),s.year].join(" ").toLowerCase().includes(q)
-   &&(!picked.level.size||picked.level.has(level(s)))&&(!picked.group.size||picked.group.has(s.artist))&&(!$("favonly").checked||fav.has(songKey(s))))
-  .sort((a,b)=>songTitle(a[0]).localeCompare(songTitle(b[0]),LANG));
- for(const[s,i]of hit){const c=document.createElement("div"),k=songKey(s),l=level(s);c.className="song"+(i===songIndex?" on":"");
-  c.innerHTML=`<button class="open" data-song="${i}"><span class="head">${esc(songTitle(s))}<small>${esc(T(s.artist))}</small></span><span class="tags"><span class="l${l+1}">${LEVELS[l]}</span>${[T(s.genre),s.meterText,s.user&&T("my song")].filter(Boolean).map(x=>`<span>${esc(x)}</span>`).join("")}</span></button><button class="fav" aria-label="${T("Favourite")}" aria-pressed="${fav.has(k)}">${fav.has(k)?"♥":"♡"}</button>`;
+   &&(!picked.level.size||picked.level.has(level(s)))&&(picked.genre===null||picked.genre===genreOf(s))&&(!$("favonly").checked||fav.has(songKey(s))))
+  .sort((a,b)=>(by==="easy"?level(a[0])-level(b[0]):by==="hard"?level(b[0])-level(a[0]):by==="artist"?T(a[0].artist).localeCompare(T(b[0].artist),LANG):0)||title(a,b));
+ $("found").textContent=hit.length===1?T("1 song"):T("{n} songs",{n:hit.length});
+ for(const[s,i]of hit){const c=document.createElement("div"),k=songKey(s),l=level(s),[ic,hue]=look(genreOf(s));c.className="song"+(i===songIndex?" on":"");c.style.setProperty("--h",hue);
+  c.innerHTML=`<button class="open" data-song="${i}"><span class="pic">${icon(ic)}</span><span class="head">${esc(songTitle(s))}<small>${esc([T(s.artist),s.user&&T("my song")].filter(Boolean).join(" · "))}</small></span><span class="lvl" title="${LEVELS[l]}">${bars3(l)}<span class="sr">${LEVELS[l]}</span></span></button><button class="fav" aria-label="${T("Favourite")}" aria-pressed="${fav.has(k)}">${fav.has(k)?"♥":"♡"}</button>`;
   c.querySelector(".open").onclick=()=>{$("lib").close();loadSong(i)};
   c.querySelector(".fav").onclick=()=>{const f=favs();f.has(k)?f.delete(k):f.add(k);store.set("favs",JSON.stringify([...f]));cards()};
   box.appendChild(c)}
  if(!hit.length)box.textContent=T("Nothing found.");
  $("del").disabled=!cur.user}
+{const v=store.get("sort");if([...$("sort").options].some(o=>o.value===v))$("sort").value=v}
+$("sort").onchange=()=>{store.set("sort",$("sort").value);cards()};
 function download(name,text){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type:"text/vnd.abc;charset=utf-8"}));
  a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
 const fileName=t=>(t.replace(/[^\p{L}\p{N} _-]/gu,"").trim()||T("Song"))+".abc";
 function saveTexts(texts){if(!store.set("userSongs",JSON.stringify(texts))){alert(T("Your browser does not allow saving. Please save the song as a file."));return false}return true}
 const keysOf=t=>splitTunes(t).map(x=>songKey(parseSong(x)));
+const playable=t=>readBars(parseSong(t).abc).bars.some(b=>b.some(n=>n.midi!==null));
 // Add songs; same title and composer are replaced. Returns the number added.
 function addSongs(text){const tunes=splitTunes(text),good=[];
- for(const t of tunes){try{parseSong(t);if(readBars(parseSong(t).abc).bars.some(b=>b.some(n=>n.midi!==null)))good.push(t)}catch(e){console.warn(e)}}
+ for(const t of tunes){try{if(playable(t))good.push(t)}catch(e){console.warn(e)}}
  if(!good.length)return 0;const added=new Set(good.flatMap(keysOf));
  // unchanged built-in songs (e.g. from a full backup) stay built-in, so that they keep getting updates
  const plain=t=>t.replace(/^X:.*$/m,"").trim(),builtin=new Set(BUILTIN.flatMap(splitTunes).map(plain)),own=good.filter(t=>!builtin.has(plain(t)));
@@ -50,13 +65,17 @@ $("import").onclick=()=>$("file").click();
 function replacedBy(texts){const plain=t=>t.replace(/^X:.*$/m,"").trim(),incoming=new Map;
  for(const t of texts.flatMap(splitTunes))try{incoming.set(songKey(parseSong(t)),plain(t))}catch(e){}
  return userTexts().flatMap(splitTunes).map(t=>[parseSong(t),plain(t)]).filter(([s,t])=>incoming.has(songKey(s))&&incoming.get(songKey(s))!==t).map(([s])=>songTitle(s))}
-$("file").onchange=async()=>{const texts=await Promise.all([...$("file").files].map(f=>f.text()));$("file").value="";
+$("file").onchange=async()=>{let texts=await Promise.all([...$("file").files].map(f=>f.text()));$("file").value="";
+ // songs in the open folder are edited there; an imported copy would stay invisible behind the file
+ const inFolder=new Set(SONGS.filter(s=>s.file).map(songKey)),there=[];
+ if(inFolder.size){texts=texts.map(x=>{const t=splitTunes(x);if(!t.length)return x;return t.filter(y=>{try{const s=parseSong(y);if(!inFolder.has(songKey(s)))return true;there.push(songTitle(s));return false}catch(e){return true}}).join("\n")}).filter(Boolean);
+  if(there.length)alert(T("Not imported, already in your song folder: {t}",{t:there.join(", ")}));if(!texts.length)return}
  const old=replacedBy(texts);if(old.length&&!confirm(T("The import replaces your own versions of these songs: {t}. Continue?",{t:old.join(", ")})))return;
  // a file without any tune counts as one skipped entry
  const total=texts.reduce((a,t)=>a+(splitTunes(t).length||1),0),n=addSongs(texts.join("\n"));
  if(!n)return alert(T("No readable songs found. An .abc file is expected."));
  list();if(n<total)alert(T("{n} songs imported, {m} skipped because they could not be read.",{n,m:total-n}))};
-$("export").onclick=()=>download(fileName(cur.title),cur.text);
+$("export").onclick=()=>download(fileName(cur.title),withoutNotes(cur.text));
 $("backup").onclick=()=>download(T("OcFlow-songbook.abc"),SONGS.map((s,i)=>s.text.replace(/^X:.*$/m,"X:"+(i+1))).join("\n"));
 $("del").onclick=()=>{if(!cur.user||!confirm(T("Really delete “{t}”?",{t:songTitle(cur)})))return;const k=songKey(cur);
  saveTexts(userTexts().filter(t=>!keysOf(t).includes(k)));loadLibrary();loadSong(0);list()};

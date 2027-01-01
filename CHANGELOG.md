@@ -3,6 +3,13 @@
 All notable changes to this project. Versions follow [Semantic Versioning](https://semver.org/).
 The version number lives in `VERSION`.
 
+## 0.4.0
+
+- Song folder (Chrome and Edge): open a folder with `.abc` files; the editor saves straight into the file, also under a new title
+- Library: genres as coloured tiles instead of a long list of checkboxes, sorting by title, difficulty or composer, number of songs found, and the list uses the whole window
+- Private notes per song, shown under the practice tips; left out when you save a single song
+- The editor keeps comments, further titles and unknown settings of a song file
+
 ## 0.3.0
 
 - Key picker: all twelve keys at a glance, each with difficulty and whether it fits your ocarina

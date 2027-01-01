@@ -254,6 +254,17 @@ with sync_playwright() as p:
         fav().click();const a=favs().has(k);$('favonly').checked=true;cards();const n=document.querySelectorAll('#songs .song').length;$('favonly').checked=false;
         $('search').value='zzzz';cards();const none=document.querySelectorAll('#songs .song').length;$('search').value='';cards();fav().click();const b=favs().has(k);$('lib').close();return [a,n,none,b]})()""")
     check("library: favourites, filter and search", r == [True, 1, 0, False])
+    r = page.evaluate("""(()=>{const all=SONGS.length,n=()=>document.querySelectorAll('#songs .song').length;
+        addSongs('X:1\\nT:No genre\\nK:C\\nCDEF|\\nX:2\\nT:Odd\\n%%oca:genre <img src=x onerror=window.pwned=1>\\n%%oca:level 3\\nK:C\\nCDEF|');$('pick').click();
+        const tiles=[...document.querySelectorAll('.tile')],sum=tiles.slice(1).reduce((a,t)=>a+ +t.querySelector('small').textContent,0);
+        const press=t=>[...document.querySelectorAll('.tile')].find(x=>x.textContent.startsWith(t)).click();
+        press('Folk song');const folk=n(),want=SONGS.filter(s=>s.genre==='Folk song').length;press('Folk song');const back=n();
+        $('sort').value='hard';$('sort').onchange();const first=document.querySelector('#songs .head').firstChild.textContent;$('sort').value='title';$('sort').onchange();
+        const safe=!window.pwned&&!document.querySelector('#lib img');
+        const L=$('lib').getBoundingClientRect(),s=$('songs').getBoundingClientRect(),row=$('new').getBoundingClientRect();$('lib').close();
+        saveTexts(userTexts().filter(t=>!/T:(No genre|Odd)/.test(t)));loadLibrary();loadSong(0);
+        return [sum===all+2,folk===want&&folk>0,back===all+2,first,safe,row.top-s.bottom<30&&s.height>L.height*.4]})()""")
+    check("library: genre tiles and sorting, the list fills the window", r == [True, True, True, "Odd", True, True])
     r = page.evaluate("""(()=>{const n=SONGS.length;addSongs('X:1\\nT:Delete me\\nK:C\\nCDEF|');const a=SONGS.length-n;$('del').disabled=false;$('del').click();return [a,SONGS.length-n]})()""")
     check("own songs can be deleted", r == [1, 0])
     with page.expect_download() as dl:
@@ -378,6 +389,82 @@ with sync_playwright() as p:
     upload(mine.replace("CDEF", "GABc"))
     check("import of an identical song asks nothing", len(seen) == before)
     imp.close()
+
+    # --- song folder: edits go straight into the files (a folder inside the browser stands in for a real one) ---
+    html = (ROOT / "dist" / "test.html").read_text(encoding="utf-8")
+    # a profile on disk: in a private window Chromium crashes when it reads a remembered folder of this kind
+    profile = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+    fo = p.chromium.launch_persistent_context(profile.name, accept_downloads=True, locale="en-US").new_page()
+    asked, yes = [], [True]
+    fo.on("pageerror", lambda e: errors.append(str(e)))
+    fo.on("dialog", lambda d: (asked.append(d.message), d.accept() if yes[0] else d.dismiss()))
+    fo.route("http://localhost/**", lambda r: r.fulfill(body=html, content_type="text/html; charset=utf-8"))
+    fo.goto("http://localhost/")
+    fo.evaluate("""async()=>{const d=await(await navigator.storage.getDirectory()).getDirectoryHandle('mysongs',{create:true});
+        window.put=async(n,t)=>{const w=await(await d.getFileHandle(n,{create:true})).createWritable();await w.write(t);await w.close()};
+        await put('one.abc','X:7\\r\\nT:One\\r\\nT:Second title\\r\\n% my comment\\r\\n%%oca:future x\\r\\nK:C\\r\\nCDEF|\\r\\n');
+        await put('two.abc','X:1\\nT:First\\nK:C\\nCDEF|\\n\\nX:2\\nT:Other\\nK:C\\n  GABc|\\n');await put('readme.txt','X:1\\nT:No\\nK:C\\nC|')}""".replace("\\\\", "\\"))
+    READ = "async n=>{const d=await(await navigator.storage.getDirectory()).getDirectoryHandle('mysongs');const o={};for await(const h of d.values())o[h.name]=await(await h.getFile()).text();return o}"
+    WRITE = "async([n,t])=>{const d=await(await navigator.storage.getDirectory()).getDirectoryHandle('mysongs');const w=await(await d.getFileHandle(n,{create:true})).createWritable();await w.write(t);await w.close()}"
+    PICK = "window.showDirectoryPicker=async()=>(await navigator.storage.getDirectory()).getDirectoryHandle('mysongs')"
+    edit = lambda title, js: (fo.evaluate("t=>{openEditor(SONGS.find(s=>s.title===t));" + js + "}", title), fo.evaluate("$('esave').onclick()"))
+
+    def opened():  # the page forbids eval, so wait_for_function cannot be used
+        for _ in range(50):
+            if fo.evaluate("!!folder.dir"):
+                return
+            fo.wait_for_timeout(100)
+        raise SystemExit("The song folder did not open.")
+
+    fo.evaluate(PICK); fo.click("#pick"); fo.click("#folder"); opened()
+    check("folder: songs are read, other files are not", fo.evaluate("SONGS.filter(s=>s.file).map(s=>s.title).sort().join()") == "First,One,Other")
+    fo.evaluate("$('lib').close()")
+    fo.evaluate("store.set('favs',JSON.stringify(['one|']))")
+    edit("One", "$('f_title').value='Uno';$('f_notes').value='breathe <b>early</b>'")
+    got = fo.evaluate(READ)
+    check("folder: saving changes the same file, also with a new title", sorted(got) == ["one.abc", "readme.txt", "two.abc"] and "T:Uno" in got["one.abc"] and not fo.evaluate("$('editor').open"))
+    check("folder: number, comments, unknown settings and line ends stay", all(x in got["one.abc"] for x in ("X:7\r\n", "T:Second title\r\n", "% my comment\r\n", "%%oca:future x\r\n")) and "\n" not in got["one.abc"].replace("\r\n", ""))
+    check("folder: nothing goes to browser storage, favourite follows the new title", fo.evaluate("userTexts().length===0&&favs().has('uno|')&&!favs().has('one|')"))
+    check("private notes are shown, without HTML", fo.evaluate("!$('mynotes').hidden&&$('mynotes').textContent.includes('<b>early</b>')"))
+    with fo.expect_download() as dl:
+        fo.evaluate("$('export').onclick()")
+    single = pathlib.Path(dl.value.path()).read_text(encoding="utf-8")
+    with fo.expect_download() as dl:
+        fo.evaluate("openEditor(cur);$('edl').onclick();$('editor').close()")
+    single2 = pathlib.Path(dl.value.path()).read_text(encoding="utf-8")
+    with fo.expect_download() as dl:
+        fo.evaluate("$('backup').onclick()")
+    check("private notes: left out of a single song, kept in the backup", "T:Uno" in single and "T:Uno" in single2 and "oca:note" not in single + single2
+          and "%%oca:note breathe" in pathlib.Path(dl.value.path()).read_text(encoding="utf-8"))
+    edit("First", "$('f_body').value='C4|]'")
+    got = fo.evaluate(READ)["two.abc"]
+    check("folder: other tunes in the same file stay untouched", "C4|]" in got and got.endswith("\n\nX:2\nT:Other\nK:C\n  GABc|\n"))
+    edit("First", "$('f_title').value='Other'")
+    check("folder: a title that is taken is refused", "T:First" in fo.evaluate(READ)["two.abc"] and fo.evaluate("$('editor').open&&$('emsg').className==='warn'"))
+    fo.evaluate("$('editor').close()")
+    outside = got.replace("C4|]", "D4|]")
+    fo.evaluate(WRITE, ["two.abc", outside]); yes[0] = False; asked.clear()
+    edit("First", "$('f_body').value='E4|]'")
+    check("folder: a file changed elsewhere is not overwritten without asking", fo.evaluate(READ)["two.abc"] == outside and len(asked) == 1)
+    fo.evaluate("$('editor').close()"); yes[0] = True
+    fo.evaluate("openEditor(null);$('f_title').value='One';$('f_body').value='CDEF|]'"); fo.evaluate("$('esave').onclick()")
+    got = fo.evaluate(READ)
+    check("folder: a new song gets its own new file", "T:Uno" in got["one.abc"] and "T:One" in got.get("one-2.abc", ""))
+    asked.clear()
+    fo.set_input_files("#file", files=[{"name": "a.abc", "mimeType": "text/plain", "buffer": b"X:1\nT:One\nK:C\nGGGG|\n"}]); fo.wait_for_timeout(300)
+    check("folder: import does not create a hidden copy", fo.evaluate("userTexts().length") == 0 and len(asked) == 1)
+    fo.reload(); opened()
+    check("folder: opened again after a reload, with the last song", fo.evaluate("cur.title+cur.file") == "Oneone-2.abc")
+    fo.evaluate("$('folder').onclick()")
+    check("folder: closing hides its songs and keeps the files", fo.evaluate("!SONGS.some(s=>s.file)") and len(fo.evaluate(READ)) == 4)
+    fo.context.close(); profile.cleanup()
+    with tempfile.TemporaryDirectory() as tmp:   # the check itself: a note must not get into songs/
+        import check_songs
+        fake = pathlib.Path(tmp).resolve()
+        (fake / "songs").mkdir(); (fake / "songs" / "a.abc").write_text("X:1\nT:A\n%%oca:note x\nK:C\nCDEF|\n", encoding="utf-8")
+        real, check_songs.ROOT = check_songs.ROOT, fake
+        found = check_folder(page, fake / "songs"); check_songs.ROOT = real
+        check("a private note in songs/ is reported", len(found) == 1 and "private note" in found[0])
 
     # --- key picker, facts line, names and size of the fingerings ---
     kp = browser.new_page()

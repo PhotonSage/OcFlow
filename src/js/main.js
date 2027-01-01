@@ -29,5 +29,5 @@ setHoles();
 loadLibrary();seedFavs();
 // The song opened last; on the first visit this one (or the first song, if it is not there)
 const FIRST_SONG="The River Is Flowing";
-{const last=SONGS.findIndex(s=>songKey(s)===store.get("song"));loadSong(last>=0?last:Math.max(0,SONGS.findIndex(s=>s.title===FIRST_SONG)))}
+{const key=store.get("song"),last=SONGS.findIndex(s=>songKey(s)===key);loadSong(last>=0?last:Math.max(0,SONGS.findIndex(s=>s.title===FIRST_SONG)));startFolder(key)}
 if(store.get("vo")){$("vo").checked=true;$("vo").onchange();dkeysState()}

@@ -23,6 +23,13 @@ const ICONS={
  undo:'<path d="M9 7L4 12l5 5"/><path d="M4 12h11a5 5 0 0 1 0 10"/>',
  redo:'<path d="M15 7l5 5-5 5"/><path d="M20 12H9a5 5 0 0 0 0 10"/>',
  len:'<path d="M4 8h16M4 16h9" stroke-width="3.5"/>',
+ leaf:'<path d="M5 19C4 9 10 4 20 4c0 10-5 16-15 15z"/><path d="M5 19l8-8"/>',
+ hall:'<path d="M3 21h18M4 9l8-6 8 6zM6 9v12M12 9v12M18 9v12"/>',
+ crown:'<path d="M5 19h14l2-12-5 4-4-6-4 6-5-4z"/>',
+ pad:'<path d="M7 7h10a5 5 0 0 1 5 6l-1 4a2 2 0 0 1-4 0l-1-2H8l-1 2a2 2 0 0 1-4 0l-1-4a5 5 0 0 1 5-6z"/><path d="M8 9.500v3M6.500 11h3M16 11h.01"/>',
+ tree:'<path d="M12 3l5 7h-3l5 7H5l5-7H7zM12 17v4"/>',
+ film:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M8 5v14M16 5v14M3 12h18"/>',
+ church:'<path d="M12 2v6M10 4h4M12 8l6 5v8H6v-8zM12 21v-4"/>',
  again:'<path d="M4 12a8 8 0 1 0 3-6.2M4 4v5h5"/>'
 };
 const icon=n=>`<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n]}</svg>`;

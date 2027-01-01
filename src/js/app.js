@@ -3,8 +3,8 @@ const songKey=s=>(s.title+"|"+s.composer).toLowerCase();
 let SONGS=[],songIndex=0,cur,order=[];
 const userTexts=()=>{try{const a=JSON.parse(store.get("userSongs"));return Array.isArray(a)?a.filter(t=>typeof t==="string"):[]}catch(e){return[]}};
 function loadLibrary(){const map=new Map();
- const add=(text,user)=>{for(const t of splitTunes(text))try{const s=parseSong(t);s.user=user;map.set(songKey(s),s)}catch(e){console.warn(e)}};
- BUILTIN.forEach(t=>add(t,false));userTexts().forEach(t=>add(t,true));SONGS=[...map.values()]}
+ const add=(text,user,file)=>{for(const t of splitTunes(text))try{const s=parseSong(t);s.user=user;s.file=file;map.set(songKey(s),s)}catch(e){console.warn(e)}};
+ BUILTIN.forEach(t=>add(t,false));userTexts().forEach(t=>add(t,true));folder.files.forEach((t,name)=>add(t,false,name));SONGS=[...map.values()]}
 let trans=0,els=[],bars=[],rects=[];
 function showVerses(){let box=$("verses");if(!box){box=document.createElement("div");box.id="verses";$("score").after(box)}
   const text=$("lyrics").checked?(cur.abc.match(/^W:.*$/gm)||[]).map(l=>l.slice(2).trim()).join("\n").trim():"";
@@ -239,7 +239,7 @@ addEventListener("keydown",e=>{// Open dialogs and input fields keep their keys
  if(e.code=="Space"){e.preventDefault();$("play").click()}
  else if(e.code=="ArrowRight"){e.preventDefault();jump(pos+1)}else if(e.code=="ArrowLeft"){e.preventDefault();jump(pos-1)}
  else if(e.code=="Home"){e.preventDefault();jump(0)}else if(e.code=="Escape")$("all").click()});
-function header(){const own=songTips(cur);
+function header(){const own=songTips(cur);$("mynotes").hidden=!cur.notes.length;$("mynotes").querySelector("ul").innerHTML=cur.notes.map(x=>`<li>${tipHtml(x)}</li>`).join("");
  $("tips").querySelector("ul").innerHTML=(own.length?own:[T("Start slowly, then increase the tempo."),T("Select tricky spots and loop them.")]).map(x=>`<li>${tipHtml(x)}</li>`).join("");
  $("title").textContent=$("pickname").textContent=songTitle(cur);
  $("meta").innerHTML=$("smeta").innerHTML=[cur.artist!==cur.composer&&cur.artist!==T("Unknown")&&T(cur.artist),cur.composer&&T("Music: ")+T(cur.composer),cur.arranger&&"Arr.: "+cur.arranger,cur.year,T(cur.genre),cur.meterText,cur.source].filter(Boolean).map(x=>`<span>${esc(x)}</span>`).join("");

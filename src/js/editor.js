@@ -1,7 +1,7 @@
 /* Song editor: form + ABC notes with live preview */
 const FIELDS=["title","composer","artist","arranger","genre","level","year","source","tempo","meter","key","firstbar","order"];
 const KEYNOTES=[["A,",T("low A")],["B,",T("low B")],["C","C"],["D","D"],["E","E"],["F","F"],["G","G"],["A","A"],["B",LANG==="de"?"H":"B"],["c","C′"],["d","D′"],["e","E′"],["f","F′"],["g","G′"]];
-let tipKey="tip",otherLines=[],unit="1/8",edTimer,edPlaying=false,edStop,past=[],future=[];
+let tipKey="tip",otherLines=[],edSong=null,unit="1/8",edTimer,edPlaying=false,edStop,past=[],future=[];
 // Own undo history, because inserting with the buttons bypasses the browser's
 const remember=()=>{const v=$("f_body").value;if(past.at(-1)!==v){past.push(v);future=[]}};
 function undo(){const t=$("f_body");while(past.length&&past.at(-1)===t.value)past.pop();if(!past.length)return;future.push(t.value);t.value=past.pop();preview()}
@@ -12,10 +12,11 @@ function editorText(){const v=id=>$("f_"+id).value.replace(/\n/g," ").trim(),L=[
  if($("f_swing").checked)L.push("%%oca:swing 1");
  L.push("%%oca:firstbar "+(v("firstbar")||1));if(v("order"))L.push("%%oca:order "+v("order"));
  for(const t of $("f_tips").value.split("\n"))if(t.trim())L.push(`%%oca:${tipKey} ${t.trim()}`);
+ for(const t of $("f_notes").value.split("\n"))if(t.trim())L.push("%%oca:note "+t.trim());
  L.push(...otherLines);
  L.push("M:"+v("meter"),"L:"+unit,"Q:1/4="+(v("tempo")||90),"K:"+v("key"),$("f_body").value.replace(/\n\s*\n/g,"\n").trim());
  return L.join("\n")+"\n"}
-function fill(s){const src=s?s.text:"";const get=re=>(src.match(re)||[])[1];
+function fill(s){edSong=s;const src=s?s.text:"";const get=re=>(src.match(re)||[])[1];
  const val={title:s&&s.title,composer:s&&s.composer,artist:s&&s.artist!==s.composer&&s.artist!==T("Unknown")?s.artist:"",arranger:s&&s.arranger,genre:s&&s.genre,level:s&&s.level,year:s&&s.year,source:s&&s.source,
   tempo:s?s.tempo:90,meter:get(/^M:\s*(.*)$/m)||"4/4",key:(get(/^K:\s*(.*)$/m)||"C").trim(),firstbar:s?s.firstBar:1,order:s&&s.order};
  if(val.meter==="C")val.meter="4/4";
@@ -26,6 +27,10 @@ function fill(s){const src=s?s.text:"";const get=re=>(src.match(re)||[])[1];
  otherLines=s?[...(tipKey==="tip"?s.tips_de.map(t=>"%%oca:tip_de "+t):s.tips.map(t=>"%%oca:tip "+t)),...(s.title_de?["%%oca:title_de "+s.title_de]:[])]:[];
  // keep header lines without a form field (N:, Z:, R: ...)
  if(s)otherLines.push(...src.slice(0,src.search(/^K:/m)).split("\n").filter(l=>/^[ABDFGHINORWZ]:/.test(l)));
+ // also keep further titles, comments and settings the form does not know: saving may overwrite the file
+ if(s){const head=src.slice(0,src.search(/^K:/m)).split("\n");otherLines.push(...head.filter(l=>/^T:/.test(l)).slice(1),
+  ...head.filter(l=>/^%/.test(l)&&!/^%%oca:(tip|tip_de|note|swing|firstbar|order|artist|composer|arranger|year|genre|source|title_de|level)(?!\w)/.test(l)))}
+ $("f_notes").value=s?s.notes.join("\n"):"";
  $("f_tips").value=s?s[tipKey==="tip"?"tips":"tips_de"].join("\n"):"";
  $("f_body").value=s?src.slice(src.search(/^K:.*$/m)).replace(/^K:.*\n/,"").replace(/^%%oca:.*\n/gm,"").trim():"";
  $("egrip").innerHTML=""}
@@ -145,9 +150,11 @@ $("enew").onclick=()=>{if(editorText()!==clean&&!confirm(T("Discard unsaved chan
 const mayLeave=()=>editorText()===clean||confirm(T("Discard unsaved changes?"));
 $("eclose").onclick=()=>{if(mayLeave())$("editor").close()};
 $("editor").addEventListener("cancel",e=>{if(!mayLeave())e.preventDefault()});   // Esc key
-$("edl").onclick=()=>download(fileName($("f_title").value),editorText());
-$("esave").onclick=()=>{if(!$("f_title").value.trim()){edTab(false);$("emsg").textContent=T("Please enter a title.");$("emsg").className="warn";$("f_title").focus();return}
+$("edl").onclick=()=>download(fileName($("f_title").value),withoutNotes(editorText()));
+$("esave").onclick=async()=>{if(!$("f_title").value.trim()){edTab(false);$("emsg").textContent=T("Please enter a title.");$("emsg").className="warn";$("f_title").focus();return}
  const text=editorText();edHalt();
+ if(folder.dir){$("esave").disabled=true;const why=await saveToFolder(text,edSong);$("esave").disabled=false;
+  if(why){edTab(false);$("emsg").className="warn";$("emsg").textContent=why}else $("editor").close();return}
  if(addSongs(text))$("editor").close();else{$("emsg").className="warn";$("emsg").textContent=T("Not saved: the song has no notes yet, or your browser does not allow saving.")}};
 $("undo").onclick=undo;$("redo").onclick=redo;
 $("f_body").addEventListener("beforeinput",e=>{if(e.inputType==="historyUndo"||e.inputType==="historyRedo")e.preventDefault();else remember()});

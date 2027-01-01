@@ -39,6 +39,8 @@ Am Laptop oder Monitor haben die Noten am meisten Platz, das Handy ist praktisch
 **Dein Liederbuch**
 - Editor mit Live-Vorschau; mit „Einspielen“ spielst du, und OcFlow schreibt die Noten
 - Lieder sind schlichte [ABC-Notation](docs/SONGFORMAT.md), mit Liedtext
+- Ordner mit deinen Liedern öffnen und Änderungen direkt in die Dateien speichern (Chrome und Edge)
+- Private Notizen pro Lied
 - Suche, Schwierigkeitsfilter, Favoriten, Import, Export und Sicherung
 - PDF-Druck, heller und dunkler Modus
 
