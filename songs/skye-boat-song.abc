@@ -1,0 +1,23 @@
+X:1
+T:Skye Boat Song
+C:Traditional (Scotland)
+S:Gaelic rowing song, first published 1884
+%%oca:arranger OcFlow
+%%oca:year 1884
+%%oca:genre Folk song
+%%oca:firstbar 1
+%%oca:order 0-15,0-7
+%%oca:tip **Rock like a boat:** two gentle swaying beats per bar.
+%%oca:tip_de **Wiegen wie ein Boot:** zwei sanfte Schläge pro Takt.
+%%oca:tip **Dotted figure (bar 1):** long, short, long. Clap it first.
+%%oca:tip_de **Punktierte Figur (Takt 1):** lang, kurz, lang. Erst klatschen.
+%%oca:tip **Bar 3, B down to low E:** ease off the breath for the low note.
+%%oca:tip_de **Takt 3, vom H zum tiefen E:** für den tiefen Ton weniger Luft geben.
+M:6/8
+L:1/8
+Q:1/4=80
+K:G
+D>ED G2 G | A>BA d3 | B>AB E2 E | D3 z3 |
+D>ED G2 G | A>BA d3 | B>AB E2 E | G6 ||
+BGB B3 | AEA A3 | GEG G2 G | E6 |
+BGB B3 | AEA A3 | GEG G2 G | E3 D3 |]

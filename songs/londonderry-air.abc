@@ -1,0 +1,24 @@
+X:1
+T:Londonderry Air
+C:Traditional (Ireland)
+S:Petrie collection; the tune of “Danny Boy”
+%%oca:title_de Londonderry Air (Danny Boy)
+%%oca:arranger OcFlow
+%%oca:year 1855
+%%oca:genre Folk song
+%%oca:firstbar 1
+%%oca:level 3
+%%oca:tip **Almost the whole range:** from low B to high G. Practise the lowest and highest bars on their own.
+%%oca:tip_de **Fast der ganze Umfang:** vom tiefen H bis zum hohen G. Die tiefsten und höchsten Takte einzeln üben.
+%%oca:tip **Bar 13 is the climax:** save breath for the high G.
+%%oca:tip_de **Takt 13 ist der Höhepunkt:** Luft für das hohe G aufsparen.
+%%oca:tip **Three flats:** find B flat, E flat and A flat calmly first.
+%%oca:tip_de **Drei B-Vorzeichen:** B, Es und As erst in Ruhe greifen.
+M:4/4
+L:1/8
+Q:1/4=66
+K:Eb
+DEF | G3 F Gc BG | FE C2 z E GA | B3 c BG EG | F4 z D EF |
+G3 F Gc BG | FE C=B, CD EF | G3 A GF EF | E4 z B cd |
+e3 d dc BG | BG E2 z B cd | e3 d dc BG | F4 z B BB |
+g3 f fe ce | BG E2 z D EF | Gc BG FE CD | E4- E |]

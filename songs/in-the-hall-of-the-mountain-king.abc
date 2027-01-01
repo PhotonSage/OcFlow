@@ -1,0 +1,24 @@
+X:1
+T:In the Hall of the Mountain King
+C:Edvard Grieg
+S:Peer Gynt, Op. 23 (theme, transposed)
+%%oca:title_de In der Halle des Bergkönigs
+%%oca:arranger OcFlow
+%%oca:year 1875
+%%oca:genre Classical
+%%oca:firstbar 1
+%%oca:level 3
+%%oca:tip **Sneak in:** start at 50 %, short and soft. Get faster only when every note is clean.
+%%oca:tip_de **Anschleichen:** mit 50 % beginnen, kurz und leise. Erst schneller werden, wenn jeder Ton sitzt.
+%%oca:tip **Bar 2:** C sharp–A and C natural–A flat sit side by side. Loop this bar alone.
+%%oca:tip_de **Takt 2:** Cis–A und C–As liegen direkt nebeneinander. Diesen Takt einzeln in Schleife üben.
+%%oca:tip **Middle part (bar 5):** the same pattern, a fourth lower.
+%%oca:tip_de **Mittelteil (Takt 5):** dasselbe Muster, eine Quarte tiefer.
+M:4/4
+L:1/8
+Q:1/4=120
+K:Gm
+|: GABc dB d2 | ^cA c2 =c_A c2 | GABc dBdg | fdBd f4 :|
+|: D=E^FG A^F A2 | B^F B2 A^F A2 | D=E^FG A^F A2 | B^F B2 A4 :|
+GABc dB d2 | ^cA c2 =c_A c2 | GABc dBdg | fdBd f4 |
+GABc dB d2 | ^cA c2 =c_A c2 | GABc dBdg | fdBd g4 |]

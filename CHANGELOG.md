@@ -12,6 +12,7 @@ The version number lives in `VERSION`.
 
 ## 0.3.0
 
+- Library: 28 more free songs, from “Ode to Joy” to “In the Hall of the Mountain King”; sources and years added, “The King of the Faeries” is now rated medium
 - Key picker: all twelve keys at a glance, each with difficulty and whether it fits your ocarina
 - Note names under the fingerings (can be switched off)
 - Fingerings under the notes in three sizes: compact, normal, large

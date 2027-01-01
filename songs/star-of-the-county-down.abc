@@ -1,0 +1,19 @@
+X:1
+T:Star of the County Down
+C:Traditional (Ireland)
+S:Irish traditional
+%%oca:arranger OcFlow
+%%oca:genre Folk song
+%%oca:firstbar 1
+%%oca:tip **Low B:** very little air, and close the extra hole cleanly.
+%%oca:tip_de **Tiefes H:** sehr wenig Luft, das Zusatzloch sauber schließen.
+%%oca:tip **Verse and chorus end alike:** learn bars 5–8 first, they come back at the end.
+%%oca:tip_de **Strophe und Refrain enden gleich:** zuerst Takt 5–8 lernen, sie kommen am Schluss wieder.
+M:4/4
+L:1/8
+Q:1/4=120
+K:Em
+B,D | E2 E2 E2 DE | G2 G2 A2 GA | B2 AG E2 DB, | D6 B,D |
+E2 E2 E2 DE | G2 G2 A2 GA | B2 AG E2 E2 | E6 Bc |
+d2 B2 B2 AG | A2 A2 A2 GA | B2 AG E2 DB, | D6 B,D |
+E2 E2 E2 DE | G2 G2 A2 GA | B2 AG E2 E2 | E6 |]

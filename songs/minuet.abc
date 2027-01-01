@@ -1,0 +1,16 @@
+X:1
+T:Minuet (Anna Magdalena Bach Notebook)
+C:Christian Petzold
+S:BWV Anh. 114 (first part, transposed)
+%%oca:year 1725
+%%oca:title_de Menuett (Notenbüchlein für Anna Magdalena Bach)
+%%oca:genre Baroque
+%%oca:firstbar 1
+%%oca:tip **Running eighths:** keep them light and even.
+%%oca:tip_de **Achtelläufe:** leicht und gleichmäßig.
+M:3/4
+L:1/8
+Q:1/4=100
+K:D
+A2 DE FG | A2 D2 D2 | B2 GA Bc | d2 D2 D2 | G2 AG FE | F2 GF ED | C2 DE FD | E6 |
+A2 DE FG | A2 D2 D2 | B2 GA Bc | d2 D2 D2 | G2 AG FE | F2 GF ED | E2 FE DC | D6 |]

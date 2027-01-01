@@ -1,0 +1,15 @@
+X:1
+T:Canon (theme)
+C:Johann Pachelbel
+S:Canon and Gigue in D (theme, transposed)
+%%oca:title_de Kanon (Thema)
+%%oca:genre Baroque
+%%oca:firstbar 1
+%%oca:tip **Long tones:** steady breath, no sagging at the end.
+%%oca:tip_de **Lange Töne:** ruhig stützen, am Ende nicht absacken.
+M:4/4
+L:1/4
+Q:1/4=60
+K:C
+e2 d2 | c2 B2 | A2 G2 | A2 B2 |
+c2 B2 | A2 G2 | F2 E2 | F2 D2 | C4 |]
