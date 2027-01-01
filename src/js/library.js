@@ -11,7 +11,7 @@ function estimate(n,tempo,shift){const m=n.map(x=>x.midi+shift);
  return pts<2?0:pts<4?1:2}
 const favs=()=>{try{return new Set(JSON.parse(store.get("favs"))||[])}catch(e){return new Set}};
 const picked={level:new Set,group:new Set};
-// Favourites that come with a personal build (favorites.txt next to the private songs): added once, can be removed again
+// Favourites that come with a personal build (private/favorites.txt): added once, can be removed again
 function seedFavs(){let seen=[];try{seen=JSON.parse(store.get("favseed"))||[]}catch(e){}
  const keys=SONGS.filter(s=>DEFAULT_FAVS.includes(s.title)).map(songKey).filter(k=>!seen.includes(k));
  if(!keys.length)return;store.set("favs",JSON.stringify([...new Set([...favs(),...keys])]));store.set("favseed",JSON.stringify([...seen,...keys]))}
