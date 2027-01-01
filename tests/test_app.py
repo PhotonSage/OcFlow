@@ -448,6 +448,42 @@ with sync_playwright() as p:
     check("calibration: C and G that do not fit are asked again, once", r[2:] == [0, 2, False, 0.1, 2, False])
     cu.close()
 
+    # --- calibrations: one instrument everywhere, saved list, file ---
+    cl = browser.new_page()
+    cl.on("pageerror", lambda e: errors.append(str(e)))
+    asked = []
+    cl.on("dialog", lambda d: (asked.append(d.message), d.accept("My <b>alto</b>") if d.type == "prompt" else d.accept()))
+    cl.goto(URL)
+    cl.evaluate("""window.calPlay=(c,g)=>{const oct=+$('t_oct').value;tm.running=true;calBegin();for(const[m,o]of[[60,c],[67,g]]){for(let i=0;i<50;i++)calStep(440*2**((m+o+oct-69)/12),.04);for(let i=0;i<12;i++)calStep(null,.04)}tunerStop();$('tuner').close()};0""")
+    r = cl.evaluate("""(()=>{const before=$('c_info').textContent;$('test').click();document.querySelector('[data-mode=cal]').click();$('t_oct').value='12';$('t_oct').dispatchEvent(new Event('change'));
+        calPlay(.1,0);$('wait').click();const a=[$('oct').value,$('w_ask').hidden,$('w_cal_').textContent,$('c_info').textContent.startsWith('C +10'),before.startsWith('No calibration')];waitStop();return a})()""")
+    check("calibration: the ocarina chosen while calibrating is used everywhere", r == ["12", True, "Calibration: C alto", True, True])
+    cl.evaluate("""$('c_new').onclick();calPlay(-.2,-.2)"""); cl.evaluate("$('c_ren').onclick()")
+    r = cl.evaluate("""(()=>{const names=()=>[...$('c_sel').options].map(o=>o.text.split(' · ')[0]),out=[names(),calLoad(12)[60]];$('c_sel').selectedIndex=1;$('c_sel').onchange();out.push(calLoad(12)[60]);
+        $('c_sel').selectedIndex=0;$('c_sel').onchange();out.push(isCal(12),calList().length);$('c_sel').selectedIndex=1;$('c_sel').onchange();return out})()""")
+    check("calibration: several can be kept, named, switched and turned off", r == [["none", "C alto", "My <b>alto</b>"], -0.2, 0.1, False, 2])
+    with cl.expect_download() as d:
+        cl.evaluate("$('c_save').onclick()")
+    saved = pathlib.Path(d.value.path()).read_bytes()
+    cl.reload()
+    check("calibration: still in use after a reload", cl.evaluate("[calLoad(12)[60],$('c_sel').selectedIndex]") == [0.1, 1])
+    cl.evaluate("localStorage.clear()"); cl.reload()
+    load = lambda data: (cl.set_input_files("#c_file", files=[{"name": "c.json", "mimeType": "application/json", "buffer": data}]), cl.wait_for_timeout(200))
+    load(saved)
+    check("calibration: a file brings them back", cl.evaluate("calList().map(e=>[e.name,e.cal[60]])") == [["C alto", 0.1], ["My <b>alto</b>", -0.2]])
+    load(saved)
+    load(b'{"ocflow":"calibrations","cals":[{"name":"x","oct":"12","cal":{"60":"<img>"}},{"name":"y","oct":"99","cal":{"60":0}},{"name":"z","oct":"12","cal":{"60":1e9}},null]}')
+    load(b"X:1")
+    check("calibration: loading twice adds nothing, bad files are refused", cl.evaluate("calList().length") == 2 and sum("No calibrations" in a for a in asked) == 2)
+    one = b'{"ocflow":"calibrations","version":1,"cals":[{"name":"Solo","oct":"19","six":false,"cal":{"60":0.3,"67":0.2},"at":"2027-01-01"}]}'
+    load(one)
+    check("calibration: a single one is used right away, with its ocarina", cl.evaluate("[$('oct').value,calLoad(19)[60],calActive(19).name]") == ["19", 0.3, "Solo"])
+    cl.evaluate("localStorage.clear();store.set('cal-5','{\"60\":0.2}')"); cl.reload()
+    check("calibration: one from an older version is taken over", cl.evaluate("[calActive(5).name,calLoad(5)[60]]") == ["F4 Tenor", 0.2])
+    cl.evaluate("calUse(5,null)"); cl.reload()
+    check("calibration: turned off stays off", not cl.evaluate("isCal(5)"))
+    cl.close()
+
     # --- follow mode: back to the start, note lengths can be hidden ---
     fb = browser.new_page()
     fb.on("pageerror", lambda e: errors.append(str(e)))

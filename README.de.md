@@ -33,7 +33,7 @@ Am Laptop oder Monitor haben die Noten am meisten Platz, das Handy ist praktisch
 
 **Spielen und Rückmeldung bekommen** (Mikrofon, Auswertung nur auf deinem Gerät)
 - Folgemodus: Das Lied geht erst weiter, wenn du den richtigen Ton spielst
-- Kalibrierung auf deine eigene Ocarina
+- Kalibrierung auf deine eigene Ocarina, für jedes Instrument eine eigene, als Datei speicher- und ladbar
 - Stimmgerät, Atemtrainer, Griffe abfragen und Ocarina vermessen
 
 **Dein Liederbuch**

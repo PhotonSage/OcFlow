@@ -31,7 +31,7 @@ A laptop or monitor gives the sheet the most room; the phone is handy on the go.
 
 **Play and get feedback** (microphone, processed on your device only)
 - Follow mode: the song only moves on when you play the right note
-- Calibration to your own ocarina
+- Calibration to your own ocarina, one for each instrument, saved and loaded as a file
 - Tuner, breath trainer, fingering quiz and intonation check
 
 **Your songbook**

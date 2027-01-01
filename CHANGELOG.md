@@ -18,6 +18,9 @@ The version number lives in `VERSION`.
 - Follow mode: shows how long you hold each note, measured against your own tempo; after a run, notes that were too short or too long are named
 - Follow mode: one long note is no longer counted as two; a repeated note needs a short break
 - Follow mode: soft notes count, and a note the microphone missed no longer stops you: it catches up with what you play
+- Calibrations have a name and a date, are kept per ocarina and can be saved to and loaded from a file
+- The Instrument panel and follow mode show which calibration is in use
+- Choosing the ocarina while calibrating now also applies to the sheet and follow mode; before, follow mode kept asking for a calibration
 - Calibration asks again when low C and G do not fit together
 - Follow mode: a wrong tone turns the note red and shows on the staff what was heard
 
