@@ -212,7 +212,7 @@ with sync_playwright() as p:
     check("screen stays on during playback and is released", r == [1, 0])
     r = page.evaluate("""(()=>{$('test').click();document.querySelector('[data-mode=cal]').click();const oct=+$('t_oct').value;store.set('cal-'+oct,'{}');
         const hz=m=>440*2**((m+oct-69)/12),blow=(m,s)=>{for(let k=0;k<s/.05;k++)calStep(m===null?null:hz(m),.05)};tm={mode:'cal',running:true};calBegin();
-        blow(58.6,2);const a=calLoad(oct)[60];blow(null,.6);blow(66.0,2);blow(null,.6);blow(71.2,2);const c=calLoad(oct),out=[a,c[67],c[72]];
+        blow(58.6,2);const a=tm.cal[60];blow(null,.6);blow(66.0,2);blow(null,.6);blow(71.2,2);calEnd();const c=calLoad(oct),out=[a,c[67],c[72]];
         out.push(Math.round(fingered(hz(58.6),oct)*10)/10,Math.round(fingered(hz(66),oct)*10)/10,Math.round(fingered(hz(71.2),oct)*10)/10);
         tm={mode:'free',running:false};$('tuner').close();out.push(Math.round(fingered(hz(58.6),oct)));store.set('cal-'+oct,'{}');return out})()""")
     check("calibration: measure three notes, offset compensated everywhere", r == [-1.4, -1, -0.8, 60, 67, 72, 60])
@@ -337,7 +337,7 @@ with sync_playwright() as p:
                                           "--autoplay-policy=no-user-gesture-required"])
             cal = mic.new_context(permissions=["microphone"]).new_page()
             cal.goto(URL)
-            cal.click("#test"); cal.click("#t_start"); cal.wait_for_timeout(4500)
+            cal.click("#test"); cal.click("#t_start"); cal.wait_for_timeout(4500); cal.click("#t_start")
             saved = cal.evaluate("isCal($('t_oct').value)")
             hint = cal.evaluate("$('t_mic').className") == "warn"
             check(f"calibration via microphone, {label} signal", saved == want and hint == (not want))
@@ -446,11 +446,13 @@ with sync_playwright() as p:
         out.push(!$('w_ask').hidden,$('w_msg').textContent.includes('90'));$('wait').click();
         $('test').click();document.querySelector('[data-mode=cal]').click();tm.running=true;calBegin();
         const hold=(m,o)=>{for(let i=0;i<50;i++)calStep(440*2**((m+o+ +oct-69)/12),.04);for(let i=0;i<12;i++)calStep(null,.04)};
-        hold(60,.9);hold(67,0);out.push(tm.i);hold(60,.1);hold(67,0);out.push(tm.i,calUneven(oct),calLoad(oct)[60]);
-        calBegin();hold(60,.9);hold(67,0);hold(60,.9);hold(67,0);hold(72,0);out.push(tm.i,calUneven(oct));
+        const why=()=>!$('t_why').hidden&&$('t_why').textContent.includes('C +90');
+        hold(60,.9);hold(67,0);out.push(tm.i,why());hold(60,.1);out.push(why());hold(67,0);out.push(tm.i,$('t_why').hidden,calLoad(oct)[60]);
+        calEnd();out.push($('t_dvals').textContent.startsWith('C +10 (before +90)'));$('t_over').click();out.push(calLoad(oct)[60],calUneven(oct),calList().length);
+        $('calopen').click();tm.running=true;calBegin();hold(60,.9);hold(67,0);hold(60,.9);hold(67,0);hold(72,0);$('t_over').click();out.push(calUneven(oct));
         tunerStop();$('tuner').close();return out})()""")
     check("follow mode: an uneven calibration is pointed out", r[:2] == [True, True])
-    check("calibration: C and G that do not fit are asked again, once", r[2:] == [0, 2, False, 0.1, 2, False])
+    check("calibration: C and G that do not fit are asked again, once", r[2:] == [0, True, True, 2, True, 0.9, True, 0.1, False, 1, False])
     cu.close()
 
     # --- calibrations: one instrument everywhere, saved list, file ---
@@ -459,7 +461,7 @@ with sync_playwright() as p:
     asked = []
     cl.on("dialog", lambda d: (asked.append(d.message), d.accept("My <b>alto</b>") if d.type == "prompt" else d.accept()))
     cl.goto(URL)
-    cl.evaluate("""window.calPlay=(c,g)=>{const oct=+$('t_oct').value;tm.running=true;calBegin();for(const[m,o]of[[60,c],[67,g]]){for(let i=0;i<50;i++)calStep(440*2**((m+o+oct-69)/12),.04);for(let i=0;i<12;i++)calStep(null,.04)}tunerStop();$('tuner').close()};0""")
+    cl.evaluate("""window.calPlay=(c,g)=>{const oct=+$('t_oct').value;tm.running=true;calBegin();for(const[m,o]of[[60,c],[67,g]]){for(let i=0;i<50;i++)calStep(440*2**((m+o+oct-69)/12),.04);for(let i=0;i<12;i++)calStep(null,.04)}calEnd();$('tuner').close()};0""")
     r = cl.evaluate("""(()=>{const before=$('c_info').textContent;$('test').click();document.querySelector('[data-mode=cal]').click();$('t_oct').value='12';$('t_oct').dispatchEvent(new Event('change'));
         calPlay(.1,0);$('wait').click();const a=[$('oct').value,$('w_ask').hidden,$('w_cal_').textContent,$('c_info').textContent.startsWith('C +10'),before.startsWith('No calibration')];waitStop();return a})()""")
     check("calibration: the ocarina chosen while calibrating is used everywhere", r == ["12", True, "Calibration: C alto", True, True])
@@ -467,6 +469,11 @@ with sync_playwright() as p:
     r = cl.evaluate("""(()=>{const names=()=>[...$('c_sel').options].map(o=>o.text.split(' · ')[0]),out=[names(),calLoad(12)[60]];$('c_sel').selectedIndex=1;$('c_sel').onchange();out.push(calLoad(12)[60]);
         $('c_sel').selectedIndex=0;$('c_sel').onchange();out.push(isCal(12),calList().length);$('c_sel').selectedIndex=1;$('c_sel').onchange();return out})()""")
     check("calibration: several can be kept, named, switched and turned off", r == [["none", "C alto", "My <b>alto</b>"], -0.2, 0.1, False, 2])
+    r = cl.evaluate("""(()=>{const out=[],go=(g,b)=>{$('calopen').click();const oct=+$('t_oct').value;tm.running=true;calBegin();for(const[m,o]of[[60,g],[67,g]]){for(let i=0;i<50;i++)calStep(440*2**((m+o+oct-69)/12),.04);for(let i=0;i<12;i++)calStep(null,.04)}
+          $('t_start').click();const open=!$('t_done').hidden&&$('t_live').hidden;if(b)$(b).click();out.push([open,calLoad(12)[60],calList().length,$('t_over').hidden]);$('tuner').close()};
+        const keep=calList(),id=calActive(12).id;go(.3,'t_drop');go(.3,null);go(.3,'t_asnew');out.push(calActive(12).name);store.set('cals',JSON.stringify(keep));calUse(12,keep.find(e=>e.id===id));calPanel();
+        $('calopen').click();out.push($('t_done').hidden,$('t_live').hidden);$('tuner').close();return out})()""")
+    check("calibration: discarding or closing keeps the old one, a new one is added", r == [[True, 0.1, 2, True], [True, 0.1, 2, False], [True, 0.3, 3, True], "C alto 2", True, False])
     with cl.expect_download() as d:
         cl.evaluate("$('c_save').onclick()")
     saved = pathlib.Path(d.value.path()).read_bytes()

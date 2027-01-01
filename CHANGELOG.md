@@ -22,7 +22,8 @@ The version number lives in `VERSION`.
 - Calibrations have a name and a date, are kept per ocarina and can be saved to and loaded from a file
 - The Instrument panel and follow mode show which calibration is in use
 - Choosing the ocarina while calibrating now also applies to the sheet and follow mode; before, follow mode kept asking for a calibration
-- Calibration asks again when low C and G do not fit together
+- Calibration asks again when low C and G do not fit together; the reason stays on screen during the second try
+- Calibration ends with the result: nothing is overwritten until you choose to replace the calibration, save a new one or discard the values
 - Follow mode: a wrong tone turns the note red and shows on the staff what was heard
 
 ## 0.2.2
