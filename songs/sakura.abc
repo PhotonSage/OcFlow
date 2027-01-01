@@ -1,0 +1,18 @@
+X:1
+T:Sakura Sakura
+C:Japanese folk song
+S:Traditional, Japan
+%%oca:genre Folk song
+%%oca:firstbar 1
+%%oca:tip_de **Tiefes H:** das kleine Zusatzloch sauber schließen.
+%%oca:tip **Low B:** close the small extra hole cleanly.
+%%oca:tip_de Sehr ruhig spielen, jede Note ausklingen lassen.
+%%oca:tip Play very calmly and let each note ring.
+M:4/4
+L:1/8
+Q:1/4=70
+K:C
+A2 A2 B4 | A2 A2 B4 | A2 B2 c2 B2 | A2 (BA) F4 |
+E2 C2 E2 F2 | E2 (EC) B,4 | A2 B2 c2 B2 | A2 (BA) F4 |
+E2 C2 E2 F2 | E2 (EC) B,4 | A2 A2 B4 | A2 A2 B4 |
+E2 F2 (BA) F2 | E8 |]

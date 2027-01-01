@@ -1,0 +1,24 @@
+X:1
+T:The South Wind
+C:Traditional (Ireland)
+S:Irish air, 18th century
+%%oca:title_de Der Südwind
+%%oca:arranger OcFlow
+%%oca:genre Folk song
+%%oca:firstbar 1
+%%oca:tip **One breath per four bars.** Breathe on the long notes.
+%%oca:tip_de **Ein Atem für vier Takte.** An den langen Tönen atmen.
+%%oca:tip **Second part (bar 17):** the high G needs more air, not more pressure.
+%%oca:tip_de **Zweiter Teil (Takt 17):** das hohe G braucht mehr Luft, nicht mehr Druck.
+M:3/4
+L:1/8
+Q:1/4=100
+K:F
+cB | A3 G F2 | A3 B c2 | G4 A2 | G4 cB |
+A3 G F2 | D3 C D2 | F6- | F4 cB |
+A3 G F2 | A3 B c2 | G4 A2 | G4 cB |
+A3 G F2 | D3 C D2 | F6- | F4 de ||
+f3 g e2 | f3 e d2 | c4 d2 | c4 B2 |
+A3 G F2 | A3 B c2 | G4 A2 | G4 de |
+f3 g e2 | f3 e d2 | c4 d2 | c4 B2 |
+A c3 F2 | G B3 E2 | F6- | F4 |]

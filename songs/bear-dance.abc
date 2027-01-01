@@ -1,0 +1,16 @@
+X:1
+T:Bear Dance
+C:Traditional
+S:Traditional, Flanders
+%%oca:genre Folk song
+%%oca:firstbar 1
+%%oca:tip **Four parts, each twice.** Learn one part at a time.
+%%oca:tip_de **Vier Teile, je zweimal.** Teil für Teil lernen.
+M:2/4
+L:1/8
+Q:1/4=100
+K:Dm
+|: AD D>G | AD D>G | FF EF | G3 F/G/ | AA GG | FF E2 | DF E/D/C | D4 :|
+|: DF/F/ DF | E/D/C C2 | DF/F/ DF | G3 F/G/ | AA GG | FF E2 | DF E/D/C | D4 :|
+[K:Gm] |: dG G>c | dG G>c | BB AB | c3 B/c/ | dd cc | BB A2 | GB A/G/F | G4 :|
+|: GB/B/ GB | A/G/F F2 | GB/B/ GB | c3 B/c/ | dd cc | BB A2 | GB A/G/F | G4 :|

@@ -1,0 +1,17 @@
+X:1
+T:Auld Lang Syne
+C:Folk song
+S:Traditional, Scotland; words Robert Burns
+%%oca:year 1788
+%%oca:genre Folk song
+%%oca:firstbar 1
+%%oca:tip_de **Hohes F** am Höhepunkt: mehr Luft, nicht pressen.
+%%oca:tip **High F** at the peak: more breath, no forcing.
+M:4/4
+L:1/8
+Q:1/4=90
+K:F
+C2 | F3 F F2 A2 | G3 F G2 A2 | F3 F A2 c2 | d6 d2 |
+c3 A A2 F2 | G3 F G2 A2 | F3 D D2 C2 | F6 d2 |
+c3 A A2 F2 | G3 F G2 d2 | c3 A A2 c2 | d6 f2 |
+c3 A A2 F2 | G3 F G2 A2 | F3 D D2 C2 | F6 |]

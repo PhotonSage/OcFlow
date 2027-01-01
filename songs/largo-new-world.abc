@@ -1,0 +1,16 @@
+X:1
+T:Largo (from the New World Symphony)
+C:Antonín Dvořák
+S:Symphony No. 9, Op. 95, 2nd movement (theme, transposed)
+%%oca:year 1893
+%%oca:title_de Largo (aus der Sinfonie „Aus der Neuen Welt“)
+%%oca:genre Classical
+%%oca:firstbar 1
+%%oca:tip **A breathing piece:** very calm, one breath per two bars.
+%%oca:tip_de **Ein Atemstück:** sehr ruhig, ein Atem für zwei Takte.
+M:4/4
+L:1/4
+Q:1/4=56
+K:C
+E3/2 G/ G2 | E3/2 D/ C2 | D3/2 E/ G3/2 E/ | D4 |
+E3/2 G/ G2 | E3/2 D/ C2 | D3/2 E/ D3/2 C/ | C4 |]
