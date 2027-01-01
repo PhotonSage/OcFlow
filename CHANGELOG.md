@@ -21,6 +21,10 @@ The version number lives in `VERSION`.
 - Ornaments: under “Practice”, switch on “Add ornaments” and click a note for a trill, grace note, slide or vibrato. You hear it at once and see which finger moves. The song itself stays as it is; a version you like can be kept as your own song
 - “Practice” lists the ornaments of a song and how to play them; slide and vibrato also in the editor
 - Fixed: a grace note on the same line as its main note was read with the accidental of the main note
+- Lyrics: words on crowded lines no longer touch each other
+- Fingerings under the notes have a more even size on phones
+- Editor: the ABC text keeps its height when the ornaments are open; the keys for low A and B read ↓A and ↓B
+- Follow mode: after a run only the close button is left, the others had no effect there
 
 ## 0.3.0
 

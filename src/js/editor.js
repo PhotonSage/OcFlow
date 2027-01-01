@@ -1,6 +1,6 @@
 /* Song editor: form + ABC notes with live preview */
 const FIELDS=["title","composer","artist","arranger","genre","level","year","source","tempo","meter","key","firstbar","order"];
-const KEYNOTES=[["A,",T("low A")],["B,",T("low B")],["C","C"],["D","D"],["E","E"],["F","F"],["G","G"],["A","A"],["B",LANG==="de"?"H":"B"],["c","C′"],["d","D′"],["e","E′"],["f","F′"],["g","G′"]];
+const KEYNOTES=[["A,","↓A"],["B,",LANG==="de"?"↓H":"↓B"],["C","C"],["D","D"],["E","E"],["F","F"],["G","G"],["A","A"],["B",LANG==="de"?"H":"B"],["c","C′"],["d","D′"],["e","E′"],["f","F′"],["g","G′"]];
 let tipKey="tip",otherLines=[],edSong=null,unit="1/8",edTimer,edPlaying=false,edStop,past=[],future=[];
 // Own undo history, because inserting with the buttons bypasses the browser's
 const remember=()=>{const v=$("f_body").value;if(past.at(-1)!==v){past.push(v);future=[]}};
@@ -74,14 +74,14 @@ function beep(note){const k=$("f_key").value,read=readBars(`X:1\nL:1/4\nK:${k}\n
  $("egrip").innerHTML=diagram(m,null)}
 // Sheet in the editor: select as in the main window, highlight the current note while listening
 let enotes=[],esel=null,edrag=null,eraf;
-function setupPreview(vo,head){
+function setupPreview(vo,start){
  const drawn=vo.lines.flatMap(l=>(l.staff||[]).slice(0,1).flatMap(s=>s.voices[0].filter(e=>e.el_type==="note")));
  const els=[...document.querySelectorAll("#preview .abcjs-note.abcjs-v0,#preview .abcjs-rest.abcjs-v0")];
  const read=readBars(parseSong(editorText()).abc).bars;
  enotes=read.flatMap((b,bar)=>b.map(n=>(n.bar=bar,n)));
- enotes.forEach((n,i)=>{n.el=els[i];n.from=drawn[i]?drawn[i].startChar-head:-1;n.to=drawn[i]?drawn[i].endChar-head:-1});
+ enotes.forEach((n,i)=>{n.el=els[i];n.from=drawn[i]?drawn[i].startChar-start:-1;n.to=drawn[i]?drawn[i].endChar-start:-1});
  if(enotes.some(n=>!n.el))return void(enotes=[]);
- const bx=enotes.map(n=>(n.el.querySelector(".abcjs-notehead")||n.el).getBBox()),sb=enotes.map(n=>staffBox(n.el)),mid=i=>bx[i].x+bx[i].width/2;
+ const bx=enotes.map(n=>head(n.el).getBBox()),sb=enotes.map(n=>staffBox(n.el)),mid=i=>bx[i].x+bx[i].width/2;
  const same=(i,j)=>j>=0&&j<enotes.length&&Math.abs(sb[i].y-sb[j].y)<5;
  enotes.forEach((n,i)=>{const x=same(i,i-1)?(mid(i-1)+mid(i))/2:bx[i].x-10,x2=same(i,i+1)?(mid(i)+mid(i+1))/2:bx[i].x+bx[i].width+10;
   n.rect=svgEl("rect",{x,width:Math.max(4,x2-x),y:sb[i].y-6,height:sb[i].height+12,class:"hit","data-e":i});n.el.ownerSVGElement.appendChild(n.rect)});
@@ -122,8 +122,8 @@ let graceNext=false;   // Grace note chosen: the next note gets the note above a
 for(const[n,label]of[...KEYNOTES,["z",T("Rest")],[" |",T("Bar |")],["(",T("Slur (")],[")",T(") End")],["-",T("Tie")],["(3",T("Triplet")],["!trill!",T("Trill")],["{d}",T("Grace note")],["!mordent!",T("Mordent")],["!pralltriller!",T("Upper mordent")],["!turn!",T("Turn")],["!slide!",T("Slide")],['"^vib."',T("Vibrato")],[".",T("Staccato")],["!fermata!",T("Fermata")],[" |:","|:"],[" :|",":|"]]){
  const b=document.createElement("button");b.textContent=label;b.type="button";
  const isNote=/^[A-Ga-gz],?$/.test(n);
- const help={"z":"Rest of the chosen length","|":"Bar line: end of a bar","(":"Start a slur: play without tonguing again",")":"End the slur","-":"Tie: joins two equal notes","(3":"Triplet: the next three notes in the time of two","!trill!":"Trill on the next note","{d}":"Grace note: the next note gets a quick note from above.","!mordent!":"Mordent on the next note: flick to the note below.","!pralltriller!":"Upper mordent on the next note: flick to the note above.","!turn!":"Turn: note above, main note, note below, main note.","!slide!":"Slide up into the next note from the note below.",'"^vib."':"Vibrato on the next note: let the breath pulse gently.",".":"Staccato: play the next note short.","!fermata!":"Fermata: hold the next note longer.","|:":"Repeat starts","#":"",":|":"Repeat ends"}[n.trim()];
- b.title=help?T(help):T("Insert note {x}",{x:label});
+ const help={"z":"Rest of the chosen length","|":"Bar line: end of a bar","(":"Start a slur: play without tonguing again",")":"End the slur","-":"Tie: joins two equal notes","(3":"Triplet: the next three notes in the time of two","!trill!":"Trill on the next note","{d}":"Grace note: the next note gets a quick note from above.","!mordent!":"Mordent on the next note: flick to the note below.","!pralltriller!":"Upper mordent on the next note: flick to the note above.","!turn!":"Turn: note above, main note, note below, main note.","!slide!":"Slide up into the next note from the note below.",'"^vib."':"Vibrato on the next note: let the breath pulse gently.",".":"Staccato: play the next note short.","!fermata!":"Fermata: hold the next note longer.","|:":"Repeat starts",":|":"Repeat ends"}[n.trim()];
+ b.title=help?T(help):T("Insert note {x}",{x:{"A,":T("low A"),"B,":T("low B")}[n]||label});
  b.onclick=()=>{if(n==="{d}"){graceNext=!graceNext;b.setAttribute("aria-pressed",graceNext);return}
   if(!isNote)return insert(n.trim());const acc=n==="z"?"":$("acc").value;
   let grace="";if(graceNext&&n!=="z"){const k=KEYNOTES.findIndex(x=>x[0]===n);grace="{"+(KEYNOTES[k+1]?.[0]??"a")+"}";graceNext=false;$("orn").querySelector('[aria-pressed]').setAttribute("aria-pressed",false)}
@@ -145,9 +145,9 @@ $("editor").addEventListener("input",e=>{if(!["dur","acc","eloop"].includes(e.ta
 $("editor").addEventListener("close",edHalt);
 $("edit").onclick=()=>openEditor(cur);
 $("new").onclick=()=>openEditor(null);
-$("enew").onclick=()=>{if(editorText()!==clean&&!confirm(T("Discard unsaved changes?")))return;
- edHalt();fill(null);past=[];future=[];clean=editorText();edTab(false);$("f_title").focus()};
 const mayLeave=()=>editorText()===clean||confirm(T("Discard unsaved changes?"));
+$("enew").onclick=()=>{if(!mayLeave())return;
+ edHalt();fill(null);past=[];future=[];clean=editorText();edTab(false);$("f_title").focus()};
 $("eclose").onclick=()=>{if(mayLeave())$("editor").close()};
 $("editor").addEventListener("cancel",e=>{if(!mayLeave())e.preventDefault()});   // Esc key
 $("edl").onclick=()=>download(fileName($("f_title").value),withoutNotes(editorText()));

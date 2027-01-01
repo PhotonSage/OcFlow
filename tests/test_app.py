@@ -657,6 +657,25 @@ with sync_playwright() as p:
     r = pg.evaluate("""['free','cal','long','quiz','measure'].filter(mode=>{document.querySelector(`[data-mode=${mode}]`).click();begin();
         $('t_mic').textContent='Microphone: '+'long name '.repeat(20);const d=$('tuner'),bad=d.scrollHeight>d.clientHeight||d.scrollWidth>d.clientWidth;tunerStop();return bad})""")
     check("tuner: no scrolling in a small window", r == [])
+    r = pg.evaluate("""(()=>{document.querySelector('[data-mode=measure]').click();const run=()=>{begin();while(tm.running){tm.values=[tm.i*9-45,tm.i*9-38];finishNote();nextNote()}};
+        store.set(calKey($('t_oct').value),'{"60":0.1,"67":-0.3,"72":-0.6}');run();run();const d=$('tuner');return [$('t_report').hidden,d.scrollHeight<=d.clientHeight]})()""")
+    check("tuner: the report of the intonation check fits into a small window", r == [False, True])
+    pg.evaluate("$('tuner').close()")
+    # Lyrics: every syllable under its note, words do not touch; each note with its own syllable
+    r = pg.evaluate("""(()=>{const body='CDEF GABc|cBAG FEDC|CDEF GABc|C8|]\\nw: '+'strength through '.repeat(12)+'end';
+        addSongs('X:1\\nT:Crowded\\nM:4/4\\nL:1/8\\nK:C\\n'+body+'\\n');
+        const text=[...document.querySelectorAll('#score .abcjs-lyric')].filter(e=>e.textContent.trim()),box=text.map(e=>e.getBBox()),x=head(els[0]).getBBox();
+        const word=text.map(e=>{const t=e.textContent;return e.getSubStringLength(0,t.trimEnd().length)});
+        const gaps=box.slice(1).map((b,i)=>Math.abs(b.y-box[i].y)<2?b.x-box[i].x-word[i]:99);
+        return [text[0].textContent.trim(),Math.abs(box[0].x+box[0].width/2-x.x-x.width/2)<12,text.length,Math.min(...gaps)>3]})()""")
+    check("lyrics: in place, and words on a crowded line do not touch", r == ["strength", True, 25, True])
+    # Editor with everything open: preview works, the text field keeps its height, key labels fit
+    r = pg.evaluate("""(()=>{openEditor(cur);$('eabc').click();$('emore').click();const a=[enotes.length,$('emsg').className,$('f_body').offsetHeight>60,
+        [...$('keys').children].every(b=>b.scrollWidth<=b.clientWidth)];$('editor').close();return a})()""")
+    check("editor: text field and keys are readable in a small window", r == [25, "", True, True])
+    r = pg.evaluate("""(()=>{const shown=()=>[...document.querySelectorAll('.w_btns button')].filter(b=>b.offsetParent).map(b=>b.id).join();
+        $('waitbar').hidden=false;wm={};$('wait').setAttribute('aria-pressed',true);waitBegin();const a=[shown()];waitFinish();a.push(shown());waitStop();return a})()""")
+    check("follow mode: after a run only the close button is left", r == ["w_hear,w_len,w_back,w_skip,w_stop", "w_stop"])
     pg.close()
 
     # --- Ornaments: added by hand on the sheet, the song itself stays as it is ---
