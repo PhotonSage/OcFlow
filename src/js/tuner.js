@@ -120,17 +120,17 @@ document.addEventListener("visibilitychange",awake);
 
 // Open the microphone and report every window (frequency, level, seconds). Returns {close} or {error}.
 async function openMic(onFrame){
- if(!navigator.mediaDevices?.getUserMedia)return{error:T("No microphone available here. Open the app directly in Chrome, Edge or Firefox (file or https).")};
- let stream;
+ if(!navigator.mediaDevices?.getUserMedia)return{error:T("No microphone available here. Open the app directly in Chrome, Edge, Firefox or Safari (file or https).")};
+ let stream;audioMode("play-and-record");
  try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false,voiceIsolation:false}})}
- catch(e){return{error:e.name==="NotAllowedError"?T("Microphone access was not allowed."):T("No microphone found.")}}
+ catch(e){if(!mics)audioMode("playback");return{error:e.name==="NotAllowedError"?T("Microphone access was not allowed."):T("No microphone found.")}}
  const ac=new(window.AudioContext||window.webkitAudioContext)(),an=ac.createAnalyser();await ac.resume();an.fftSize=4096;ac.createMediaStreamSource(stream).connect(an);
  const buf=new Float32Array(an.fftSize);let raf=0,open=true,last=performance.now();
  const loop=now=>{if(!open)return;raf=requestAnimationFrame(loop);const dt=(now-last)/1000;if(dt<.03)return;last=now;
   an.getFloatTimeDomainData(buf);let e=0;for(let i=0;i<1024;i++)e+=buf[i]*buf[i];
   onFrame(detectPitch(buf,ac.sampleRate),Math.sqrt(e/1024),Math.min(dt,.1))};
  raf=requestAnimationFrame(loop);mics++;awake();
- return{name:stream.getAudioTracks()[0]?.label||"",close(){if(!open)return;open=false;mics--;awake();cancelAnimationFrame(raf);stream.getTracks().forEach(t=>t.stop());ac.close()}}}
+ return{name:stream.getAudioTracks()[0]?.label||"",close(){if(!open)return;open=false;mics--;if(!mics)audioMode("playback");awake();cancelAnimationFrame(raf);stream.getTracks().forEach(t=>t.stop());ac.close()}}}
 async function tunerStart(){if(micStarting)return;micStarting=true;const request=++micRequest;stop();edHalt();
  const heard={name:"",sound:0,tone:0};
  const m=await openMic((f,level,dt)=>{micStatus(heard,f,level,dt);if(performance.now()>=tm.mute)tunerStep(f,dt)});

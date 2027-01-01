@@ -250,7 +250,7 @@ const DE={
  "Hold …": "Halten …",
  "No note matched its fingering. Is the right ocarina selected above?": "Kein Ton passte zum Griff. Ist oben die richtige Ocarina ausgewählt?",
  "On average you are spot on.": "Im Mittel liegst du genau richtig.",
- "No microphone available here. Open the app directly in Chrome, Edge or Firefox (file or https).": "Hier ist kein Mikrofon verfügbar. Öffne die App direkt in Chrome, Edge oder Firefox (Datei oder https).",
+ "No microphone available here. Open the app directly in Chrome, Edge, Firefox or Safari (file or https).": "Hier ist kein Mikrofon verfügbar. Öffne die App direkt in Chrome, Edge, Firefox oder Safari (Datei oder https).",
  "Microphone access was not allowed.": "Zugriff aufs Mikrofon wurde nicht erlaubt.",
  "No microphone found.": "Kein Mikrofon gefunden.",
  "Pick an exercise and start the microphone.": "Wähle eine Übung und starte das Mikrofon.",

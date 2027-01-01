@@ -64,7 +64,7 @@ function erase(){const[t,a,b]=caret();let from=a;
 function suffix(eighths){const[a,b]=unit.split("/").map(Number);let n=eighths*2*b,d=16*a;for(let x=n,y=d;;){if(!y){n/=x;d/=x;break}[x,y]=[y,x%y]}
  return(n===1?"":n)+(d===1?"":"/"+d)}
 function beep(note){const k=$("f_key").value,read=readBars(`X:1\nL:1/4\nK:${k}\n${note}\n`),m=read.bars[0]?.[0]?.midi;if(m==null)return;
- edHalt();ctx=ctx||new(window.AudioContext||window.webkitAudioContext)();ctx.resume();master=ctx.createGain();master.connect(output());
+ edHalt();audio();master=ctx.createGain();master.connect(output());
  tone(440*2**((m+12-69)/12)*2**((+$("oct").value-12)/12),ctx.currentTime+.02,.35,.3);
  $("egrip").innerHTML=diagram(m,null)}
 // Sheet in the editor: select as in the main window, highlight the current note while listening
@@ -100,7 +100,7 @@ function edPlay(){
  const bars=readBars(s.abc).bars,all=playOrder(bars,s.order).flatMap(b=>enotes.filter(n=>n.bar===b));
  const list=!esel?all:esel[0]===esel[1]?all.slice(Math.max(0,all.indexOf(enotes[esel[0]]))):enotes.slice(esel[0],esel[1]+1);
  if(!list.length)return;
- edHalt();ctx=ctx||new(window.AudioContext||window.webkitAudioContext)();ctx.resume();master=ctx.createGain();master.connect(output());
+ edHalt();audio();master=ctx.createGain();master.connect(output());
  const beat=60/s.tempo,mult=2**((+$("oct").value-12)/12),times=[];let t=ctx.currentTime+.1;
  const hz=m=>440*2**((m+12-69)/12)*mult;
  for(let i=0;i<list.length;i++){const n=list[i];times.push([t,n.el]);

@@ -27,6 +27,11 @@ const $=id=>document.getElementById(id);
 // One output gain for everything the app plays (song, metronome, single notes, editor)
 let outGain;
 const volume=()=>($("vol").value/100)**2;   // squared: feels more even
+// iPhone/iPad: the silent switch mutes Web Audio unless the page declares itself as media playback;
+// with the microphone open it has to be "play-and-record" instead
+const audioMode=type=>{if(navigator.audioSession)navigator.audioSession.type=type};
+// Call from a tap or click: creates the audio context and wakes it up (iOS also has "interrupted")
+function audio(){audioMode(mics?"play-and-record":"playback");ctx=ctx||new(window.AudioContext||window.webkitAudioContext)();if(ctx.state!=="running")ctx.resume()}
 function output(){if(!outGain){outGain=ctx.createGain();outGain.gain.value=volume();outGain.connect(ctx.destination)}return outGain}
 const nr=i=>barLen(bars[i])<cur.meter-.01?T("pickup"):i+cur.firstBar;
 let flat=[],pos=0;
@@ -175,7 +180,7 @@ function schedule(t0,from,countIn){
    voice(n,hz,s,len,$("trills").checked)}
   shift+=holdOf(n)*beat;p+=n.d}
  return origin+shift+swing(p)}
-function start(countIn=$("cnt").checked){if(wm)waitStop();stop();ctx=ctx||new(window.AudioContext||window.webkitAudioContext)();ctx.resume();
+function start(countIn=$("cnt").checked){if(wm)waitStop();stop();audio();
  master=ctx.createGain();master.connect(output());playing=true;awake();setBtn($("play"),"pause");
  const lead=countIn?swing(cur.meter+offset(curNote())):0;
  endT=schedule(ctx.currentTime+.1+lead,pos,countIn);
