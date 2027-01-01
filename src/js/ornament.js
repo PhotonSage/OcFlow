@@ -18,8 +18,10 @@ const melodic=n=>ornamentsOf(n).filter(k=>k!=="staccato"&&k!=="fermata");
 const FINGERS12={a:"left index finger",b:"left middle finger",c:"left ring finger",d:"left little finger",e:"right index finger",f:"right middle finger",g:"right ring finger",
  p:"right little finger",q:"right little finger",s:"left middle finger",t:"right middle finger",u:"left thumb",v:"right thumb"};
 const FINGERS6={a:"right index finger",b:"right middle finger",c:"left index finger",d:"left middle finger",s:"left thumb",t:"right thumb"};
-function moving(a,b){const x=COVER[a]||"",y=COVER[b]||"";
- return[...new Set([...x].filter(h=>!y.includes(h)).concat([...y].filter(h=>!x.includes(h))).map(h=>(six()?FINGERS6:FINGERS12)[h]))]}
+// 8-hole: named by the place in the picture, since the hand position is up to the player
+const FINGERS8={a:"left hole at the top",b:"left hole in the middle",c:"left hole at the bottom",d:"right hole at the top",e:"right hole in the middle",f:"right hole at the bottom",s:"left thumb",t:"right thumb"};
+function moving(a,b){const[x,y]=[a,b].map(m=>(COVER[m]||"").replace("?",""));
+ return[...new Set([...x].filter(h=>!y.includes(h)).concat([...y].filter(h=>!x.includes(h))).map(h=>(eight()?FINGERS8:six()?FINGERS6:FINGERS12)[h]))]}
 const hasGrip=m=>m!==null&&COVER[m+trans]!==undefined;
 // The note an ornament moves to; null for vibrato, which only needs breath
 const partner=(k,n)=>k==="vibrato"?null:k==="slide"?n.lo:n.up;

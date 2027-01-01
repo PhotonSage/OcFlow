@@ -79,7 +79,7 @@ function hits(){flat=bars.flatMap((b,bi)=>b.map(n=>(n.bar=bi,n)));drawOrnaments(
 // Small fingering diagrams under each note; staggered in two rows only if very crowded.
 // On phones they stagger earlier instead of shrinking: otherwise every line has another size.
 // Returns how many pixels are missing to the next staff line.
-function underGrips(){if(!$("under").checked)return 0;let missing=0;
+function underGrips(){if(!$("under").checked||unmeasured())return 0;let missing=0;
  const k=gripSize(),names=$("names").checked,tall=names?450:330,narrow=$("score").clientWidth<620;
  const lines=[];flat.forEach((n,i)=>{if(n.midi===null||(i&&flat[i-1].tie))return;const y=staffBox(n.el).y;
   let l=lines.find(l=>Math.abs(l.y-y)<5);if(!l)lines.push(l={y,items:[]});const b=head(n.el).getBBox();l.items.push({i,n,x:b.x+b.width/2})});
@@ -122,7 +122,7 @@ function label(m,step){const{l,acc}=spell(m,step),base=(LANG==="de"?"CDEFGAH":"C
  const other=NAMES[m%12];return octaveWord(m)+n+(n!==other?` (= ${other})`:"")}
 let LO=60,HI=79;
 const notes=()=>bars.flat().filter(n=>n.midi!==null);
-const bad=s=>notes().filter(n=>n.midi+s<LO||n.midi+s>HI||COVER[n.midi+s]===undefined);
+const bad=s=>unmeasured()?[]:notes().filter(n=>n.midi+s<LO||n.midi+s>HI||COVER[n.midi+s]===undefined);
 // Increase staff spacing until the fingering diagrams no longer cover anything
 function layout(){let sep=105;for(let i=0;i<5;i++){build(sep);hits();const missing=underGrips();if(missing<=0)return;sep+=Math.ceil(missing*.8)+4}}
 // Tonic of the piece (pitch class) and mode, from the K: line
@@ -131,7 +131,7 @@ function tonic(){const m=cur.abc.match(/^K:\s*([A-G])([#b]?)\s*([A-Za-z]*)/m);if
   mode:mode.startsWith("dor")?"Dorian":mode.startsWith("mix")?"Mixolydian":mode.startsWith("min")||mode==="m"||mode.startsWith("aeo")?"minor":""}}
 const keyName=s=>{const k=tonic();return k?NAMES[(k.pc+s+24)%12]+(k.mode?" "+T(k.mode):""):""};
 // All twelve keys, each in the octave that fits the ocarina best
-function keyGrid(){const box=$("keygrid"),n=notes();box.innerHTML="";if(!tonic()||!n.length)return;
+function keyGrid(){const box=$("keygrid"),n=notes();box.innerHTML="";if(!tonic()||!n.length||unmeasured())return;
  const list=[];for(let c=0;c<12;c++){const best=[c-12,c,c+12].filter(s=>Math.abs(s)<=12)
    .sort((a,b)=>bad(a).length-bad(b).length||Math.abs(a)-Math.abs(b))[0];list.push(best)}
  list.sort((a,b)=>(tonic().pc+a+24)%12-(tonic().pc+b+24)%12);
@@ -145,16 +145,16 @@ function facts(){const m=notes().map(n=>n.midi+trans);
  $("facts").textContent=m.length?[LEVELS[/^[123]$/.test(cur.level)?cur.level-1:estimate(notes(),cur.tempo,trans)],keyName(trans),
   nname(Math.min(...m))+" – "+nname(Math.max(...m)),cur.tempo+" BPM"].filter(Boolean).join(" · "):""}
 function show(){layout();keyGrid();facts();ornList();const out=bad(trans);out.forEach(n=>n.el.classList.add("out"));
- $("range").classList.toggle("warn",out.length>0);
+ $("range").classList.toggle("warn",out.length>0||unmeasured());
  $("tv").textContent=(trans>0?"+":"")+trans;
- $("range").textContent=out.length?(out.length==1?T("⚠ 1 note (purple) is outside your range."):T("⚠ {n} notes (purple) are outside your range.",{n:out.length})):T("✓ All notes are within your range.");
+ $("range").textContent=unmeasured()?T("OcFlow does not know the notes of your ocarina yet: Instrument → Calibrate ocarina."):out.length?(out.length==1?T("⚠ 1 note (purple) is outside your range."):T("⚠ {n} notes (purple) are outside your range.",{n:out.length})):T("✓ All notes are within your range.");
  const m=notes().map(n=>n.midi+trans);$("srange").textContent=$("range").textContent+T(" Lowest note: {a}, highest: {b}.",{a:nname(Math.min(...m)),b:nname(Math.max(...m))});
  $("srange").classList.toggle("warn",out.length>0);}
 function transpose(s){const was=playing;stop();trans=Math.max(-12,Math.min(12,s));store.set("tr-"+songKey(cur),trans);show();mark();panel();if(was)start()}
 $("down").onclick=e=>{e.preventDefault();low=false;transpose(trans-1)};$("up").onclick=e=>{e.preventDefault();low=false;transpose(trans+1)};
 // Fingering effort: semitones > extra holes (below C) > very high notes
 const cost=s=>notes().reduce((c,n)=>{const m=n.midi+s;if(m<LO||m>HI||COVER[m]===undefined)return c+1000;
- return c+([1,3,6,8,10].includes(m%12)?3:0)+(m>=76?1:0)+(m>77?3:0)},Math.abs(s)*.1);
+ return c+([1,3,6,8,10].includes(m%12)?3:0)+(m>=76?1:0)+(m>77?3:0)+(COVER[m].includes("?")?2:0)},Math.abs(s)*.1);
 $("fit").onclick=()=>{low=false;let best=0;for(let s=-12;s<=12;s++)if(cost(s)<cost(best))best=s;transpose(best)};
 function mark(){noteBox(null);rects.forEach((r,i)=>r.classList.toggle("sel",!!sel&&i>=sel[0]&&i<=sel[1]));drawCursor()}
 let drag=null;
@@ -296,8 +296,12 @@ const COVER12={57:FULL+"st",58:FULL+"s",59:FULL+"t",60:FULL,61:"abcdefgquv",62:"
    bottom left), s t = left and right thumb. Listed: CLOSED holes. C# and D# need half holes and are left out. */
 const COVER6={60:"abcdst",62:"bcdst",64:"acdst",65:"abdst",66:"cdst",67:"bdst",68:"adst",69:"dst",70:"cst",71:"ast",72:"st",74:"s",76:""};
 const HOLES6={c:[152,112,20],a:[228,112,14],d:[152,180,30],b:[228,180,24],s:[92,262,20],t:[288,262,20]};
+/* 8-hole pendant: the fingerings come from playing them in (measure.js); "?" = calculated, not yet measured */
+const HOLES8={a:[128,66,23],b:[100,130,25],c:[118,194,17],d:[252,66,19],e:[280,130,21],f:[262,194,15],s:[74,272,21],t:[306,272,19]};
 let COVER=COVER12;
+const kind=()=>$("holes").value,eight=()=>kind()==="8";
 const six=()=>COVER===COVER6;
+const unmeasured=()=>eight()&&!Object.keys(COVER).length;
 const HOLES={a:[53,202,18],b:[84,173,18],c:[117,152,18],d:[148,124,18],s:[104,203,12],t:[195,106,12],e:[190,167,18],f:[221,132,18],g:[255,95,18],p:[267,61,12],q:[301,62,18],v:[235,232,18],u:[105,302,18]};
 const staves={};
 function staff(m,step){const{l,oct,acc}=spell(m,step);
@@ -314,13 +318,17 @@ function diagram(m,step){const c=COVER[m];let s=`<div class="grip" data-m="${m}"
  if(c===undefined)return s+"<div>"+T("not playable")+"</div></div>";
  return s+staff(m,step)+'<svg viewBox="0 0 380 330" width="138" height="120">'+ocarina(c)+"</svg></div>"}
 function ocarina(c){let s="";
+ if(eight()){const guess=c.includes("?");s=`<path d="M190 12C106 12 54 70 54 136C54 204 130 232 152 300Q156 318 166 318H214Q224 318 228 300C250 232 326 204 326 136C326 70 274 12 190 12z" fill="#fff" stroke="#222" stroke-width="3"${guess?' stroke-dasharray="18 12"':""}/>`+
+   (guess?'<text x="190" y="164" font-size="100" font-weight="700" text-anchor="middle" fill="#e8953a">?</text>':'')+'<rect x="177" y="222" width="26" height="22" fill="#9aa0b5"/>';
+  for(const[h,[x,y,r]]of Object.entries(HOLES8))s+=`<circle data-h="${h}" cx="${x}" cy="${y}" r="${r}" fill="${c.includes(h)?"#111":"#fff"}" stroke="#111" stroke-width="3.5"/>`;
+  return s}
  if(six()){s+='<path d="M190 18C108 18 76 84 84 152c6 50 40 68 54 92 9 16 3 52 14 66h76c11-14 5-50 14-66 14-24 48-42 54-92 8-68-24-134-106-134z" fill="#fff" stroke="#222" stroke-width="3"/>';
   for(const[h,[x,y,r]]of Object.entries(HOLES6))s+=`<circle cx="${x}" cy="${y}" r="${r}" fill="${c.includes(h)?"#111":"#fff"}" stroke="#111" stroke-width="3.5"/>`;
   return s}s+='<path d="M362 22C290 40 170 75 90 112C50 132 32 158 30 172L14 214C30 232 80 232 122 243C142 260 130 300 152 306L186 302C192 270 188 215 228 168L366 30Z" fill="#fff" stroke="#222" stroke-width="3"/><ellipse cx="169" cy="303" rx="18" ry="7" fill="#fff" stroke="#222" stroke-width="3"/>';
  for(const[h,[x,y,r]]of Object.entries(HOLES))s+=`<circle cx="${x}" cy="${y}" r="${r}" fill="${c.includes(h)?"#111":"#fff"}" stroke="#111" stroke-width="3.5"/>`;
  return s}
 const tip=document.createElement("div");tip.id="tip";document.body.appendChild(tip);
-function panel(){const on=$("grips").checked;$("chart").style.display=on?"flex":"none";
+function panel(){const on=$("grips").checked&&!unmeasured();$("chart").style.display=on?"flex":"none";
  $("chart").innerHTML=on?[...new Map(notes().map(n=>[n.midi+trans,n.step])).entries()].sort((a,b)=>a[0]-b[0]).map(([m,s])=>diagram(m,s)).join(""):"";pad()}
 // Room for what is fixed at the bottom; the buttons for ornaments stand above it
 const pad=()=>document.body.style.paddingBottom=$("bottom").offsetHeight+(ornOn?110:0)+"px";
@@ -336,7 +344,7 @@ $("score").addEventListener("pointerleave",()=>tip.style.display="none");
 addEventListener("scroll",()=>tip.style.display="none");
 // The lowest note of the piece lands exactly on the chosen lowest note
 let low=false;
-$("low").onclick=()=>{low=true;transpose(LO-Math.min(...notes().map(n=>n.midi)))};
+$("low").onclick=()=>{low=true;transpose(Math.max(LO,...Object.keys(COVER).slice(0,1).map(Number))-Math.min(...notes().map(n=>n.midi)))};
 {const v=+store.get("lo");if(v){$("lo").value=v;LO=v}}
 $("lo").onchange=()=>{LO=+$("lo").value;store.set("lo",LO);low?$("low").onclick():transpose(trans)};
 

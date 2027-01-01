@@ -44,8 +44,8 @@ class Pdf{
  add(){this.pages.push(this.ops=[])}
  color(c){const m=c.match(/[\d.]+/g);return m&&c!=="none"&&m[3]!=="0"?m.slice(0,3).map(v=>pdfNum(v/255)).join(" "):null}
  // m: matrix from the shape's own coordinates to the page
- shape(path,m,{fill,stroke,width=1,cap=0,join=0}){if(!path||!(fill||stroke))return;
-  this.ops.push(`q ${[m.a,-m.b,m.c,-m.d,m.e,A4[1]-m.f].map(v=>+v.toFixed(5)).join(" ")} cm ${fill?fill+" rg ":""}${stroke?`${stroke} RG ${pdfNum(width)} w ${cap} J ${join} j `:""}${path}${fill&&stroke?"B":fill?"f":"S"} Q`)}
+ shape(path,m,{fill,stroke,width=1,cap=0,join=0,dash=""}){if(!path||!(fill||stroke))return;
+  this.ops.push(`q ${[m.a,-m.b,m.c,-m.d,m.e,A4[1]-m.f].map(v=>+v.toFixed(5)).join(" ")} cm ${fill?fill+" rg ":""}${stroke?`${stroke} RG ${pdfNum(width)} w ${cap} J ${join} j ${dash}`:""}${path}${fill&&stroke?"B":fill?"f":"S"} Q`)}
  width(s,size,font){return pdfWidth(s.normalize("NFC"),font)*size}
  // y: baseline. align 0 left, .5 centred, 1 right
  text(s,x,y,size,font,color="0 0 0",align=0){s=s.normalize("NFC").trimEnd();if(!s.trim())return;
@@ -104,7 +104,7 @@ function pdfLines(svg){const toRoot=svg.getScreenCTM().inverse(),own=e=>toRoot.m
    continue}
   const d=e.tagName==="path"?pdfPath(e.getAttribute("d")):e.tagName==="circle"?pdfEllipse(v("cx"),v("cy"),v("r"),v("r")):e.tagName==="ellipse"?pdfEllipse(v("cx"),v("cy"),v("rx"),v("ry"))
    :e.tagName==="rect"?[v("x"),v("y"),v("width"),v("height")].map(pdfNum).join(" ")+" re ":`${pdfNum(v("x1"))} ${pdfNum(v("y1"))} m ${pdfNum(v("x2"))} ${pdfNum(v("y2"))} l `;
-  line.items.push({d,m,fill:e.tagName==="line"?"none":cs.fill,stroke:cs.stroke,width:parseFloat(cs.strokeWidth),cap:["butt","round","square"].indexOf(cs.strokeLinecap),join:["miter","round","bevel"].indexOf(cs.strokeLinejoin)})}
+  line.items.push({d,m,fill:e.tagName==="line"?"none":cs.fill,stroke:cs.stroke,width:parseFloat(cs.strokeWidth),dash:cs.strokeDasharray==="none"?"":`[${cs.strokeDasharray.match(/[\d.]+/g).join(" ")}] 0 d `,cap:["butt","round","square"].indexOf(cs.strokeLinecap),join:["miter","round","bevel"].indexOf(cs.strokeLinejoin)})}
  return lines.map(l=>({top:l.top,bottom:l.bottom,draw(pdf,x,y,k){for(const i of l.items)
   // the font on screen may be another one: keep the alignment, not the left edge
   if(i.text)pdf.text(i.text,x+i.x*k-pdf.width(i.text,i.size*k,i.font)*i.align,y+(i.y-l.top)*k,i.size*k,i.font,pdf.color(i.fill)||"0 0 0");

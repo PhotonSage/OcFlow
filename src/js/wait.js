@@ -60,7 +60,7 @@ function waitShow(msg,cls){const n=waitNote(),m=n.midi+trans,c=COVER[m];wm.shown
  flat.forEach(x=>x.el.classList.remove("now"));n.el.classList.add("now");
  const r=n.el.getBoundingClientRect();if(r.top<$("transport").offsetHeight+20||r.bottom>innerHeight-40-$("bottom").offsetHeight)scrollBy({top:r.top-innerHeight/2,behavior:"smooth"});
  $("w_grip").innerHTML=c===undefined?"":`<svg viewBox="0 0 380 330">${ocarina(c)}</svg>`;
- $("w_note").textContent=nname(m);$("waitbar").style.setProperty("--done",Math.round(100*pos/seq().length)+"%");$("w_msg").textContent=msg||T("Play this note.");$("waitbar").dataset.cls=cls||""}
+ $("w_note").textContent=nname(m);$("waitbar").style.setProperty("--done",Math.round(100*pos/seq().length)+"%");$("w_msg").textContent=msg||(c===undefined?T("Your ocarina has no fingering for this note. Skip it or change the key."):T("Play this note."));$("waitbar").dataset.cls=cls||""}
 function waitArm(){Object.assign(wm,{held:0,wrong:null,wrongFor:0,missed:false,stale:true,strays:0,rep:false,gapAt:null})}
 function waitBegin(){const p=waitFrom(pos);pos=p<0?waitFrom(0):p;if(pos<0){pos=0;return waitStop()}
  wm={close:wm?.close,grace:0,t:0,done:0,first:0,joined:0,hard:{},heard:[],devs:[],counted:false,tone:null,toneFor:0,toneN:0,strays:0,prev:null,again:false,level:0,last:null,peak:0,gap:null,mute:0,cur:null,beats:[],rated:0,inTime:0,off:new Map()};durClear();$("w_tempo").textContent="";waitArm();waitShow()}
@@ -150,11 +150,11 @@ function waitHear(f,level,dt,dip){wm.t+=dt;wm.level=level;
 function waitClose(){unmiss();wm?.close?.();wm=null;$("wait").setAttribute("aria-pressed",false)}
 function waitStop(){durClear();if(!wm&&$("waitbar").hidden)return;waitAskOff();waitClose();$("waitbar").hidden=true;flat.forEach(x=>x.el?.classList.remove("now"))}
 let calSkipped=false;
-function waitAsk(){stop();$("waitbar").hidden=false;$("w_ask").hidden=false;$("waitbar").classList.add("ask");$("waitbar").dataset.cls="";
- $("w_grip").innerHTML="";$("w_note").textContent="";$("w_msg").textContent=calUneven($("oct").value)?T("Your calibration looks off: low C and G are {n} cents apart. Please calibrate again.",{n:Math.round(Math.abs(calGap(calLoad($("oct").value)))*100)}):
+function waitAsk(){stop();$("w_nocal").hidden=eight();$("waitbar").hidden=false;$("w_ask").hidden=false;$("waitbar").classList.add("ask");$("waitbar").dataset.cls="";
+ $("w_grip").innerHTML="";$("w_note").textContent="";$("w_msg").textContent=eight()?T("Calibrate first, so that OcFlow knows the notes of your ocarina."):calUneven($("oct").value)?T("Your calibration looks off: low C and G are {n} cents apart. Please calibrate again.",{n:Math.round(Math.abs(calGap(calLoad($("oct").value)))*100)}):
   T("Calibrate first: play low C once so OcFlow recognises your ocarina.")}
 function waitAskOff(){$("w_ask").hidden=true;$("waitbar").classList.remove("ask")}
-async function waitStart(){if((!isCal($("oct").value)||calUneven($("oct").value))&&!calSkipped)return waitAsk();waitAskOff();stop();$("waitbar").hidden=false;$("w_note").textContent="";$("w_grip").innerHTML="";$("w_msg").textContent=T("Starting microphone …");
+async function waitStart(){if((!isCal($("oct").value)||calUneven($("oct").value))&&!(calSkipped&&!eight()))return waitAsk();waitAskOff();stop();$("waitbar").hidden=false;$("w_note").textContent="";$("w_grip").innerHTML="";$("w_msg").textContent=T("Starting microphone …");
  const token=wm={};$("wait").setAttribute("aria-pressed",true);
  const mic=await openMic((f,level,dt,dip)=>{if(wm&&performance.now()>wm.mute)waitStep(f,level,dt,dip)});
  if(wm!==token){mic.close?.();return}

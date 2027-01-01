@@ -1,6 +1,6 @@
 # <img src="docs/logo.svg" width="48" alt=""> OcFlow 🎶
 
-**Übe-App für 12- und 6-Loch-Ocarinas** – Noten, Ton und Griffbilder in einer einzigen HTML-Datei, die offline läuft.
+**Übe-App für 12-, 8- und 6-Loch-Ocarinas** – Noten, Ton und Griffbilder in einer einzigen HTML-Datei, die offline läuft.
 
 **[▶ OcFlow im Browser öffnen](https://photonsage.github.io/OcFlow/)** · [English (main version)](README.md)
 
@@ -37,7 +37,7 @@ Am Laptop oder Monitor haben die Noten am meisten Platz, das Handy ist praktisch
 - Wiedergabe mit Cursor, Tempo, Einzähler und Metronom
 - Schwere Stellen in Schleife: ein paar Töne auswählen und wiederholen
 - Griffe als virtuelle Ocarina, als Griffleiste unten, unter den Noten (mit Notennamen, in drei Größen) oder ausgeblendet
-- Asiatisches 12-Loch-System und englisches 6-Loch-System (Anhänger)
+- Asiatisches 12-Loch-System, englisches 6-Loch-System (Anhänger) und 8-Loch-Anhänger, deren Griffe an deiner Ocarina gemessen werden
 
 **An dein Instrument anpassen**
 - Transponieren, „Möglichst tief“ und „Leicht greifen“

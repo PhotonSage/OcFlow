@@ -1,6 +1,6 @@
 # <img src="docs/logo.svg" width="48" alt=""> OcFlow 🎶
 
-**Practice app for 12-hole and 6-hole ocarinas** – sheet music, sound and fingerings in a single HTML file that works offline.
+**Practice app for 12-hole, 8-hole and 6-hole ocarinas** – sheet music, sound and fingerings in a single HTML file that works offline.
 
 **[▶ Open OcFlow in your browser](https://photonsage.github.io/OcFlow/)** · [Deutsche Version](README.de.md)
 
@@ -35,7 +35,7 @@ A laptop or monitor gives the sheet the most room; the phone is handy on the go.
 - Playback with cursor, tempo control, count-in and metronome
 - Loop the hard part: select a few notes and repeat them
 - Fingerings as a virtual ocarina, as a bar at the bottom, under the notes (with note names, three sizes), or hidden
-- Asian 12-hole system and English 6-hole pendant
+- Asian 12-hole system, English 6-hole pendant, and 8-hole pendants with fingerings measured on your own ocarina
 
 **Fit it to your instrument**
 - Key picker with all twelve keys (difficulty and fit), transpose, “as low as possible” and “easy fingering”

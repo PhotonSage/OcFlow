@@ -8,7 +8,7 @@ for(const b of $("rail").children)b.onclick=()=>{openPanel(b.getAttribute("aria-
 
 let shown=null;
 function showNote(m,step){shown=m;if(!$("vo").checked)return;const c=COVER[m];
- $("dockbig").innerHTML=c===undefined?T("not playable"):`<svg viewBox="0 0 380 330">${ocarina(c)}</svg>${label(m,step)}`;
+ $("dockbig").innerHTML=c===undefined?(unmeasured()?T("Not calibrated yet."):T("not playable")):`<svg viewBox="0 0 380 330">${ocarina(c)}</svg>${label(m,step)}`;
  for(const b of $("dockkeys").children)b.classList.toggle("cur",+b.dataset.m===m)}
 function ping(m){if(playing)stop();edHalt();audio();master=ctx.createGain();master.connect(output());
  tone(440*2**((m+12-69)/12)*2**((+$("oct").value-12)/12),ctx.currentTime+.02,.5,.3)}
