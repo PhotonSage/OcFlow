@@ -84,7 +84,7 @@ function report(){tm.running=false;const res=tm.results,good=res.filter(r=>!r.wr
  $("t_report").innerHTML=chartSvg(res,before)+L.map(x=>`<p>${esc(x)}</p>`).join("")+(tm.mode==="measure"&&isCal($("t_oct").value)?`<small>${T("Dashes: where your calibration expects the note.")} </small>`:"")+(before?`<small>${T("Small grey circles: your previous run.")}</small>`:"");
  tunerUi()}
 
-function tunerUi(){setBtn($("t_start"),tm.running?"stop":"mic",tm.running?T("End"):T("Start microphone"));$("t_skip").hidden=$("t_again").hidden=!(tm.running&&["quiz","measure"].includes(tm.mode));
+function tunerUi(){setBtn($("t_start"),tm.running?"stop":"mic",tm.running?T("End"):T("Start microphone"));$("t_skip").hidden=$("t_again").hidden=!(tm.running&&(["quiz","measure"].includes(tm.mode)||tm.mode==="cal"&&eight()));
  $("t_micbox").hidden=!tm.running;$("t_graph").hidden=tm.mode!=="free";if(tm.mode==="free")graphDraw();$("t_hear").hidden=!tm.running||["free","cal"].includes(tm.mode);$("t_setbox").hidden=tm.mode!=="quiz";$("t_longbox").hidden=tm.mode!=="long";if(!tm.running&&!["long","cal"].includes(tm.mode))$("t_step").textContent="";calInfo()}
 let micRequest=0,micStarting=false;
 // Shows that the microphone works, and says why nothing happens when it does not
@@ -161,16 +161,17 @@ async function tunerStart(){if(micStarting)return;micStarting=true;const request
  const m=await openMic((f,level,dt)=>{micStatus(heard,f,level,dt);if(performance.now()>=tm.mute)tunerStep(f,dt)});
  if(request!==micRequest||!$("tuner").open)return m.close?.();
  micStarting=false;
- if(m.error)return show_(null,null,m.error,"bad");
+ if(m.error){if($("t_live").hidden){tm.why=m.error;return calInfo()}return show_(null,null,m.error,"bad")}
  mic=m;heard.name=m.name;begin();tunerUi()}
 
 $("test").onclick=()=>{stop();$("t_oct").value=$("oct").value;$("tuner").showModal();if(!tm.running){$("t_live").hidden=false;$("t_report").hidden=true;show_(null,null,T("Pick an exercise and start the microphone."));tunerUi()}};
 $("t_close").onclick=()=>$("tuner").close();$("tuner").addEventListener("close",tunerStop);
 $("t_start").onclick=()=>tm.running?(tunerStop(),show_(null,null,T("Stopped."))):tunerStart();
-$("t_skip").onclick=()=>nextNote();$("t_again").onclick=()=>{if(tm.wait)tm.results.pop();newNote()};
+$("t_skip").onclick=()=>tm.mode==="cal"?msSkip():nextNote();$("t_again").onclick=()=>{if(tm.mode==="cal")return msAgain();if(tm.wait)tm.results.pop();newNote()};
 $("t_hear").onclick=()=>{ping(tm.target+ +$("t_oct").value-+$("oct").value);tm.mute=performance.now()+800};  // don't measure meanwhile
 for(const b of $("t_modes").children)b.onclick=()=>{tunerStop();tm={mode:b.dataset.mode,running:false};
  for(const x of $("t_modes").children)x.setAttribute("aria-pressed",x===b);$("t_live").hidden=false;$("t_report").hidden=true;
  if(tm.mode==="long"){tm.target=+$("t_long").value;tm.pts=[];longShow(T("Hold this note as long and steady as you can."))}
+ else if(tm.mode==="cal"&&eight())msOpen();
  else if(tm.mode==="cal"){tm.i=0;calShow(T("Start the microphone, then play low C."))}
  else show_(null,null,{free:T("Tuner: play any note."),quiz:T("Eight random fingerings in a row."),measure:T("The scale from C to high F, note by note.")}[tm.mode]);tunerUi()};

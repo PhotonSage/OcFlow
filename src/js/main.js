@@ -18,11 +18,17 @@ $("dkeys").addEventListener("change",dockKeys);dockKeys();
 // the switch has no effect without the virtual ocarina
 const dkeysState=()=>{$("dkeys").disabled=!$("vo").checked};
 $("vo").addEventListener("change",dkeysState);dkeysState();
-// 12-hole or 6-hole: other fingerings and range
-function setHoles(){if($("holes").value!=="6")$("holes").value="12";   // unknown stored value
- COVER=$("holes").value==="6"?COVER6:COVER12;HI=six()?76:79;
+// The 8-hole ocarina brings its own pitch: both menus get an entry for it and disappear
+function ownMenus(e){for(const id of["oct","t_oct"]){const s=$(id),had=s.querySelector(".own");had?.remove();
+  if(eight()){const o=new Option(T("8-hole ocarina"),e?e.oct:"12.00");o.className="own";s.append(o);s.value=o.value}else if(had)s.value=store.get("set-oct")||"7";
+  s.closest("label").hidden=eight()}
+ $("lo").closest("label").hidden=eight();
+ if(e)store.set(calKey(""),JSON.stringify(e.cal))}
+// 12-hole, 8-hole or 6-hole: other fingerings and range
+function setHoles(){if(!["6","8"].includes(kind()))$("holes").value="12";   // unknown stored value
+ const e=eight()?calActive():null;ownMenus(e);COVER=eight()?ownCover(e):kind()==="6"?COVER6:COVER12;LO=eight()?60:+$("lo").value;HI=Math.max(...Object.keys(COVER).map(Number),72);
  for(const b of $("dockkeys").children)b.hidden=COVER[+b.dataset.m]===undefined;longOptions()}
-$("holes").addEventListener("change",()=>{setHoles();low?$("low").onclick():transpose(trans);if($("vo").checked)showNote(shown??60)});
+$("holes").addEventListener("change",()=>{setHoles();low?$("low").onclick():transpose(trans);if($("vo").checked)showNote(shown??60);calPanel()});
 $("lyrics").addEventListener("change",()=>redraw());
 /* Start: only once all modules are loaded */
 setHoles();calPanel();

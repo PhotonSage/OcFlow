@@ -631,6 +631,65 @@ with sync_playwright() as p:
     check("calibration: turned off stays off", not cl.evaluate("isCal(5)"))
     cl.close()
 
+    # --- 8-hole ocarina: its notes come from playing it in ---
+    ei = browser.new_page(viewport={"width": 1280, "height": 800})
+    ei.on("pageerror", lambda e: errors.append(str(e)))
+    ei.on("dialog", lambda d: d.accept())
+    ei.goto(URL)
+    # A simulated ocarina: open holes add up, a little less the more are open; the breath is off by up to 6 cents
+    ei.evaluate("""window.hz=p=>440*2**((p-69)/12);window.sim=(low=74.35,k=.02)=>{let s=7;const area={a:.6,b:.7,c:.25,d:.45,e:.5,f:.2,s:.5,t:.4};
+        return c=>{s=(s*16807)%2147483647;const o=[...FULL8].reduce((x,h)=>x+(c.includes(h)?0:area[h]),0);return low+6*Math.log2(1+o*(1-k*o))+(s/2147483647-.5)*.12}};
+        window.blow=p=>{for(let i=0;i<45&&!ms.wait;i++)tunerStep(hz(p),.04);for(let i=0;i<12&&tm.running;i++)tunerStep(null,.04)};
+        window.playIn=(pitch,max=80)=>{const seen=[];while(tm.running&&seen.length<max){seen.push(ms.now.c);blow(pitch(ms.now.c))}return seen};
+        window.P=sim();window.holes=v=>{$('holes').value=v;$('holes').dispatchEvent(new Event('change'))};0""")
+    r = ei.evaluate("""(()=>{$('under').checked=true;const was=$('oct').value;holes('8');const a=[document.querySelectorAll('.ug,#score .out').length,$('range').textContent.includes('does not know')];
+        calSkipped=true;$('wait').click();a.push(!$('w_ask').hidden,$('w_nocal').hidden);$('wait').click();calSkipped=false;$('test').click();
+        a.push(tm.mode,[...$('t_modes').children].filter(b=>!b.disabled).length);return a})()""")
+    check("8 holes: nothing is claimed before it is played in", r == [0, True, True, True, "cal", 1])
+    r = ei.evaluate("""(()=>{begin();const seen=playIn(P),rows=ownGrips(ms.meas,ms.pick),sure=Object.values(rows).filter(r=>r.sure).length,all=Object.keys(rows).length;
+        const off=Object.entries(rows).map(([m,r])=>Math.abs(P(r.c)-74.35+60-m));
+        return [seen.length,new Set(seen).size,all>12&&sure<all,Math.max(...off)<.5,Object.values(COVER).filter(c=>c.includes('?')).length===all-sure,document.querySelectorAll('#t_own .unsure').length===all-sure,$('t_done').hidden,(+$('oct').value-14.35).toFixed(1)]})()""")
+    check("8 holes: ten fingerings give all notes, the calculated ones are marked", r[:7] == [10, 10, True, True, True, True, False] and abs(float(r[7])) < .11)
+    r = ei.evaluate("""(()=>{msPlan={round:'notes',queue:[],total:9};begin();const n=playIn(P).length,rows=Object.entries(ownGrips(ms.meas,ms.pick));
+        const a=[n<25,rows.every(([m,r])=>r.sure),rows.every(([m,r])=>Math.abs(P(r.c)-P(FULL8)+60-m)<.45),Object.values(COVER).every(c=>!c.includes('?')),$('t_more').hidden];$('t_ok').click();return a})()""")
+    check("8 holes: playing in the calculated ones settles them", r == [True] * 5)
+    ei.reload()
+    r = ei.evaluate("[$('holes').value,calFor('').length,Object.keys(COVER).length>12,isCal(''),$('oct').closest('label').hidden]")
+    check("8 holes: still there after a reload", r == ["8", 1, True, True, True])
+    ei.evaluate("""window.hz=p=>440*2**((p-69)/12);window.blow=p=>{for(let i=0;i<45&&!ms.wait;i++)tunerStep(hz(p),.04);for(let i=0;i<12&&tm.running;i++)tunerStep(null,.04)};
+        window.P=c=>calActive().meas[c];window.holes=v=>{$('holes').value=v;$('holes').dispatchEvent(new Event('change'))};0""")
+    r = ei.evaluate("""(()=>{loadSong(SONGS.findIndex(s=>s.title==='All My Little Ducklings'));transpose(0);setSel(0,5);pos=0;wm={close(){}};$('loop').checked=false;waitBegin();const list=[...new Set(seq())].map(i=>flat[i].midi);
+        for(const m of list){if(!wm)break;for(let i=0;i<8;i++)waitStep(hz(P(COVER[m])),.2,.04);for(let i=0;i<3;i++)waitStep(null,0,.04,0)}
+        const a=[!wm,$('w_msg').textContent.includes(`${list.length} of them first time`)];waitStop();sel=null;transpose(12);a.push(document.querySelectorAll('#score .out').length===bad(12).length&&bad(12).length>0,
+          flat.filter(n=>n.midi!==null&&COVER[n.midi+12]===undefined).length===bad(12).length);transpose(0);return a})()""")
+    check("8 holes: follow mode knows its notes, unplayable ones are marked", r == [True] * 4)
+    r = ei.evaluate("""(()=>{const a=[];$('calopen').click();a.push(micStarting,document.querySelectorAll('#t_own .grip').length>12);
+        const was=COVER[64],tap=(m,h)=>document.querySelector(`#t_own [data-m="${m}"] circle[data-h="${h}"]`).dispatchEvent(new MouseEvent('click',{bubbles:true}));
+        tap(64,'f');a.push(COVER[64].replace('?','')===toggled(was,'f'));msPlan={round:'one',queue:[{c:ms.pick[64],m:64}]};const low=ms.meas[FULL8];begin();blow(low+7);blow(low+7);
+        a.push(tm.running,COVER[64]===was,$('t_dmsg').textContent.includes('was not kept'));$('tuner').close();return a})()""")
+    check("8 holes: a fingering changed by hand; one that sounds like another note is not kept", r == [False, True, True, False, True, True])
+    r = ei.evaluate("""(()=>{const keep=JSON.stringify(calActive().meas),low=74.35,a=[];$('calopen').click();msPlan=null;begin();blow(low+.6);const first=ms.now.c;blow(low+.2);a.push(ms.now.c===FULL8,!$('t_why').hidden);
+        blow(low);a.push(ms.now.c===first,ms.meas[FULL8]===low);blow(low);a.push(ms.now.c===first);blow(low+2);a.push(ms.now.c!==first);$('t_again').click();a.push(ms.now.c===first);blow(low+2);
+        $('t_skip').click();calEnd();a.push(!$('t_over').hidden,JSON.stringify(calActive().meas)===keep,Object.values(ownGrips(ms.meas,{})).every(r=>!/NaN/.test(r.off)));$('t_drop').click();a.push(calList().length);$('tuner').close();return a})()""")
+    check("8 holes: a leaky first note is asked again, nothing is replaced unasked", r == [True] * 10 + [1])
+    with ei.expect_download() as d:
+        ei.evaluate("$('c_save').onclick()")
+    saved = pathlib.Path(d.value.path()).read_bytes()
+    r = ei.evaluate("""(()=>{holes('12');const a=[$('oct').value,$('oct').options.length,HI,isCal($('oct').value),COVER===COVER12,$('oct').closest('label').hidden];return a})()""")
+    check("8 holes: back to 12 holes, everything as before", r == ["7", 5, 79, False, True, False])
+    ei.evaluate("localStorage.clear()"); ei.reload()
+    send = lambda data: (ei.set_input_files("#c_file", files=[{"name": "c.json", "mimeType": "application/json", "buffer": data}]), ei.wait_for_timeout(200))
+    send(b'{"ocflow":"calibrations","cals":[{"name":"x","holes":8,"oct":"1","cal":{"60":0},"pick":{},"meas":{"abcdefst":"<img>"}},{"name":"y","holes":8,"pick":{"61":"<img>"},"meas":{"abcdefst":74}},{"name":"z","holes":8,"pick":{}}]}')
+    none = ei.evaluate("calList().length")
+    send(saved); send(saved)
+    check("8 holes: saved to and loaded from a file, bad ones are refused", [none] + ei.evaluate("[calList().length,$('holes').value,Object.keys(COVER).length>12]") == [0, 1, "8", True])
+    ei.evaluate("$('c_del').onclick()")
+    check("8 holes: deleting it forgets its fingerings", ei.evaluate("[calList().length,Object.keys(COVER).length,unmeasured()]") == [0, 0, True])
+    ei.set_viewport_size({"width": 1280, "height": 600})
+    r = ei.evaluate("""(()=>{$('test').click();begin();tm.why='x '.repeat(60);msAsk();const d=$('tuner');const a=d.scrollHeight<=d.clientHeight;tunerStop();d.close();return a})()""")
+    check("8 holes: playing in fits into a small window", r)
+    ei.close()
+
     # --- follow mode: back to the start, note lengths can be hidden ---
     fb = browser.new_page()
     fb.on("pageerror", lambda e: errors.append(str(e)))
