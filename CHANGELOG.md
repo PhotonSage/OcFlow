@@ -10,6 +10,8 @@ The version number lives in `VERSION`.
 - Library: filter by artist (composer or band); the search takes several words and ignores accents; difficulty is shown as a quarter, eighth or sixteenth note
 - Private notes per song, shown under the practice tips; left out when you save a single song
 - Editor: short help with the most important ABC signs and an example to try
+- “Tune & train” fits on the screen without scrolling: note and pitch curve sit side by side, all exercises are in one row
+- Less scrolling in small windows: editor help in two columns, more sheet in the editor, header and library filters in one row
 - The editor keeps comments, further titles and unknown settings of a song file
 
 ## 0.3.0
