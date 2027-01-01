@@ -9,10 +9,22 @@ https://github.com/user-attachments/assets/e02d3b9f-3fe2-4078-8ab2-7becd7ec2b63
 ## Why
 I play the ocarina and no app quite fit, so I built my own. Free, no account, nothing leaves your device.
 
+## Focus
+OcFlow helps you become a better ocarina player, straight from sheet music.
+It is for hobby players who want to improve and take on harder pieces.
+- **Sheet music first.** Fingerings are there to look things up.
+- **Practise the hard parts.** Select a passage, slow it down, repeat it.
+- **Honest feedback.** Follow mode listens and shows what was off.
+
+**Deliberately not:**
+- No accounts, ads or tracking
+- No tab-only mode
+- No points or streaks
+
 ## Quick start
 1. [Open the app](https://photonsage.github.io/OcFlow/) and pick a song from the library.
 2. Choose your ocarina under **Instrument**.
-3. Press play and follow the virtual ocarina.
+3. Press play and follow the notes; the virtual ocarina shows the fingering.
 
 A laptop or monitor gives the sheet the most room; the phone is handy on the go.
 
