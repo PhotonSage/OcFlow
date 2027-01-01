@@ -438,10 +438,14 @@ with sync_playwright() as p:
           go(()=>{play(60);play(64);play(65)}),                        // D missing: two tones are not enough
           go(()=>{play(60);play(64);play(65);play(67)}),               // D missing: three in a row catch up
           go(()=>{play(60);for(const m of [65,69,64,72,60,71])play(m)}), // trying out fingerings
-          go(()=>{play(60);play(62);for(let k=0;k<3;k++){play(65);play(67)}})]})()""")
+          go(()=>{play(60);play(62);for(let k=0;k<3;k++){play(65);play(67)}}),
+          go(()=>{play(60);play(62);play(63);play(65);play(67);play(69)}), // one wrong note, then on with the piece
+          go(()=>{for(const m of [60,62,64,65,67])play(m);waitStep(hz(67),.03,.04,.03);waitStep(null,0,.04,0);play(69)})]})()""")  # last: second G far too short
     check("follow mode: a soft note counts", r[0] == 3)
     check("follow mode: catches up after a missed note, not before three tones in a row", r[1:3] == [1, 5])
     check("follow mode: trying out other notes does not move on", r[3] == 1 and r[4] == 2)
+    check("follow mode: goes on after a wrong note", r[5] >= 6)
+    check("follow mode: a repeated note played too short does not stop it", r[6] == 6)
     r = cu.evaluate("""(()=>{const oct=$('oct').value,out=[];calSkipped=false;store.set(calKey(oct),'{"60":0.9,"67":0}');$('wait').click();
         out.push(!$('w_ask').hidden,$('w_msg').textContent.includes('90'));$('wait').click();
         $('test').click();document.querySelector('[data-mode=cal]').click();tm.running=true;calBegin();
