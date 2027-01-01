@@ -135,7 +135,7 @@ dialog{color:var(--text);background:var(--panel);border:1px solid var(--line);bo
 .needle{width:100%;max-width:360px;display:block;margin:auto}.needle line,.tchart line{stroke:var(--line);stroke-width:2}.needle text,.tchart text{fill:var(--mute);font-size:11px;text-anchor:middle}
 .zone{fill:var(--ok-bg)}circle.ok{fill:#1f9d6e}circle.mid{fill:var(--accent)}circle.bad{fill:#c0392b}circle.old{fill:var(--mute);opacity:.5}
 #t_cents{font-size:14px;min-height:20px;font-variant-numeric:tabular-nums}#t_msg{min-height:44px;font-size:15px;padding:4px 8px}#t_msg.ok{color:var(--ok)}#t_msg.bad{color:var(--warn)}
-.tchart{width:100%;display:block;margin:auto}.tchart text.ax{text-anchor:end}.tchart line.spread{stroke:var(--mute);stroke-width:3}.tchart text.x{fill:var(--warn);font-size:16px}#t_report p{margin:8px 0;text-align:left;font-size:14px}
+.tchart line.cal{stroke:var(--accent);stroke-width:2;stroke-dasharray:4 2}.tchart{width:100%;display:block;margin:auto}.tchart text.ax{text-anchor:end}.tchart line.spread{stroke:var(--mute);stroke-width:3}.tchart text.x{fill:var(--warn);font-size:16px}#t_report p{margin:8px 0;text-align:left;font-size:14px}
 :root[data-theme=dark] #t_grip svg [stroke="#222"]{stroke:#c9c6da}:root[data-theme=dark] #t_grip svg [fill="#fff"]{fill:#232843}:root[data-theme=dark] #t_grip svg circle{stroke:#c9c6da}:root[data-theme=dark] #t_grip svg circle[fill="#111"]{fill:#e8e6f0}
 
 .vol{display:inline-flex;align-items:center;gap:6px}

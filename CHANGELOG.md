@@ -11,6 +11,7 @@ The version number lives in `VERSION`.
 - Private notes per song, shown under the practice tips; left out when you save a single song
 - Editor: short help with the most important ABC signs and an example to try
 - Calibration: starts listening right away, shows how long to hold, repeats only the note that does not fit and ends with a “Done” button
+- Check intonation: uses the calibration to tell a flat note from a wrong fingering, shows deviations beyond 50 cents and what the calibration expects
 - Follow mode: breath wavering right after the attack no longer counts as a second note
 - The editor keeps comments, further titles and unknown settings of a song file
 

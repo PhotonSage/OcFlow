@@ -84,6 +84,12 @@ with sync_playwright() as p:
     res = page.evaluate("""(()=>{$('test').click();tm={mode:'measure',running:true,queue:[60,62,64],i:0,results:[],recent:[],quiet:0};newNote();
         const play=(m,c)=>{for(let k=0;k<40;k++)tunerStep(freqOf(m)*2**(c/1200),.05);for(let k=0;k<10;k++)tunerStep(null,.05)};
         play(60,3);play(62,-30);play(67,0);return {r:tm.results.map(x=>[x.m,Math.round(x.cents),x.wrong]),done:!$('t_report').hidden}})()""")
+    flat = page.evaluate("""(()=>{const oct=$('t_oct').value,was=store.get(calKey(oct)),play=(m,c)=>{for(let k=0;k<40;k++)tunerStep(freqOf(m)*2**(c/1200),.05);for(let k=0;k<10;k++)tunerStep(null,.05)},
+        go=cal=>{store.set(calKey(oct),cal);tm={mode:'measure',running:true,queue:[60,62,72,76,77],i:0,results:[],recent:[],quiet:0};$('t_report').hidden=true;newNote();
+          play(60,42);play(62,42);play(72,-65);play(76,-100);play(76,0);return [tm.results.map(x=>x.wrong),tm.results.map(x=>Math.round(x.cents)),$('t_report').textContent.includes('Low notes +42 cents'),document.querySelectorAll('#t_report line.cal').length]},
+        out=[go('{"60":0.15,"67":-0.32,"72":-0.58}'),go('{}')];store.set(calKey(oct),was||'{}');return out})()""")
+    check("intonation check: flat high notes of a calibrated ocarina are no wrong fingering", flat[0] == [[False, False, False, False, False], [42, 42, -65, -100, -100], True, 5])
+    check("intonation check: without calibration they are", flat[1][0] == [False, False, True, True, True] and flat[1][3] == 0)
     check("scoring: good, flat, wrong fingering", res == {"r": [[60, 3, False], [62, -30, False], [64, 300, True]], "done": True})
     page.evaluate("$('tuner').close()")
     page.click("#play")

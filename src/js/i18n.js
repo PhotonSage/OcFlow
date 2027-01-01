@@ -337,6 +337,8 @@ const DE={
  "sharp (blow more gently)": "zu hoch (sanfter blasen)",
  "flat (blow harder)": "zu tief (kräftiger blasen)",
  "These differ from the rest: {x}. Adjust your breath there; if it persists, it may be the ocarina.": "Weichen vom Rest ab: {x}. Dort den Atemdruck anpassen; bleibt es so, kann es an der Ocarina liegen.",
+ "Low notes {a} cents, high notes {b} cents: blow the low ones more gently and the high ones harder. If it stays like this, it is the ocarina.": "Tiefe Töne {a} Cent, hohe Töne {b} Cent: die tiefen sanfter und die hohen kräftiger blasen. Bleibt es so, liegt es an der Ocarina.",
+ "Dashes: where your calibration expects the note.": "Striche: wo deine Kalibrierung den Ton erwartet.",
  "Small grey circles: your previous run.": "Kleine graue Kreise: deine letzte Messung.",
  "End": "Beenden",
  "Folk song": "Volkslied",
