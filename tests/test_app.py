@@ -709,9 +709,23 @@ with sync_playwright() as p:
     check("ornaments: a kept version is updated, not copied again", oe("SONGS.filter(s=>s.title.startsWith('Ode to Joy')).length") == 2 and oe("[melodic(flat[0]),melodic(flat[4])].join()") == "vibrato,grace")
     op.click("#orndone"); note(4); check("ornaments: Done switches the box off", not op.is_visible("#notebox") and not op.is_visible("#ornbox"))
     r = oe("""async()=>{const was=[ctx,master],out=[];for(const abc of['C8','"^vib."C8','!slide!E8']){ctx=new OfflineAudioContext(1,48000*4,48000);master=ctx.createGain();master.connect(ctx.destination);
-        voice(readBars('X:1\\nL:1/8\\nK:C\\n'+abc+'|').bars.flat()[0],m=>440*2**((m-69)/12),0,3,true);const x=(await ctx.startRendering()).getChannelData(0),at=t=>69+12*Math.log2(detectPitch(x.subarray(t*48000,t*48000+2048),48000)/440);
+        singer(m=>440*2**((m-69)/12),true)(readBars('X:1\\nL:1/8\\nK:C\\n'+abc+'|').bars.flat()[0],0,3,false);const x=(await ctx.startRendering()).getChannelData(0),at=t=>69+12*Math.log2(detectPitch(x.subarray(t*48000,t*48000+2048),48000)/440);
         const p=range(0,40).map(k=>at(1.2+k*.02));out.push([Math.round((Math.max(...p)-Math.min(...p))*100),at(.01),at(1)])}[ctx,master]=was;return out}""")
     check("ornaments are heard: vibrato moves the pitch a little, a slide comes from the note below", r[0][0] < 3 and 15 < r[1][0] < 45 and r[2][1] < 63.7 and abs(r[2][2] - 64) < .1)
+    r = oe("""async()=>{const was=[ctx,master,cur,flat,bars,order,events,sel],keep=$('bpm').value,out=[];$('bpm').value=60;$('oct').value='12';trans=0;$('metro').checked=false;
+        for(const abc of['C2 D2 E2 G2','(C2 D2 E2 G2)','(C2 !trill!D2 {G}E2 G2)','(C2 C2) D2 z2','(C2 D2) (E2 G2)']){ctx=new OfflineAudioContext(1,48000*5,48000);master=ctx.createGain();master.connect(ctx.destination);
+        cur=parseSong('X:1\\nT:s\\nM:4/4\\nL:1/8\\nQ:1/4=60\\nK:C\\n'+abc+'|]\\n');bars=readBars(cur.abc).bars;flat=bars.flatMap((b,i)=>b.map(n=>(n.bar=i,n)));order=[0];events=[];sel=null;schedule(0,0,false);
+        const x=(await ctx.startRendering()).getChannelData(0),rms=t=>{let s=0;const a=Math.round(t*48000);for(let i=a;i<a+480;i++)s+=x[i]*x[i];return Math.sqrt(s/480)};
+        const gap=t=>Math.min(...range(-6,6).map(k=>rms(t+k*.01)))/rms(t-.3)<.5;
+        out.push([[1,2,3].map(gap).join(),[0,1,2,3].map(t=>{const f=detectPitch(x.subarray((t+.8)*48000,(t+.8)*48000+4096),48000);return f?Math.round(69+12*Math.log2(f/440))-12:0}).join()])}
+        [ctx,master,cur,flat,bars,order,events,sel]=was;$('bpm').value=keep;return out}""")
+    tune = "60,62,64,67"
+    check("playback: a slur is one breath, without one every note starts anew", r == [["true,true,true", tune], ["false,false,false", tune], ["false,false,false", tune], ["true,true,true", "60,60,62,0"], ["false,true,false", tune]])
+    r = oe("""()=>{addSongs('X:1\\nT:Rep\\nC:t\\nM:4/4\\nL:1/4\\nQ:1/4=90\\nK:C\\nC D D E | F G G A | C4 |]\\n');const out=[];
+        for(const how of['held','tongued','short']){pos=0;sel=null;$('loop').checked=false;$('waitbar').hidden=false;wm={};waitBegin();const go=(m,k)=>{for(let i=0;i<k;i++)waitStep(m?440*2**((m+ +$('oct').value-69)/12):null,m?.2:0,.04)};
+         for(const m of[60,62,62,64,65,67,67,69,60]){const second=m===go.last;go.last=m;if(!wm)break;if(how==='held'&&second){go(m,15);go(null,2);continue}if(how==='short'&&second){go(m,1);go(null,2);continue}go(m,15);if(!(how==='held'&&(m===62||m===67)))go(null,2)}
+         out.push([!wm,/one long note: 2/.test($('w_msg').textContent),/one long/.test($('w_msg').textContent)]);waitStop()}return out}""")
+    check("follow mode: names repeated notes that were held, not those tongued or too short", r == [[True, True, True], [True, False, False], [True, False, False]])
     op.set_viewport_size({"width": 375, "height": 740}); op.wait_for_timeout(500); op.click("#ornadd") if op.is_visible("#ornadd") else oe("ornMode(true)")
     bad = []
     for i in range(0, oe("flat.length"), 5):

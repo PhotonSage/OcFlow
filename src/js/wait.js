@@ -61,9 +61,9 @@ function waitShow(msg,cls){const n=waitNote(),m=n.midi+trans,c=COVER[m];wm.shown
  const r=n.el.getBoundingClientRect();if(r.top<$("transport").offsetHeight+20||r.bottom>innerHeight-40-$("bottom").offsetHeight)scrollBy({top:r.top-innerHeight/2,behavior:"smooth"});
  $("w_grip").innerHTML=c===undefined?"":`<svg viewBox="0 0 380 330">${ocarina(c)}</svg>`;
  $("w_note").textContent=nname(m);$("waitbar").style.setProperty("--done",Math.round(100*pos/seq().length)+"%");$("w_msg").textContent=msg||T("Play this note.");$("waitbar").dataset.cls=cls||""}
-function waitArm(){Object.assign(wm,{held:0,wrong:null,wrongFor:0,missed:false,stale:true,strays:0,rep:false})}
+function waitArm(){Object.assign(wm,{held:0,wrong:null,wrongFor:0,missed:false,stale:true,strays:0,rep:false,gapAt:null})}
 function waitBegin(){const p=waitFrom(pos);pos=p<0?waitFrom(0):p;if(pos<0){pos=0;return waitStop()}
- wm={close:wm?.close,grace:0,t:0,done:0,first:0,hard:{},heard:[],devs:[],counted:false,tone:null,toneFor:0,toneN:0,strays:0,prev:null,again:false,peak:0,gap:null,mute:0,cur:null,beats:[],rated:0,inTime:0,off:new Map()};durClear();$("w_tempo").textContent="";waitArm();waitShow()}
+ wm={close:wm?.close,grace:0,t:0,done:0,first:0,joined:0,hard:{},heard:[],devs:[],counted:false,tone:null,toneFor:0,toneN:0,strays:0,prev:null,again:false,peak:0,gap:null,mute:0,cur:null,beats:[],rated:0,inTime:0,off:new Map()};durClear();$("w_tempo").textContent="";waitArm();waitShow()}
 function waitAdvance(skipped,msg){const n=waitNote(),i=seq()[pos],onset=wm.t-wm.held;
  if(skipped){wm.cur?.g.remove();wm.cur=null;wm.grace=0}
  else{durClose(onset,!wm.missed&&wm.cur?.next===i);
@@ -77,7 +77,7 @@ function waitAdvance(skipped,msg){const n=waitNote(),i=seq()[pos],onset=wm.t-wm.
  pos=next;wm.again=waitNote().midi+trans===wm.prev;   // same note again: needs a new attack first
  waitArm();wm.rep=wm.again;waitShow(wm.again?T("Same note: tongue it again."):msg,skipped?"":"ok")}
 function waitFinish(){const hard=Object.entries(wm.hard).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([m,k])=>`${nname(+m)} (${k}×)`).join(", ");
- const text=T("Done: {n} notes in {s} s, {f} of them first time.",{n:wm.done,s:Math.round(wm.t),f:wm.first})+(hard?" "+T("Trickiest: {x}.",{x:hard}):"")+(wm.rated&&!document.body.classList.contains("nolen")?" "+T("Note lengths: {a} of {b} fit.",{a:wm.inTime,b:wm.rated}):"");
+ const text=T("Done: {n} notes in {s} s, {f} of them first time.",{n:wm.done,s:Math.round(wm.t),f:wm.first})+(hard?" "+T("Trickiest: {x}.",{x:hard}):"")+(wm.joined?" "+T("Repeated notes that sounded like one long note: {n}. Tongue them more clearly.",{n:wm.joined}):"")+(wm.rated&&!document.body.classList.contains("nolen")?" "+T("Note lengths: {a} of {b} fit.",{a:wm.inTime,b:wm.rated}):"");
  pitchClose(wm.cur);wm.cur=null;durSummary();
  waitClose();$("w_msg").textContent=text;$("w_note").textContent="🎉";$("w_grip").innerHTML="";$("waitbar").dataset.cls="ok";
  flat.forEach(x=>x.el.classList.remove("now"));pos=0}
@@ -100,7 +100,9 @@ function waitTrack(x,dt){x-=drift();
  if(wm.tone===null||Math.abs(x-wm.tone)>.5)Object.assign(wm,{tone:x,toneFor:0,toneN:0,counted:false});
  wm.toneFor+=dt;wm.toneN++;wm.tone+=(x-wm.tone)/Math.min(wm.toneN,8);const m=wm.tone,due=waitNote().midi+trans;
  // The same note is due again, but the next one sounds already: its attack was missed, or it was too short
- if(wm.rep&&wm.toneFor>=.2){const next=merged(pos,pos+AHEAD)[1];if(next&&Math.abs(m-next.n)<=.4){unmiss();wm.cur?.g.remove();wm.cur=null;pos=next.p;wm.again=false;waitArm();wm.stale=false;waitShow();return}}
+ if(wm.rep&&wm.toneFor>=.2){const next=merged(pos,pos+AHEAD)[1];if(next&&Math.abs(m-next.n)<=.4){unmiss();
+   // no break in the breath before the one that leads to this tone: both notes sounded as one
+   if(wm.cur&&(wm.gapAt===null||wm.gapAt>wm.t-wm.toneFor-.13))wm.joined++;wm.cur?.g.remove();wm.cur=null;pos=next.p;wm.again=false;waitArm();wm.stale=false;waitShow();return}}
  if(wm.toneN<2||wm.toneFor<.06)return;
  if(wm.heard.length&&Math.abs(wm.heard.at(-1)-m)<=NEAR){wm.heard[wm.heard.length-1]=m;if(wm.counted)return}
  else{wm.heard=[...wm.heard,m].slice(-AHEAD);if(wm.prev===null||Math.abs(m-wm.prev)>NEAR)wm.strays++}
@@ -116,7 +118,7 @@ function waitStep(f,level,dt,dip=level){if(!wm)return;const run=wm;waitHear(f,le
 function waitHear(f,level,dt,dip){wm.t+=dt;
  // New attack: the breath (nearly) stops and the tone comes back. Wavering breath or a pitch
  // the detector loses for a moment must not count, or one long note would pass as two.
- if(dip<wm.peak*.45){wm.gap=Math.min(wm.gap??dip,dip);wm.peak*=.98}
+ if(dip<wm.peak*.45){wm.gapAt??=wm.t;wm.gap=Math.min(wm.gap??dip,dip);wm.peak*=.98}
  else{if(wm.gap!==null&&dip>Math.max(wm.gap*2,wm.peak*.25)){wm.gap=null;
    // the breath may waver right after the attack: too early for the same note once more
    if(wm.again&&wm.cur&&wm.t-wm.cur.t0<Math.min(.2,.6*wm.cur.note*(ownSpb()??60/+$("bpm").value)))wm.peak=level;

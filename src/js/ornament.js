@@ -58,7 +58,7 @@ function ornEdit(i,k){const bpm=$("bpm").value,y=scrollY;stop();
  cur=Object.assign(parseSong(versionText(cur,ornamentAbc(cur.abc,i,k))),{from:cur.from||cur});
  header();$("bpm").value=bpm;tempoLabel();show();order=playOrder(bars,cur.order);mark();panel();ornBar();scrollTo(0,y);noteBox(i);if(k)hear(i)}
 function hear(i){const n=flat[i];audio();master=ctx.createGain();master.connect(output());
- voice(n,m=>440*2**((m-57+trans+ +$("oct").value-12)/12),ctx.currentTime+.03,Math.max(1.2,n.d*60/$("bpm").value),true)}
+ singer(m=>440*2**((m-57+trans+ +$("oct").value-12)/12),true)(n,ctx.currentTime+.03,Math.max(1.2,n.d*60/$("bpm").value),false)}
 function noteBox(i){const box=$("notebox");if(i===null||!flat[i]||flat[i].midi===null)return void(box.hidden=true);
  while(i&&flat[i-1].tie)i--;const n=flat[i],has=melodic(n);
  const button=(text,fn)=>{const b=document.createElement("button");b.textContent=text;b.onclick=fn;return b};

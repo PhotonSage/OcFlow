@@ -107,10 +107,10 @@ function edPlay(){
  if(!list.length)return;
  edHalt();audio();master=ctx.createGain();master.connect(output());
  const beat=60/s.tempo,mult=2**((+$("oct").value-12)/12),times=[];let t=ctx.currentTime+.1;
- const hz=m=>440*2**((m+12-69)/12)*mult;
+ const sing=singer(m=>440*2**((m+12-69)/12)*mult,true);
  for(let i=0;i<list.length;i++){const n=list[i];times.push([t,n.el]);
   if(n.midi!==null&&!(i&&list[i-1].tie)){let d=n.d,h=holdOf(n),j=i;while(list[j].tie&&list[j+1]){d+=list[++j].d;h+=holdOf(list[j])}
-   voice(n,hz,t,(d+h)*beat-(n.slur?0:.02),true)}
+   const on=leadsOn(list,j);sing(n,t,(d+h)*beat-(on?0:.02),on)}
   t+=(n.d+holdOf(n))*beat}
  edPlaying=true;setBtn($("eplay"),"stop",T("Stop"));
  let last;const follow=()=>{if(!edPlaying)return;const el=times.findLast(x=>x[0]<=ctx.currentTime)?.[1];

@@ -1,5 +1,6 @@
 /* Language: English is the source, DE translates. Loaded before all other modules. */
 const DE={
+ "Repeated notes that sounded like one long note: {n}. Tongue them more clearly.": "Wiederholte Töne, die wie ein langer klangen: {n}. Stoß sie deutlicher an.",
  "Start on the note above, then alternate quickly, all in one breath.": "Beim Ton darüber beginnen, dann schnell hin und her, alles in einem Atem.",
  "Touch the note above very briefly. Your tongue starts only the small note.": "Den Ton darüber ganz kurz antippen. Die Zunge stößt nur die kleine Note an.",
  "Slide": "Anschleifen",

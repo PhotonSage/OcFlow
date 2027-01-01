@@ -159,41 +159,39 @@ $("score").addEventListener("dblclick",e=>{const i=at(e);if(i===null)return;cons
 function tone(f,t,dur,vol,type){const o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=f;o.type=type||"sine";
  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.02);g.gain.setValueAtTime(vol,t+Math.max(.025,dur-.05));g.gain.linearRampToValueAtTime(0,t+dur);
  o.connect(g).connect(master);o.start(t);o.stop(t+dur+.02)}
-// Trill as fingered: one breath, fingers start calmly, speed up, then vibrato on the main note
-function trill(main,up,t,dur){const tail=Math.min(.6,dur*.3),end=t+dur-tail,g=ctx.createGain();
- g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.27,t+.05);g.gain.linearRampToValueAtTime(.31,end);
- g.gain.setValueAtTime(.31,t+dur-.12);g.gain.linearRampToValueAtTime(0,t+dur);g.connect(master);
- const sw=[];let x=t,h=.14;while(x<end-.07){sw.push(x);x+=h*(.94+Math.random()*.12);h=Math.max(.08,h*.9)}
- if(sw.length%2)sw.pop();
- const lfo=ctx.createOscillator();lfo.frequency.value=5.2;
- [[1,1],[2,.05]].forEach(([m,v])=>{const o=ctx.createOscillator(),a=ctx.createGain(),d=ctx.createGain();a.gain.value=v;
-  o.frequency.setValueAtTime(up*m,t);sw.slice(1).forEach((y,i)=>o.frequency.setTargetAtTime((i%2?up:main)*m,y,.009));
-  o.frequency.setTargetAtTime(main*m,x,.009);
-  d.gain.setValueAtTime(0,x);d.gain.linearRampToValueAtTime(main*m*.007,x+tail*.6);lfo.connect(d).connect(o.frequency);
-  o.connect(a).connect(g);o.start(t);o.stop(t+dur+.02)});
- lfo.start(t);lfo.stop(t+dur+.02)}
-// Several notes on one breath: only the fingers change. slide: pitch the last note slides up from; vib: the breath pulses on it
-function glide(seq,t,len,{slide,vib}={}){const g=ctx.createGain();
- g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.3,t+.02);g.gain.setValueAtTime(.3,t+Math.max(.025,len-.05));g.gain.linearRampToValueAtTime(0,t+len);g.connect(master);
- const on=t+len-seq.at(-1)[1],rest=t+len-on,lfo=vib&&ctx.createOscillator();
- // vibrato begins once the note is steady; on the ocarina the pitch moves with the breath, about 15 cents each way
- const pulse=(param,depth)=>{const d=ctx.createGain(),s=on+rest*.2;d.gain.setValueAtTime(0,s);d.gain.linearRampToValueAtTime(depth,s+rest*.25);d.gain.setValueAtTime(depth,on+rest*.85);d.gain.linearRampToValueAtTime(0,on+rest);lfo.connect(d).connect(param)};
- if(lfo){lfo.frequency.value=5;lfo.start(t);lfo.stop(t+len+.02);pulse(g.gain,.05)}
- [[1,1],[2,.06]].forEach(([m,v])=>{const o=ctx.createOscillator(),a=ctx.createGain();a.gain.value=v;let x=t;
-  for(const[f,d]of seq){o.frequency.setValueAtTime(f*m,x);x+=d}
-  const last=seq.at(-1)[0]*m;if(slide){o.frequency.setValueAtTime(slide*m,on);o.frequency.exponentialRampToValueAtTime(last,on+Math.min(.2,rest/3))}
-  if(lfo)pulse(o.frequency,last*.009);
+/* Playback as on the ocarina: notes under a slur share one breath, only the fingers change. A new breath (or the
+   tongue) starts where no slur leads on. */
+// One note as a list of [frequency, seconds], with its ornament. slide: pitch it slides up from; vib: how far the pitch sways
+function part(n,hz,len,ornaments){const f=hz(n.midi),p={seq:[],len};
+ if(ornaments){const step=Math.min(.08,len/8);p.seq=n.grace.map(m=>[hz(m),step]);
+  // Trill as fingered: from the note above, calmly at first, then faster; the main note rings on with a little vibrato
+  if(n.trill){const end=len-p.seq.length*step-Math.min(.6,len*.3);let x=0,h=.14;
+   do{for(const g of[hz(n.up),f]){const d=Math.min(h*(.94+Math.random()*.12),len/4);p.seq.push([g,d]);x+=d;h=Math.max(.08,h*.9)}}while(x+2*h<end);p.vib=.007}
+  if(n.orn==="mordent")p.seq.push([f,step],[hz(n.lo),step]);
+  if(n.orn==="prall")p.seq.push([f,step],[hz(n.up),step]);
+  if(n.orn==="turn"){const s=Math.min(.12,len/5);p.seq.push([hz(n.up),s],[f,s],[hz(n.lo),s])}
+  if(n.slide)p.slide=hz(n.lo);if(n.vib)p.vib=.009}
+ p.seq.push([f,Math.max(.01,len-p.seq.reduce((a,x)=>a+x[1],0))]);return p}
+function breath(parts,t){const g=ctx.createGain(),len=parts.reduce((a,p)=>a+p.len,0),V=.3,lfo=parts.some(p=>p.vib)&&ctx.createOscillator();
+ g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(V,t+.02);let x=t;
+ // the same note twice under a slur: the fingers cannot separate them, so the tongue does, softly
+ parts.slice(1).forEach((p,i)=>{x+=parts[i].len;if(p.seq[0][0]===parts[i].seq.at(-1)[0]){const d=Math.min(.04,parts[i].len/4,p.len/4);g.gain.setValueAtTime(V,x-d);g.gain.linearRampToValueAtTime(V*.25,x);g.gain.linearRampToValueAtTime(V,x+d)}});
+ g.gain.setValueAtTime(V,t+Math.max(.025,len-.05));g.gain.linearRampToValueAtTime(0,t+len);g.connect(master);
+ // vibrato begins once the note is steady and fades at its end; the pitch moves with the breath
+ const pulse=(param,x,rest,depth)=>{const d=ctx.createGain(),s=x+rest*.2;d.gain.setValueAtTime(0,s);d.gain.linearRampToValueAtTime(depth,s+rest*.25);d.gain.setValueAtTime(depth,x+rest*.85);d.gain.linearRampToValueAtTime(0,x+rest);lfo.connect(d).connect(param)};
+ if(lfo){lfo.frequency.value=5;lfo.start(t);lfo.stop(t+len+.02)}
+ [[1,1],[2,.06]].forEach(([m,v])=>{const o=ctx.createOscillator(),a=ctx.createGain(),f=o.frequency;a.gain.value=v;let x=t;
+  f.setValueAtTime(parts[0].seq[0][0]*m,t);
+  for(const p of parts){for(const[hz,d]of p.seq){if(x>t)f.setTargetAtTime(hz*m,x,.006);x+=d}
+   const[hz,rest]=p.seq.at(-1),on=x-rest;
+   if(p.slide){f.setValueAtTime(p.slide*m,on);f.exponentialRampToValueAtTime(hz*m,on+Math.min(.2,rest/3))}
+   if(p.vib){pulse(f,on,rest,hz*m*p.vib);if(m===1)pulse(g.gain,on,rest,p.vib*5)}}
   o.connect(a).connect(g);o.start(t);o.stop(t+len+.02)})}
-// Play a note including its ornament; hz turns a note number into a frequency
-function voice(n,hz,t,len,ornaments){const f=hz(n.midi);
- if(n.staccato)len*=.5;
- if(!ornaments||!(n.trill||n.orn||n.grace.length||n.slide||n.vib)){tone(f,t,len,.3);tone(f*2,t,len,.018);return}
- const step=Math.min(.08,len/8),seq=n.grace.map(m=>[hz(m),step]),lead=seq.length*step;
- if(n.trill){if(lead){glide(seq,t,lead)}return trill(f,hz(n.up),t+lead,len-lead)}
- if(n.orn==="mordent")seq.push([f,step],[hz(n.lo),step]);
- if(n.orn==="prall")seq.push([f,step],[hz(n.up),step]);
- if(n.orn==="turn"){const s=Math.min(.12,len/5);seq.push([hz(n.up),s],[f,s],[hz(n.lo),s])}
- const used=seq.reduce((a,x)=>a+x[1],0);seq.push([f,len-used]);glide(seq,t,len,{slide:n.slide&&hz(n.lo),vib:n.vib})}
+// Plays notes one after the other: call it with (note, start, seconds, whether a slur leads on to the next one)
+function singer(hz,ornaments){let parts=[],from=0;
+ return(n,t,len,on)=>{if(!parts.length)from=t;if(n.staccato){len*=.5;on=false}parts.push(part(n,hz,len,ornaments));if(!on){breath(parts,from);parts=[]}}}
+// Does the slur over list[j] lead on to a note?
+const leadsOn=(list,j)=>!!(list[j].slur&&list[j+1]&&list[j+1].midi!==null);
 // Fermata: how many extra beats to hold
 const holdOf=n=>n.fermata?n.d*.75:0;
 const swing=p=>{const beat=60/+$("bpm").value;if(!cur.swing)return p*beat;const w=Math.floor(p),f=p-w;return(w+(f<=.5?f*4/3:2/3+(f-.5)*2/3))*beat};
@@ -204,12 +202,11 @@ function schedule(t0,from,countIn){
  const list=seq().slice(from),off=offset(list[0]);let p=countIn?cur.meter+off:off%1;const origin=t0-swing(p);
  const six=cur.sig=="6/8",unit=six?1.5:1;
  if(countIn)for(let i=0;i*unit<p;i++)tone(i%(six?2:cur.meter)?1200:1800,origin+i*unit*beat,.04,.25);
- const ns=list.map(i=>flat[i]);let shift=0;   // time gained by fermatas
+ const ns=list.map(i=>flat[i]),sing=singer(x=>440*2**((x+12-69)/12)*mult,$("trills").checked);let shift=0;   // time gained by fermatas
  for(let i=0;i<ns.length;i++){const n=ns[i];const s=origin+shift+swing(p),e=origin+shift+swing(p+n.d)+holdOf(n)*beat;events.push({el:n.el,s,e,pos:from+i,m:n.midi===null?null:n.midi+trans});
   if(metro){const o=offset(list[i]);for(let k=Math.ceil(o/unit-1e-6);k*unit<o+n.d-1e-6;k++)tone(k%(six?2:cur.meter)?1200:1800,origin+shift+swing(p+k*unit-o),.04,.18)}
   if(n.midi!==null&&!(i&&ns[i-1].tie)){let d=n.d,h=holdOf(n),j=i;while(ns[j].tie&&ns[j+1]){d+=ns[++j].d;h+=holdOf(ns[j])}
-   const len=swing(p+d)-swing(p)+h*beat-(n.slur?0:.02),hz=x=>440*2**((x+12-69)/12)*mult;
-   voice(n,hz,s,len,$("trills").checked)}
+   const on=leadsOn(ns,j);sing(n,s,swing(p+d)-swing(p)+h*beat-(on?0:.02),on)}
   shift+=holdOf(n)*beat;p+=n.d}
  return origin+shift+swing(p)}
 function start(countIn=$("cnt").checked){if(wm)waitStop();stop();noteBox(null);audio();
