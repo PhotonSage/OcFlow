@@ -409,6 +409,17 @@ with sync_playwright() as p:
         return [go('{}'),go('{"60":0}')]})()""")
     check("follow mode: a flat or sharp note is named, only with a calibration", r[0][0] == [] and r[1][0] == ["low", "high"])
     check("follow mode: the words sit just above their own staff", r[1][1])
+    r = ph.evaluate("""(()=>{store.set('cal-'+$('oct').value,'{"60":0.4}');pos=0;wm={close(){}};waitBegin();
+        const m=waitNote().midi+trans,f=440*2**((m+ +$('oct').value-69)/12);for(let i=0;i<12;i++)waitStep(f,.2,.04);
+        for(let i=0;i<2;i++)waitStep(null,0,.04);
+        // play on until a different note is due, then keep the last one ringing with a wobbly breath
+        let g,n;for(let k=0;k<6&&(k<1||waitNote().midi+trans===n);k++){n=waitNote().midi+trans;g=440*2**((n+ +$('oct').value-69)/12);
+          waitStep(null,0,.04,0);for(let i=0;i<12;i++)waitStep(g,.2,.04)}
+        const due=waitNote().midi+trans,flags=[...wm.off.values()].map(e=>e.pitch).filter(Boolean);
+        for(let i=0;i<10;i++){waitStep(g,.05,.04,.01);waitStep(g,.2,.04)}const msg=$('waitbar').dataset.cls;
+        waitStop();return [flags,due!==n,msg]})()""")
+    check("follow mode: intonation is measured against concert pitch, not the calibration", r[0] == [])
+    check("follow mode: a note that rings on is not called wrong", r[1] and r[2] != "bad")
     ph.close()
 
     # --- follow mode: back to the start, note lengths can be hidden ---

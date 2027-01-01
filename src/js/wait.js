@@ -37,11 +37,12 @@ function note_(c,key,value){const e=wm.off.get(c.el)||{c};if(value)e[key]=value;
 const words=e=>[e.verdict&&(e.verdict==="short"?T("short"):T("long")),e.pitch&&(e.pitch==="low"?"↓ "+T("flat"):"↑ "+T("sharp"))].filter(Boolean).join(" · ");
 function wordAt(el,text,cls){const bx=head(el).getBBox(),t=svgEl("text",{x:bx.x+bx.width/2,y:aboveNote(el)-(cls==="now"?8:0),class:"dur word "+cls});
  t.textContent=text;return el.ownerSVGElement.appendChild(t)}
-// Intonation of a finished note: median after the attack. Only with a calibration, otherwise the
-// whole ocarina may simply be tuned differently.
+// Intonation of a finished note: median after the attack, against concert pitch. The calibration
+// only helps to recognise notes: blown unevenly it would move the mark. It is still required, and
+// whole semitones are taken from it (an ocarina in another key).
 const PTOL=.3;
 function pitchClose(c){if(!c||!isCal($("oct").value)||c.cents.length<5)return;
- const v=median_(c.cents.slice(2)),pitch=v<-PTOL?"low":v>PTOL?"high":null;note_(c,"pitch",pitch);
+ const v=median_(c.cents.slice(2))-Math.round(calOffset(calLoad($("oct").value),60)),pitch=v<-PTOL?"low":v>PTOL?"high":null;note_(c,"pitch",pitch);
  if(pitch){const t=c.el.pitchMark=wordAt(c.el,words({pitch}),"now");t.addEventListener("animationend",()=>t.remove())}}
 // The next note starts at time t: judge the one before. clean = reached without mistakes in between
 function durClose(t,clean){const c=wm.cur;wm.cur=null;if(!c)return;pitchClose(c);if(!clean||c.fermata)return c.g.remove();
@@ -63,11 +64,13 @@ function waitShow(msg,cls){const n=waitNote(),m=n.midi+trans,c=COVER[m];wm.shown
  $("w_note").textContent=nname(m);$("waitbar").style.setProperty("--done",Math.round(100*pos/seq().length)+"%");$("w_msg").textContent=msg||T("Play this note.");$("waitbar").dataset.cls=cls||""}
 function waitArm(){Object.assign(wm,{held:0,wrong:null,wrongFor:0,missed:false,stale:true})}
 function waitBegin(){const p=waitFrom(pos);pos=p<0?waitFrom(0):p;if(pos<0){pos=0;return waitStop()}
- wm={close:wm?.close,t:0,done:0,first:0,hard:{},prev:null,again:false,peak:0,gap:null,mute:0,cur:null,beats:[],rated:0,inTime:0,off:new Map()};durClear();$("w_tempo").textContent="";waitArm();waitShow()}
+ wm={close:wm?.close,grace:0,t:0,done:0,first:0,hard:{},prev:null,again:false,peak:0,gap:null,mute:0,cur:null,beats:[],rated:0,inTime:0,off:new Map()};durClear();$("w_tempo").textContent="";waitArm();waitShow()}
 function waitAdvance(skipped){const n=waitNote(),i=seq()[pos],onset=wm.t-wm.held;
- if(skipped){wm.cur?.g.remove();wm.cur=null}
+ if(skipped){wm.cur?.g.remove();wm.cur=null;wm.grace=0}
  else{durClose(onset,!wm.missed&&wm.cur?.next===i);
   const c=wm.cur={i,el:n.el,m:n.midi+trans,t0:onset,sound:wm.held,cents:[],...lengths(i)};durBar(c);
+  // it may ring on for its whole length without counting as a wrong tone
+  wm.grace=wm.t+Math.max(1,c.note*(ownSpb()??60/+$("bpm").value)*1.5-c.sound);
   const s=seq();c.next=s[waitFrom(pos+1)];wm.done++;if(!wm.missed)wm.first++}
  wm.prev=n.midi+trans;
  let next=waitFrom(pos+1);
@@ -90,7 +93,7 @@ function waitStep(f,level,dt,dip=level){if(!wm)return;wm.t+=dt;
  // how long the last note is held: up to the last moment its pitch is heard. Short dips in the
  // breath or a lost pitch in between do not end it.
  const c=wm.cur;const off=c&&!c.done&&f?fingered(f,+$("oct").value)-c.m:9;
- if(Math.abs(off)<=WTOL){c.sound=wm.t-c.t0;c.cents.push(off);durGrow()}
+ if(Math.abs(off)<=WTOL){c.sound=wm.t-c.t0;c.cents.push(rawFingered(f,+$("oct").value)-c.m);durGrow()}
  // A breath that sags is not a pause: a tone that still clearly sounds keeps counting
  if(!f||wm.gap!==null&&level<wm.peak*.25){wm.held=Math.max(0,wm.held-dt);wm.wrongFor=0;return}
  const n=waitNote(),m=n.midi+trans,x=fingered(f,+$("oct").value);
@@ -99,7 +102,7 @@ function waitStep(f,level,dt,dip=level){if(!wm)return;wm.t+=dt;
  if(ok&&wm.stale&&wm.prev!==null&&wm.prev!==m&&Math.abs(x-wm.prev)<Math.abs(x-m))return;
  if(ok){unmiss();if(wm.again)return;wm.wrongFor=0;wm.held+=dt;if(wm.held>=.1)waitAdvance();return}
  wm.held=Math.max(0,wm.held-dt);const heard=Math.round(x);
- if(heard===wm.prev&&wm.stale)return;            // the previous note is still sounding
+ if(heard===wm.prev&&(wm.stale||wm.t<wm.grace)){wm.wrongFor=0;return}   // the previous note is still sounding
  wm.wrongFor=heard===wm.wrong?wm.wrongFor+dt:0;wm.wrong=heard;
  if(wm.wrongFor>=.35){if(!wm.missed){wm.missed=true;wm.hard[m]=(wm.hard[m]||0)+1}
   waitShow(heard>=57&&heard<=HI?T("Heard: {x}. {d}",{x:nname(heard),d:x>m?T("Too high."):T("Too low.")}):x>m?T("Too high."):T("Too low."),"bad");miss(n,heard)}}

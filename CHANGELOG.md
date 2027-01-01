@@ -12,6 +12,7 @@ The version number lives in `VERSION`.
 - Tuner: pitch curve of the last 10 seconds
 - Follow mode: button back to the start of the piece or selection; note lengths can be switched off
 - Follow mode: a slightly sharp or flat note no longer counts as the neighbouring one that follows
+- Flat and sharp are measured against concert pitch; a held note is no longer reported as wrong.
 - Follow mode: names notes that were clearly flat or sharp (with a calibrated ocarina); marks sit right above their own staff
 - The “Microphone” menu is now called “Tune & train”
 - Follow mode: shows how long you hold each note, measured against your own tempo; after a run, notes that were too short or too long are named
