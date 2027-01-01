@@ -2,7 +2,7 @@
 """Checks song files and names what is wrong with each.
 
   python tests/check_songs.py            # the public songs in songs/
-  python tests/check_songs.py private    # your own songs
+  python tests/check_songs.py private/songs    # your own songs
 """
 import pathlib, sys
 
@@ -44,6 +44,8 @@ if __name__ == "__main__":
     from build import build  # noqa: E402
 
     folder = ROOT / (sys.argv[1] if len(sys.argv) > 1 else "songs")
+    if not any(folder.glob("*.abc")):
+        sys.exit(f"No .abc files found in {folder}.")
     url = build(out=ROOT / "dist" / "check.html", songs_dir=ROOT / "tests" / "fixtures").as_uri()
     with sync_playwright() as p:
         browser = p.chromium.launch()

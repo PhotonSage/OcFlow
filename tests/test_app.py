@@ -307,6 +307,11 @@ with sync_playwright() as p:
         except SystemExit:
             ok = True
         check("build refuses an empty song folder", ok)
+        try:
+            build(extra=tmp / "empty", out=tmp / "e.html"); ok = False
+        except SystemExit:
+            ok = True
+        check("personal build refuses a folder without songs", ok)
 
         # --- real microphone path with a synthetic recording ---
         melody_wav(tmp / "mel.wav", [(60, 1), (62, 1), (64, 1), (65, 1), (67, 2), (67, 2), (69, .5), (69, .5), (71, 1), (72, 2), (67, 4)], int(page.evaluate("$('oct').value")))

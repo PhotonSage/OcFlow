@@ -13,6 +13,8 @@ Practice app for the 12-hole and 6-hole ocarina. The result is a single offline 
 - Run `python3 tests/test_app.py` before every commit.
 - English everywhere. UI strings are `T("English text")` or fixed text in index.html, with German in `i18n.js`.
 - For visible changes update `CHANGELOG.md` and `VERSION`.
+- Commit messages start with the version from `VERSION`, e.g. `0.3.0: Add songs`.
+- Your own songs are in `private/songs/`, the handoff notes in `private/songs/HANDOFF.md`.
 
 ## Layout notes
 - `record.js`: play a song in (microphone to ABC).

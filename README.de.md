@@ -76,9 +76,9 @@ python3 build.py --open           # -> dist/index.html, öffnet sich im Browser
 
 Unter Windows `python` statt `python3`.
 
-**Eigene Lieder:** `.abc`-Dateien in einen Ordner `private/` legen (wird von git ignoriert) und
-`python3 build.py --extra private` ausführen. Ergebnis: `dist/index-private.html`. Eine optionale
-`private/favorites.txt` mit einem Titel pro Zeile markiert diese Lieder als Favoriten.
+**Eigene Lieder:** `.abc`-Dateien in einen Ordner `private/songs/` legen (wird von git ignoriert) und
+`python3 build.py --extra private/songs` ausführen. Ergebnis: `dist/index-private.html`. Eine optionale
+`private/songs/favorites.txt` mit einem Titel pro Zeile markiert diese Lieder als Favoriten.
 
 ### Tests
 ```bash
@@ -87,7 +87,7 @@ source .venv/bin/activate         # Windows PowerShell: .venv\Scripts\Activate.p
 pip install -r requirements-dev.txt
 playwright install chromium
 python tests/test_app.py          # App und alle Lieder in songs/
-python tests/check_songs.py private   # nur die eigenen Lieder prüfen
+python tests/check_songs.py private/songs   # nur die eigenen Lieder prüfen
 ```
 
 Die Verhaltenstests nutzen eigene Lieder in `tests/fixtures/`, du kannst `songs/` also frei ändern.
