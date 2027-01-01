@@ -329,6 +329,27 @@ with sync_playwright() as p:
     box = phone.locator("#score .hit").nth(3).bounding_box()
     phone.touchscreen.tap(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
     check("phone: a tap on a note moves the cursor", phone.evaluate("curNote()") == 3)
+    # --- import: report skipped songs, ask before replacing own ones ---
+    imp = browser.new_page()
+    seen, answer = [], [True]
+    imp.on("dialog", lambda d: (seen.append(d.message), d.accept() if answer[0] else d.dismiss()))
+    imp.goto(URL)
+    mine = "X:1\nT:My Tune\nK:C\nCDEF|\n"
+    upload = lambda text: (imp.set_input_files("#file", files=[{"name": "a.abc", "mimeType": "text/plain", "buffer": text.encode()}]), imp.wait_for_timeout(300))
+    stored = lambda: imp.evaluate("userTexts().join('')")
+    upload(mine + "X:2\nT:Empty\nK:C\n")
+    check("import reports skipped songs", "CDEF" in stored() and len(seen) == 1 and "1" in seen[0])
+    answer[0] = False
+    upload(mine.replace("CDEF", "GABc"))
+    check("import keeps own song when replacing is declined", "CDEF" in stored() and "My Tune" in seen[-1])
+    answer[0] = True
+    upload(mine.replace("CDEF", "GABc"))
+    check("import replaces own song after confirmation", "GABc" in stored() and "CDEF" not in stored())
+    before = len(seen)
+    upload(mine.replace("CDEF", "GABc"))
+    check("import of an identical song asks nothing", len(seen) == before)
+    imp.close()
+
     # --- iOS: declare media playback (silent switch), switch while the microphone is open ---
     fake = p.chromium.launch(args=["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"])
     ios = fake.new_context(permissions=["microphone"]).new_page()

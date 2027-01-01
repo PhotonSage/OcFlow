@@ -3,6 +3,10 @@
 All notable changes to this project. Versions follow [Semantic Versioning](https://semver.org/).
 The version number lives in `VERSION`.
 
+## 0.2.2
+
+- Import asks before replacing your own songs and reports songs it had to skip
+
 ## 0.2.1
 
 - iPhone and iPad: playback is also audible with the silent switch on (iOS 16.4 or later)

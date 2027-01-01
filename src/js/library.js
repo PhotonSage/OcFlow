@@ -43,8 +43,16 @@ function addSongs(text){const tunes=splitTunes(text),good=[];
  loadLibrary();loadSong(Math.max(0,SONGS.findIndex(s=>added.has(songKey(s)))));return good.length}
 $("pick").onclick=()=>{stop();$("search").value="";list();$("lib").showModal()};$("search").oninput=cards;$("favonly").onchange=cards;$("libclose").onclick=()=>$("lib").close();
 $("import").onclick=()=>$("file").click();
+// Own songs that an import would replace with a different version
+function replacedBy(texts){const plain=t=>t.replace(/^X:.*$/m,"").trim(),incoming=new Map;
+ for(const t of texts.flatMap(splitTunes))try{incoming.set(songKey(parseSong(t)),plain(t))}catch(e){}
+ return userTexts().flatMap(splitTunes).map(t=>[parseSong(t),plain(t)]).filter(([s,t])=>incoming.has(songKey(s))&&incoming.get(songKey(s))!==t).map(([s])=>songTitle(s))}
 $("file").onchange=async()=>{const texts=await Promise.all([...$("file").files].map(f=>f.text()));$("file").value="";
- const n=addSongs(texts.join("\n"));if(!n)alert(T("No readable songs found. An .abc file is expected."));else list()};
+ const old=replacedBy(texts);if(old.length&&!confirm(T("The import replaces your own versions of these songs: {t}. Continue?",{t:old.join(", ")})))return;
+ // a file without any tune counts as one skipped entry
+ const total=texts.reduce((a,t)=>a+(splitTunes(t).length||1),0),n=addSongs(texts.join("\n"));
+ if(!n)return alert(T("No readable songs found. An .abc file is expected."));
+ list();if(n<total)alert(T("{n} songs imported, {m} skipped because they could not be read.",{n,m:total-n}))};
 $("export").onclick=()=>download(fileName(cur.title),cur.text);
 $("backup").onclick=()=>download(T("OcFlow-songbook.abc"),SONGS.map((s,i)=>s.text.replace(/^X:.*$/m,"X:"+(i+1))).join("\n"));
 $("del").onclick=()=>{if(!cur.user||!confirm(T("Really delete “{t}”?",{t:songTitle(cur)})))return;const k=songKey(cur);

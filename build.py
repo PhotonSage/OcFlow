@@ -26,6 +26,9 @@ def build(extra=None, out=None, songs_dir=None):
     # escape "</" so that song texts cannot end the script block
     data = json.dumps(songs, ensure_ascii=False).replace("</", "<\\/")
     html = read("src", "index.html")
+    for marker in ("/*STYLE*/", "/*VENDOR*/", "/*SONGS*/", "/*APP*/", "{{SOURCE}}", "{{LICENSE}}", "{{ABCJS_LICENSE}}"):
+        if html.count(marker) != 1:
+            raise SystemExit(f"src/index.html must contain {marker} exactly once (found {html.count(marker)}).")
     fav_file = pathlib.Path(extra) / "favorites.txt" if extra else None
     favs = fav_file.read_text(encoding="utf-8-sig").split("\n") if fav_file and fav_file.exists() else []
     data_favs = json.dumps([f.strip() for f in favs if f.strip()], ensure_ascii=False).replace("</", "<\\/")

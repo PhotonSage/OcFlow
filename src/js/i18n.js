@@ -222,6 +222,8 @@ const DE={
  "Song": "Lied",
  "Your browser does not allow saving. Please save the song as a file.": "Der Browser erlaubt kein Speichern. Bitte das Lied als Datei sichern.",
  "No readable songs found. An .abc file is expected.": "Keine lesbaren Lieder gefunden. Erwartet wird eine .abc-Datei.",
+ "The import replaces your own versions of these songs: {t}. Continue?": "Der Import ersetzt deine eigenen Fassungen dieser Lieder: {t}. Fortfahren?",
+ "{n} songs imported, {m} skipped because they could not be read.": "{n} Lieder importiert, {m} übersprungen, weil sie nicht lesbar waren.",
  "OcFlow-songbook.abc": "OcFlow-Liederbuch.abc",
  "Really delete “{t}”?": "„{t}“ wirklich löschen?",
  "Wrong bar length in bar {n}.": "Taktlänge stimmt nicht in Takt {n}.",
