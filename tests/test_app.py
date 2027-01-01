@@ -736,7 +736,16 @@ with sync_playwright() as p:
     op.click("#notebox [data-kind=slide]"); a.append(oe("melodic(flat[2]).join()"))
     op.click("#ornoff"); a.append(oe("melodic(flat[2]).join()"))
     check("ornaments: box only when switched on; add, change, remove", a == [False, True, "trill", 2, True, True, "slide", ""])
-    op.click("#ornback"); check("ornaments: back to the original", oe("[cur.title,cur.abc]") == before and not oe("!!cur.from"))
+    note(3); op.click("#notebox [data-kind=trill]"); op.click("#ornback"); check("ornaments: back to the original", oe("[cur.title,cur.abc]") == before and not oe("!!cur.from"))
+    a = []
+    for k in ("trill", "vibrato"): note(5); op.click(f"#notebox [data-kind={k}]")
+    note(8); op.click("#notebox [data-kind=trill]"); op.click("#ornlist [data-kind=vibrato]"); a += [oe("cur.title"), oe("[melodic(flat[5]),melodic(flat[8])].join()")]
+    op.click("#ornlist [data-kind=trill]"); a += [oe("[cur.title,cur.abc]") == before, op.is_visible("#ornback"), op.is_visible("#ornlist")]
+    check("ornaments: remove one kind from the whole song; the same as before is the original again", a == [before[0] + " (ornamented)", ",trill", True, False, False])
+    r = oe("""(()=>{const keep=SONGS.length;addSongs('X:1\\nT:Short\\nM:4/4\\nL:1/8\\nK:C\\nTC2 "^T"{d}!trill!c2 (3:2:3PE2F2G2|.Mc4 Hc4|]\\n');ornMode(true);const out=[];for(const k of['trill','prall','mordent','grace']){const b=document.querySelector(`#ornlist [data-kind=${k}]`);b?.click();out.push(!!b)}
+        out.push(cur.title,cur.abc.trim().split('\\n').at(-1),flat.map(n=>n.staccato?'.':n.fermata?'H':'-').join(''));return out})()""")
+    check("ornaments: removing knows the short signs and leaves labels, staccato and fermata alone", r == [True] * 4 + ["Short (plain)", 'C2 "^T"c2 (3:2:3E2F2G2|.c4 Hc4|]', "-----.H"])
+    oe("loadSong(SONGS.findIndex(s=>s.title==='Ode to Joy'))")
     oe("transpose(2)"); note(0); op.click("#notebox [data-kind=vibrato]"); kept = oe("trans"); op.click("#ornkeep")
     check("ornaments: kept as an own song, key stays", [kept, oe("[cur.title,cur.user,trans,!!cur.from]")] == [2, [before[0] + " (ornamented)", True, 2, False]] and oe("t=>SONGS.some(s=>s.title===t[0]&&s.abc===t[1])", before))
     note(4); op.click("#notebox [data-kind=grace]"); op.click("#ornkeep")
