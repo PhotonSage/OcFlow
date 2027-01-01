@@ -18,7 +18,7 @@ Practice app for the 12-hole and 6-hole ocarina. The result is a single offline 
 
 ## Layout notes
 - `folder.js`: song folder on disk (File System Access API); `%%oca:note` is private and must never get into `songs/` or single-song exports.
-- `measure.js`: 8-hole ocarina with unknown notes. Ten measured fingerings give a model of the hole sizes, which yields all others; `?` in `COVER` marks calculated ones.
+- `measure.js`: 8-hole ocarina with unknown notes. The basic row (`ROW8`, given by Benni) is played in; a model of the hole sizes yields the notes between; `?` in `COVER` marks calculated ones.
 - `record.js`: play a song in (microphone to ABC).
 - `ornament.js`: ornaments and the fingers they move, adding them on the sheet to a copy of the song (`cur.from` is the original).
 - Behaviour tests use `tests/fixtures/`, never `songs/`; `tests/check_songs.py` validates song folders.

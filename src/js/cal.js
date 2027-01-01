@@ -12,7 +12,8 @@ function calOffset(cal,m){const k=Object.keys(cal).map(Number).sort((a,b)=>a-b);
 function calibrated(raw,oct){const cal=calLoad(oct),first=calOffset(cal,60);
  // When checking intonation, compensate whole semitones only, so the ocarina's tuning stays visible
  if($("tuner").open&&tm.mode==="measure")return raw-Math.round(first);
- return raw-calOffset(cal,raw-first)}
+ let x=raw-first;if(eight())for(let i=0;i<4;i++)x=raw-calOffset(cal,x);   // its notes may lie far from the semitones, each in its own way
+ return raw-calOffset(cal,x)}
 const octName=oct=>[...$("oct").options].find(o=>o.value===String(oct))?.textContent||"";
 const calValues=cal=>Object.entries(cal).map(([m,v])=>`${nname(+m)} ${signed(v*100)}`).join(", ")+" "+T("cents");
 function calText(){const oct=$("t_oct").value;return isCal(oct)?T("Active calibration: {n}",{n:calName(oct)})+" · "+calValues(calLoad(oct)):T("Not calibrated yet.")}

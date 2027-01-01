@@ -287,7 +287,7 @@ function diagram(m,step){const c=COVER[m];let s=`<div class="grip" data-m="${m}"
  return s+staff(m,step)+'<svg viewBox="0 0 380 330" width="138" height="120">'+ocarina(c)+"</svg></div>"}
 function ocarina(c){let s="";
  if(eight()){const guess=c.includes("?");s=`<path d="M190 12C106 12 54 70 54 136C54 204 130 232 152 300Q156 318 166 318H214Q224 318 228 300C250 232 326 204 326 136C326 70 274 12 190 12z" fill="#fff" stroke="#222" stroke-width="3"${guess?' stroke-dasharray="18 12"':""}/>`+
-   (guess?'<text x="190" y="164" font-size="100" font-weight="700" text-anchor="middle" fill="#e8953a">?</text>':'<path d="M190 84L222 150H158z" fill="none" stroke="#9aa0b5" stroke-width="3"/>')+'<rect x="177" y="222" width="26" height="22" fill="#9aa0b5"/>';
+   (guess?'<text x="190" y="164" font-size="100" font-weight="700" text-anchor="middle" fill="#e8953a">?</text>':'')+'<rect x="177" y="222" width="26" height="22" fill="#9aa0b5"/>';
   for(const[h,[x,y,r]]of Object.entries(HOLES8))s+=`<circle data-h="${h}" cx="${x}" cy="${y}" r="${r}" fill="${c.includes(h)?"#111":"#fff"}" stroke="#111" stroke-width="3.5"/>`;
   return s}
  if(six()){s+='<path d="M190 18C108 18 76 84 84 152c6 50 40 68 54 92 9 16 3 52 14 66h76c11-14 5-50 14-66 14-24 48-42 54-92 8-68-24-134-106-134z" fill="#fff" stroke="#222" stroke-width="3"/>';

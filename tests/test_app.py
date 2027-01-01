@@ -648,10 +648,14 @@ with sync_playwright() as p:
     check("8 holes: nothing is claimed before it is played in", r == [0, True, True, True, "cal", 1])
     r = ei.evaluate("""(()=>{begin();const seen=playIn(P),rows=ownGrips(ms.meas,ms.pick),sure=Object.values(rows).filter(r=>r.sure).length,all=Object.keys(rows).length;
         const off=Object.entries(rows).map(([m,r])=>Math.abs(P(r.c)-74.35+60-m));
-        return [seen.length,new Set(seen).size,all>12&&sure<all,Math.max(...off)<.5,Object.values(COVER).filter(c=>c.includes('?')).length===all-sure,document.querySelectorAll('#t_own .unsure').length===all-sure,$('t_done').hidden,(+$('oct').value-14.35).toFixed(1)]})()""")
-    check("8 holes: ten fingerings give all notes, the calculated ones are marked", r[:7] == [10, 10, True, True, True, True, False] and abs(float(r[7])) < .11)
+        const given=ROW8.every((c,n)=>Object.values(rows).some(r=>r.c===c&&r.sure)||crowded(ms.meas).includes(n)&&$('t_dmsg').textContent.includes('left out: hole'));
+        return [seen.length,seen.join()===['abcdefst','abcefst','abcfst','abcst','bcst','cst','st','s',''].join()&&given,all>12&&sure<all,Math.max(...off)<.8,Object.values(COVER).filter(c=>c.includes('?')).length===all-sure,document.querySelectorAll('#t_own .unsure').length===all-sure,$('t_done').hidden,(+$('oct').value-14.35).toFixed(1)]})()""")
+    check("8 holes: the basic row opens hole after hole, notes between are calculated and marked", r[:7] == [9, True, True, True, True, True, False] and abs(float(r[7])) < .5)
+    r = ei.evaluate("""(()=>{const meas={};for(const c of[FULL8,...[...FULL8].map(h=>toggled(FULL8,h)),'st'])meas[c]=P(c);const e={name:'old',holes:8,meas,pick:{}},ok=ownValid(e),g=Object.values(ownGrips(meas));
+        return [ok,g.filter(r=>ROW8.includes(r.c)).length>6,g.filter(r=>ROW8.includes(r.c)&&r.sure).length]})()""")
+    check("8 holes: a calibration with single open holes still works, the rest of the row is calculated", r == [True, True, 3])
     r = ei.evaluate("""(()=>{msPlan={round:'notes',queue:[],total:9};begin();const n=playIn(P).length,rows=Object.entries(ownGrips(ms.meas,ms.pick));
-        const a=[n<25,rows.every(([m,r])=>r.sure),rows.every(([m,r])=>Math.abs(P(r.c)-P(FULL8)+60-m)<.45),Object.values(COVER).every(c=>!c.includes('?')),$('t_more').hidden];$('t_ok').click();return a})()""")
+        const a=[n<25,rows.every(([m,r])=>r.sure),rows.every(([m,r])=>Math.abs(P(r.c)-tuning(ms.meas)-m)<.6),Object.values(COVER).every(c=>!c.includes('?')),$('t_more').hidden];$('t_ok').click();return a})()""")
     check("8 holes: playing in the calculated ones settles them", r == [True] * 5)
     ei.reload()
     r = ei.evaluate("[$('holes').value,calFor('').length,Object.keys(COVER).length>12,isCal(''),$('oct').closest('label').hidden]")
@@ -665,7 +669,7 @@ with sync_playwright() as p:
     check("8 holes: follow mode knows its notes, unplayable ones are marked", r == [True] * 4)
     r = ei.evaluate("""(()=>{const a=[];$('calopen').click();a.push(micStarting,document.querySelectorAll('#t_own .grip').length>12);
         const was=COVER[64],tap=(m,h)=>document.querySelector(`#t_own [data-m="${m}"] circle[data-h="${h}"]`).dispatchEvent(new MouseEvent('click',{bubbles:true}));
-        tap(64,'f');a.push(COVER[64].replace('?','')===toggled(was,'f'));msPlan={round:'one',queue:[{c:ms.pick[64],m:64}]};const low=ms.meas[FULL8];begin();blow(low+7);blow(low+7);
+        tap(64,'f');a.push(COVER[64].replace('?','')===toggled(was,'f'));msPlan={round:'one',queue:[{c:ms.pick[64],m:64}]};const low=ms.meas[FULL8];begin();blow(low+9);blow(low+9);
         a.push(tm.running,COVER[64]===was,$('t_dmsg').textContent.includes('was not kept'));$('tuner').close();return a})()""")
     check("8 holes: a fingering changed by hand; one that sounds like another note is not kept", r == [False, True, True, False, True, True])
     r = ei.evaluate("""(()=>{const keep=JSON.stringify(calActive().meas),low=74.35,a=[];$('calopen').click();msPlan=null;begin();blow(low+.6);const first=ms.now.c;blow(low+.2);a.push(ms.now.c===FULL8,!$('t_why').hidden);

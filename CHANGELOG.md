@@ -5,7 +5,7 @@ The version number lives in `VERSION`.
 
 ## 0.4.0
 
-- 8-hole ocarina (pendant with six holes in front and two for the thumbs): you need not know its notes. Play ten fingerings, OcFlow calculates a fingering for every note and marks it with “?” until you have played it in. Fingerings can be measured again or changed by tapping the holes
+- 8-hole ocarina (pendant with six holes in front and two for the thumbs): you need not know its notes. Close all holes and open one after the other; OcFlow finds out the notes. Fingerings for the notes between are calculated and marked with “?” until you have played them in. Fingerings can be measured again or changed by tapping the holes
 - Song folder (Chrome and Edge): open a folder with `.abc` files; the editor saves straight into the file, also under a new title
 - Library: genres as coloured tiles instead of a long list of checkboxes, sorting by title, difficulty or artist, number of songs found, and the list uses the whole window
 - Library: filter by artist (composer or band); the search takes several words and ignores accents; difficulty is shown as a quarter, eighth or sixteenth note
