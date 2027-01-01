@@ -13,6 +13,25 @@ function showVerses(){let box=$("verses");if(!box){box=document.createElement("d
 // Draw the sheet and link every note to its SVG element
 // Size of the fingerings under the notes: compact, normal, large
 const gripSize=()=>({s:.75,l:1.3})[$("gsize").value]||1;
+/* Line breaks for the sheet with fingerings on a wide screen and on paper: as many bars on a line as the fingerings and the words need, rather ending
+   where the notation ends a line. avail: width for the bars, least: distance two fingerings should have.
+   Returns the bar lines (counted from 0) after which a new line starts, null if there is text between the lines. */
+function lineEnds(abc,avail,least){const lines=ABCJS.parseOnly(abc)[0].lines,segs=[];let notes=[],extra=24,fac=1,k=-1;if(lines.some(l=>!l.staff))return null;
+ const cut=end=>{segs.push({notes,extra,k,end});notes=[];extra=24};
+ for(const l of lines){for(const e of l.staff[0].voices[0]){
+   if(e.el_type==="bar"){k++;if(notes.length)cut(false);else if(segs.length&&!/left/.test(e.type))segs.at(-1).k=k;continue}
+   if(e.el_type!=="note")continue;if(e.startTriplet)fac=e.tripletMultiplier;
+   // the notation spaces notes by the root of their length
+   notes.push({w:Math.sqrt(Math.max(.25,e.duration*4*fac)),words:Math.max(0,...(e.lyric||[]).map(y=>y.syllable.length*8+10))});
+   extra+=(e.gracenotes?.length||0)*11+(e.pitches?.[0]?.accidental?9:0);if(e.endTriplet)fac=1}
+  if(!notes.length&&segs.length)segs.at(-1).end=true}
+ if(notes.length){k++;cut(true)}
+ const need=part=>{const all=part.flatMap(s=>s.notes),unit=least/Math.min(...all.map(n=>n.w));return all.reduce((a,n)=>a+Math.max(n.w*unit,n.words),0)+part.reduce((a,s)=>a+s.extra,0)};
+ // cheapest way to cut the piece into lines: full ones, few of them, and nothing squeezed
+ const n=segs.length,best=[0],from=[];
+ for(let j=1;j<=n;j++){best[j]=Infinity;for(let i=j-1;i>=0;i--){const r=need(segs.slice(i,j))/avail;if(r>1&&i<j-1)break;
+   const c=best[i]+.35+(j===n?Math.max(0,.7-r)*1.5:(1-Math.min(1,r))**2*1.6)+(segs[j-1].end?0:.22);if(c<best[j]){best[j]=c;from[j]=i}}}
+ const out=[];for(let j=from[n];j>0;j=from[j])out.unshift(segs[j-1].k);return out}
 function build(sep=105){const small=$("score").clientWidth<620,big=$("under").checked||small;
  // Without fingerings under the notes, phones only need tight staff spacing
  const tight=small&&!$("under").checked;if(tight)sep=48;
@@ -21,7 +40,8 @@ function build(sep=105){const small=$("score").clientWidth<620,big=$("under").ch
  const shownAbc=cur.abc.replace($("lyrics").checked?/^W:.*\n?/gm:/^w:.*\n?/gim,"")
   // "~" is a space that belongs to the word: without it, words on a crowded line touch each other
   .replace(/^w:(.*)$/gm,(_,l)=>"w:"+l.replace(/([^\s~*_|-])(?=\s|$)/g,"$1~"));
- const vo=ABCJS.renderAbc("score",big?shownAbc.replace("\nM:",`\n%%staffsep ${sep}\nM:`):shownAbc,{...(tight?{wrap:{minSpacing:1.2,maxSpacing:2.7,preferredMeasuresPerLine:4}}:big?{wrap:{minSpacing:1.8*($("under").checked?gripSize():1),maxSpacing:2.8*($("under").checked?gripSize():1),preferredMeasuresPerLine:$("under").checked&&gripSize()<1?3:2}}:{}),add_classes:true,responsive:"resize",staffwidth:tight?Math.round(Math.max(300,$("score").clientWidth-20)*1.4):small?Math.max(300,$("score").clientWidth-20):900,selectTypes:false,visualTranspose:trans})[0];
+ const wide=small?Math.max(300,$("score").clientWidth-20):900,ends=$("under").checked&&!small&&gripSize()<=1?lineEnds(shownAbc,wide-85,46*gripSize()):null;
+ const vo=ABCJS.renderAbc("score",big?shownAbc.replace("\nM:",`\n%%staffsep ${sep}${ends?"\n%%stretchlast 1":""}\nM:`):shownAbc,{...(ends?{lineBreaks:[ends]}:tight?{wrap:{minSpacing:1.2,maxSpacing:2.7,preferredMeasuresPerLine:4}}:big?{wrap:{minSpacing:1.8*($("under").checked?gripSize():1),maxSpacing:2.8*($("under").checked?gripSize():1),preferredMeasuresPerLine:$("under").checked&&gripSize()<1?3:2}}:{}),add_classes:true,responsive:"resize",staffwidth:tight?Math.round(Math.max(300,$("score").clientWidth-20)*1.4):wide,selectTypes:false,visualTranspose:trans})[0];
  const drawn=vo.lines.flatMap(l=>(l.staff||[]).slice(0,1).flatMap(s=>s.voices[0].filter(e=>e.el_type==="note")));
  els=[...document.querySelectorAll("#score .abcjs-note.abcjs-v0,#score .abcjs-rest.abcjs-v0")];
  bars=readBars(cur.abc).bars;

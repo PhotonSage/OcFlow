@@ -724,6 +724,12 @@ with sync_playwright() as p:
         out.push(document.querySelectorAll('#score .ornline').length,[...document.querySelectorAll('#score .abcjs-annotation')].some(t=>/vib/i.test(t.textContent)))}
         const items=withPaperSheet(svg=>svg.querySelectorAll('.ornline').length&&pdfLines(svg).length);[cur,bars,els,flat,rects]=was;redraw();return[...out,items>0]})()""")
     check("vibrato is a wavy line over its own note, a slide one clear stroke, also in the PDF", w == [True, 1, False, True, True, 3, False, True])
+    w = oe("""(()=>{const was=[songIndex,$('under').checked],bad=[];$('under').checked=true;let bars=0,lines=0;
+        for(let i=0;i<SONGS.length;i++){loadSong(i);const L=new Map;for(const u of document.querySelectorAll('#score .ug')){const n=flat[+u.dataset.i],w=n.el.closest('.abcjs-staff-wrapper');if(!L.has(w))L.set(w,{y:new Set,b:new Set});L.get(w).y.add(u.getAttribute('y'));L.get(w).b.add(n.bar)}
+         if([...L.values()].some(l=>l.y.size>1))bad.push(SONGS[i].title);lines+=L.size;for(const l of L.values())bars+=l.b.size;
+         if(flat.some(n=>!n.el)||document.querySelectorAll('#score .abcjs-note.abcjs-v0,#score .abcjs-rest.abcjs-v0').length!==flat.length)bad.push('notes '+SONGS[i].title)}
+        $('under').checked=was[1];loadSong(was[0]);return[bad,bars/lines]})()""")
+    check("fingerings: full lines, in one row, no note lost", w[0] == [] and w[1] > 2)
     check("ornaments: names the fingers that move", r == [["left ring finger"], ["left middle finger", "right ring finger"], ["right little finger"], ["left thumb"], ["left little finger"]])
     oe("loadSong(SONGS.findIndex(s=>s.title==='Ode to Joy'));openPanel('tips')")
     before = oe("[cur.title,cur.abc]")

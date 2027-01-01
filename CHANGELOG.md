@@ -25,6 +25,7 @@ The version number lives in `VERSION`.
 - Follow mode: tells you after a run when repeated notes sounded like one long note
 - Fixed: a grace note on the same line as its main note was read with the accidental of the main note
 - Lyrics: words on crowded lines no longer touch each other
+- Fingerings under the notes: on wide screens and in the PDF a line holds as many bars as fit, so there is about a quarter less to scroll
 - Fingerings under the notes have a more even size on phones
 - Editor: the ABC text keeps its height when the ornaments are open; the keys for low A and B read ↓A and ↓B
 - Follow mode: a long, soft last note no longer counts as the first note when the piece or a part starts again
