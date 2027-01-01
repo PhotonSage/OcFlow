@@ -62,10 +62,10 @@ function waitShow(msg,cls){const n=waitNote(),m=n.midi+trans,c=COVER[m];wm.shown
  const r=n.el.getBoundingClientRect();if(r.top<$("transport").offsetHeight+20||r.bottom>innerHeight-40-$("bottom").offsetHeight)scrollBy({top:r.top-innerHeight/2,behavior:"smooth"});
  $("w_grip").innerHTML=c===undefined?"":`<svg viewBox="0 0 380 330">${ocarina(c)}</svg>`;
  $("w_note").textContent=nname(m);$("waitbar").style.setProperty("--done",Math.round(100*pos/seq().length)+"%");$("w_msg").textContent=msg||T("Play this note.");$("waitbar").dataset.cls=cls||""}
-function waitArm(){Object.assign(wm,{held:0,wrong:null,wrongFor:0,missed:false,stale:true})}
+function waitArm(){Object.assign(wm,{held:0,wrong:null,wrongFor:0,missed:false,stale:true,strays:0})}
 function waitBegin(){const p=waitFrom(pos);pos=p<0?waitFrom(0):p;if(pos<0){pos=0;return waitStop()}
- wm={close:wm?.close,grace:0,t:0,done:0,first:0,hard:{},prev:null,again:false,peak:0,gap:null,mute:0,cur:null,beats:[],rated:0,inTime:0,off:new Map()};durClear();$("w_tempo").textContent="";waitArm();waitShow()}
-function waitAdvance(skipped){const n=waitNote(),i=seq()[pos],onset=wm.t-wm.held;
+ wm={close:wm?.close,grace:0,t:0,done:0,first:0,hard:{},heard:[],tone:null,toneFor:0,toneN:0,strays:0,prev:null,again:false,peak:0,gap:null,mute:0,cur:null,beats:[],rated:0,inTime:0,off:new Map()};durClear();$("w_tempo").textContent="";waitArm();waitShow()}
+function waitAdvance(skipped,msg){const n=waitNote(),i=seq()[pos],onset=wm.t-wm.held;
  if(skipped){wm.cur?.g.remove();wm.cur=null;wm.grace=0}
  else{durClose(onset,!wm.missed&&wm.cur?.next===i);
   const c=wm.cur={i,el:n.el,m:n.midi+trans,t0:onset,sound:wm.held,cents:[],...lengths(i)};durBar(c);
@@ -76,14 +76,33 @@ function waitAdvance(skipped){const n=waitNote(),i=seq()[pos],onset=wm.t-wm.held
  let next=waitFrom(pos+1);
  if(next<0){if(!$("loop").checked)return waitFinish();next=waitFrom(0);wm.cur=null;durSummary()}
  pos=next;wm.again=waitNote().midi+trans===wm.prev;   // same note again: needs a new attack first
- waitArm();waitShow(wm.again?T("Same note: tongue it again."):"",skipped?"":"ok")}
+ waitArm();waitShow(wm.again?T("Same note: tongue it again."):msg,skipped?"":"ok")}
 function waitFinish(){const hard=Object.entries(wm.hard).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([m,k])=>`${nname(+m)} (${k}×)`).join(", ");
  const text=T("Done: {n} notes in {s} s, {f} of them first time.",{n:wm.done,s:Math.round(wm.t),f:wm.first})+(hard?" "+T("Trickiest: {x}.",{x:hard}):"")+(wm.rated&&!document.body.classList.contains("nolen")?" "+T("Note lengths: {a} of {b} fit.",{a:wm.inTime,b:wm.rated}):"");
  pitchClose(wm.cur);wm.cur=null;durSummary();
  waitClose();$("w_msg").textContent=text;$("w_note").textContent="🎉";$("w_grip").innerHTML="";$("waitbar").dataset.cls="ok";
  flat.forEach(x=>x.el.classList.remove("now"));pos=0}
+/* Catching up: a note the microphone missed must not stop the player for good. The tones heard last are
+   compared with the next notes of the piece (repeated notes count once, their attack is easy to miss).
+   It needs at least three in a row, more for a longer jump, and two tones the current note cannot
+   explain: trying out fingerings at a difficult spot must not move the piece on. */
+const AHEAD=8;
+function waitTrack(x,dt){const m=Math.round(x);
+ if(m!==wm.tone)Object.assign(wm,{tone:m,toneFor:0,toneN:0});
+ wm.toneFor+=dt;if(++wm.toneN<2||wm.toneFor<.06||wm.heard.at(-1)===m)return;
+ wm.heard=[...wm.heard,m].slice(-AHEAD);if(m!==wm.prev)wm.strays++;
+ if(wm.strays<2||m===waitNote().midi+trans)return;
+ const s=seq(),notes=[];   // the piece around the current note, repeated notes merged
+ for(let p=Math.max(0,pos-AHEAD);p<s.length&&p<=pos+AHEAD;p++)if(waitable(s[p])){const n=flat[s[p]].midi+trans;if(n!==notes.at(-1)?.n)notes.push({n,p})}
+ let best=null;
+ notes.forEach(({p},k)=>{if(p<=pos)return;let len=0;while(len<wm.heard.length&&notes[k-len]?.n===wm.heard.at(-1-len))len++;
+  if(len>=3+Math.floor((p-pos)/4)&&len>(best?.len||0))best={p,len}});
+ if(best){unmiss();pos=best.p;waitAdvance(true,T("Caught up with you."))}}
 // f = detected frequency or null, level = loudness of the window, dt = seconds, dip = quietest moment since the last call
-function waitStep(f,level,dt,dip=level){if(!wm)return;wm.t+=dt;
+function waitStep(f,level,dt,dip=level){if(!wm)return;const run=wm;waitHear(f,level,dt,dip);
+ if(wm!==run)return;if(!f){wm.tone=null;return}
+ waitTrack(fingered(f,+$("oct").value),dt)}
+function waitHear(f,level,dt,dip){wm.t+=dt;
  // New attack: the breath (nearly) stops and the tone comes back. Wavering breath or a pitch
  // the detector loses for a moment must not count, or one long note would pass as two.
  if(dip<wm.peak*.45){wm.gap=Math.min(wm.gap??dip,dip);wm.peak*=.98}
@@ -94,10 +113,11 @@ function waitStep(f,level,dt,dip=level){if(!wm)return;wm.t+=dt;
  // breath or a lost pitch in between do not end it.
  const c=wm.cur;const off=c&&!c.done&&f?fingered(f,+$("oct").value)-c.m:9;
  if(Math.abs(off)<=WTOL){c.sound=wm.t-c.t0;c.cents.push(rawFingered(f,+$("oct").value)-c.m);durGrow()}
- // A breath that sags is not a pause: a tone that still clearly sounds keeps counting
- if(!f||wm.gap!==null&&level<wm.peak*.25){wm.held=Math.max(0,wm.held-dt);wm.wrongFor=0;return}
- const n=waitNote(),m=n.midi+trans,x=fingered(f,+$("oct").value);
- const ok=Math.abs(x-m)<=WTOL||((n.trill||n.orn)&&Math.abs(x-(n.up+trans))<=WTOL);
+ const n=waitNote(),m=n.midi+trans,x=f?fingered(f,+$("oct").value):null;
+ const ok=f&&(Math.abs(x-m)<=WTOL||((n.trill||n.orn)&&Math.abs(x-(n.up+trans))<=WTOL));
+ // A breath that sags is not a pause: a tone that still clearly sounds keeps counting. Much quieter
+ // than before it is only the last note dying away, unless it is the note that is due: soft notes count.
+ if(!f||wm.gap!==null&&level<wm.peak*.25&&!(ok&&Math.round(x)!==wm.prev)){wm.held=Math.max(0,wm.held-dt);wm.wrongFor=0;return}
  // Still the note before, only a bit off: a sharp E must not count as the F that follows
  if(ok&&wm.stale&&wm.prev!==null&&wm.prev!==m&&Math.abs(x-wm.prev)<Math.abs(x-m))return;
  if(ok){unmiss();if(wm.again)return;wm.wrongFor=0;wm.held+=dt;if(wm.held>=.1)waitAdvance();return}
@@ -110,9 +130,10 @@ function waitClose(){unmiss();wm?.close?.();wm=null;$("wait").setAttribute("aria
 function waitStop(){durClear();if(!wm&&$("waitbar").hidden)return;waitAskOff();waitClose();$("waitbar").hidden=true;flat.forEach(x=>x.el?.classList.remove("now"))}
 let calSkipped=false;
 function waitAsk(){stop();$("waitbar").hidden=false;$("w_ask").hidden=false;$("waitbar").classList.add("ask");$("waitbar").dataset.cls="";
- $("w_grip").innerHTML="";$("w_note").textContent="";$("w_msg").textContent=T("Calibrate first: play low C once so OcFlow recognises your ocarina.")}
+ $("w_grip").innerHTML="";$("w_note").textContent="";$("w_msg").textContent=calUneven($("oct").value)?T("Your calibration looks off: low C and G are {n} cents apart. Please calibrate again.",{n:Math.round(Math.abs(calGap(calLoad($("oct").value)))*100)}):
+  T("Calibrate first: play low C once so OcFlow recognises your ocarina.")}
 function waitAskOff(){$("w_ask").hidden=true;$("waitbar").classList.remove("ask")}
-async function waitStart(){if(!isCal($("oct").value)&&!calSkipped)return waitAsk();waitAskOff();stop();$("waitbar").hidden=false;$("w_note").textContent="";$("w_grip").innerHTML="";$("w_msg").textContent=T("Starting microphone …");
+async function waitStart(){if((!isCal($("oct").value)||calUneven($("oct").value))&&!calSkipped)return waitAsk();waitAskOff();stop();$("waitbar").hidden=false;$("w_note").textContent="";$("w_grip").innerHTML="";$("w_msg").textContent=T("Starting microphone …");
  const token=wm={};$("wait").setAttribute("aria-pressed",true);
  const mic=await openMic((f,level,dt,dip)=>{if(wm&&performance.now()>wm.mute)waitStep(f,level,dt,dip)});
  if(wm!==token){mic.close?.();return}

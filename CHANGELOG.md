@@ -17,6 +17,8 @@ The version number lives in `VERSION`.
 - The “Microphone” menu is now called “Tune & train”
 - Follow mode: shows how long you hold each note, measured against your own tempo; after a run, notes that were too short or too long are named
 - Follow mode: one long note is no longer counted as two; a repeated note needs a short break
+- Follow mode: soft notes count, and a note the microphone missed no longer stops you: it catches up with what you play
+- Calibration asks again when low C and G do not fit together
 - Follow mode: a wrong tone turns the note red and shows on the staff what was heard
 
 ## 0.2.2

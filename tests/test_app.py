@@ -422,6 +422,32 @@ with sync_playwright() as p:
     check("follow mode: a note that rings on is not called wrong", r[1] and r[2] != "bad")
     ph.close()
 
+    # --- follow mode: soft and missed notes, catching up, uneven calibration ---
+    cu = browser.new_page()
+    cu.on("pageerror", lambda e: errors.append(str(e)))
+    cu.goto(URL)
+    r = cu.evaluate("""(()=>{loadSong(SONGS.findIndex(s=>s.title==='All My Little Ducklings'));store.set(calKey($('oct').value),'{"60":0}');
+        const hz=m=>440*2**((m+ +$('oct').value-69)/12),play=(m,lv=.2)=>{for(let i=0;i<6;i++)waitStep(hz(m),lv,.04);waitStep(null,0,.04,0)},
+          go=f=>{pos=0;wm={close(){}};waitBegin();f();const p=pos;waitStop();return p};
+        return [go(()=>{play(60);play(62,.03);play(64)}),              // a soft note right after a loud one
+          go(()=>{play(60);play(64);play(65)}),                        // D missing: two tones are not enough
+          go(()=>{play(60);play(64);play(65);play(67)}),               // D missing: three in a row catch up
+          go(()=>{play(60);for(const m of [65,69,64,72,60,71])play(m)}), // trying out fingerings
+          go(()=>{play(60);play(62);for(let k=0;k<3;k++){play(65);play(67)}})]})()""")
+    check("follow mode: a soft note counts", r[0] == 3)
+    check("follow mode: catches up after a missed note, not before three tones in a row", r[1:3] == [1, 5])
+    check("follow mode: trying out other notes does not move on", r[3] == 1 and r[4] == 2)
+    r = cu.evaluate("""(()=>{const oct=$('oct').value,out=[];calSkipped=false;store.set(calKey(oct),'{"60":0.9,"67":0}');$('wait').click();
+        out.push(!$('w_ask').hidden,$('w_msg').textContent.includes('90'));$('wait').click();
+        $('test').click();document.querySelector('[data-mode=cal]').click();tm.running=true;calBegin();
+        const hold=(m,o)=>{for(let i=0;i<50;i++)calStep(440*2**((m+o+ +oct-69)/12),.04);for(let i=0;i<12;i++)calStep(null,.04)};
+        hold(60,.9);hold(67,0);out.push(tm.i);hold(60,.1);hold(67,0);out.push(tm.i,calUneven(oct),calLoad(oct)[60]);
+        calBegin();hold(60,.9);hold(67,0);hold(60,.9);hold(67,0);hold(72,0);out.push(tm.i,calUneven(oct));
+        tunerStop();$('tuner').close();return out})()""")
+    check("follow mode: an uneven calibration is pointed out", r[:2] == [True, True])
+    check("calibration: C and G that do not fit are asked again, once", r[2:] == [0, 2, False, 0.1, 2, False])
+    cu.close()
+
     # --- follow mode: back to the start, note lengths can be hidden ---
     fb = browser.new_page()
     fb.on("pageerror", lambda e: errors.append(str(e)))
