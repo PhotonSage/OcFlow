@@ -10,10 +10,22 @@ https://github.com/user-attachments/assets/e02d3b9f-3fe2-4078-8ab2-7becd7ec2b63
 Ich spiele Ocarina und keine App hat so richtig gepasst, also habe ich meine eigene gebaut. Kostenlos, ohne Konto,
 nichts verlässt dein Gerät.
 
+## Fokus
+OcFlow hilft dir, nach Noten ein besserer Ocarina-Spieler zu werden.
+Die App ist für Hobbyspieler, die besser werden und sich an schwerere Stücke wagen wollen.
+- **Noten zuerst.** Die Griffbilder sind zum Nachschlagen da.
+- **Schwere Stellen üben.** Stelle auswählen, langsamer stellen, wiederholen.
+- **Ehrliche Rückmeldung.** Der Folgemodus hört zu und zeigt, was nicht gepasst hat.
+
+**Bewusst nicht:**
+- Kein Konto, keine Werbung, kein Tracking
+- Kein reiner Tabulatur-Modus
+- Keine Punkte oder Serien
+
 ## Schnellstart
 1. [App öffnen](https://photonsage.github.io/OcFlow/) und ein Lied aus der Bibliothek wählen.
 2. Unter **Instrument** deine Ocarina einstellen.
-3. Abspielen und der virtuellen Ocarina folgen.
+3. Abspielen und den Noten folgen; die virtuelle Ocarina zeigt den Griff.
 
 Die Oberfläche ist zunächst englisch; der Knopf 🌐 schaltet auf Deutsch um.
 Am Laptop oder Monitor haben die Noten am meisten Platz, das Handy ist praktisch für unterwegs.
