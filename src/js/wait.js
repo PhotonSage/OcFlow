@@ -118,8 +118,11 @@ function waitHear(f,level,dt,dip){wm.t+=dt;
  // New attack: the breath (nearly) stops and the tone comes back. Wavering breath or a pitch
  // the detector loses for a moment must not count, or one long note would pass as two.
  if(dip<wm.peak*.45){wm.gap=Math.min(wm.gap??dip,dip);wm.peak*=.98}
- else{if(wm.gap!==null&&dip>Math.max(wm.gap*2,wm.peak*.25)){wm.gap=null;wm.again=false;wm.stale=false;wm.peak=level;
-   if(wm.cur&&waitNote().midi+trans===wm.cur.m)wm.cur.done=true}
+ else{if(wm.gap!==null&&dip>Math.max(wm.gap*2,wm.peak*.25)){wm.gap=null;
+   // the breath may waver right after the attack: too early for the same note once more
+   if(wm.again&&wm.cur&&wm.t-wm.cur.t0<Math.min(.2,.6*wm.cur.note*(ownSpb()??60/+$("bpm").value)))wm.peak=level;
+   else{wm.again=false;wm.stale=false;wm.peak=level;
+   if(wm.cur&&waitNote().midi+trans===wm.cur.m)wm.cur.done=true}}
   wm.peak=Math.max(level,wm.peak*.98)}
  // how long the last note is held: up to the last moment its pitch is heard. Short dips in the
  // breath or a lost pitch in between do not end it.

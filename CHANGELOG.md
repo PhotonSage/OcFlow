@@ -10,6 +10,8 @@ The version number lives in `VERSION`.
 - Library: filter by artist (composer or band); the search takes several words and ignores accents; difficulty is shown as a quarter, eighth or sixteenth note
 - Private notes per song, shown under the practice tips; left out when you save a single song
 - Editor: short help with the most important ABC signs and an example to try
+- Calibration: starts listening right away, shows how long to hold, repeats only the note that does not fit and ends with a “Done” button
+- Follow mode: breath wavering right after the attack no longer counts as a second note
 - The editor keeps comments, further titles and unknown settings of a song file
 
 ## 0.3.0
