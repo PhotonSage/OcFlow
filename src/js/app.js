@@ -121,7 +121,7 @@ function keyGrid(){const box=$("keygrid"),n=notes();box.innerHTML="";if(!tonic()
 function facts(){const m=notes().map(n=>n.midi+trans);
  $("facts").textContent=m.length?[LEVELS[/^[123]$/.test(cur.level)?cur.level-1:estimate(notes(),cur.tempo,trans)],keyName(trans),
   nname(Math.min(...m))+" – "+nname(Math.max(...m)),cur.tempo+" BPM"].filter(Boolean).join(" · "):""}
-function show(){layout();keyGrid();facts();const out=bad(trans);out.forEach(n=>n.el.classList.add("out"));
+function show(){layout();keyGrid();facts();ornList();const out=bad(trans);out.forEach(n=>n.el.classList.add("out"));
  $("range").classList.toggle("warn",out.length>0);
  $("tv").textContent=(trans>0?"+":"")+trans;
  $("range").textContent=out.length?(out.length==1?T("⚠ 1 note (purple) is outside your range."):T("⚠ {n} notes (purple) are outside your range.",{n:out.length})):T("✓ All notes are within your range.");
@@ -133,7 +133,7 @@ $("down").onclick=e=>{e.preventDefault();low=false;transpose(trans-1)};$("up").o
 const cost=s=>notes().reduce((c,n)=>{const m=n.midi+s;if(m<LO||m>HI||COVER[m]===undefined)return c+1000;
  return c+([1,3,6,8,10].includes(m%12)?3:0)+(m>=76?1:0)+(m>77?3:0)},Math.abs(s)*.1);
 $("fit").onclick=()=>{low=false;let best=0;for(let s=-12;s<=12;s++)if(cost(s)<cost(best))best=s;transpose(best)};
-function mark(){rects.forEach((r,i)=>r.classList.toggle("sel",!!sel&&i>=sel[0]&&i<=sel[1]));drawCursor()}
+function mark(){noteBox(null);rects.forEach((r,i)=>r.classList.toggle("sel",!!sel&&i>=sel[0]&&i<=sel[1]));drawCursor()}
 let drag=null;
 const at=e=>{const h=document.elementsFromPoint(e.clientX,e.clientY).find(x=>x.classList.contains("hit"));return h?+h.dataset.i:null};
 $("score").addEventListener("pointerdown",e=>{const knob=e.target.classList.contains("knob"),i=knob?curNote():at(e);if(i===null)return;
@@ -146,7 +146,7 @@ addEventListener("pointermove",e=>{if(!drag||drag.mode=="done")return;const i=at
  const t=drag.touch;
  if(t){const dx=Math.abs(e.clientX-t.x);if(dx<20||dx<Math.abs(e.clientY-t.y))return;drag.touch=null;drag.was=playing;if(playing)stop()}
  if(drag.mode=="cursor")setCursor(i);else if(i!==drag.from||drag.moved){drag.moved=true;setSel(drag.from,i)}});
-addEventListener("pointerup",()=>{if(!drag)return;if(drag.touch){drag.was=playing;if(playing)stop()}if(drag.mode=="note"){if(drag.moved){pos=0;mark()}else setCursor(drag.from)}
+addEventListener("pointerup",()=>{if(!drag)return;if(drag.touch){drag.was=playing;if(playing)stop()}if(drag.mode=="note"){if(drag.moved){pos=0;mark()}else{setCursor(drag.from);if(ornOn&&!drag.was&&$("waitbar").hidden)noteBox(drag.from)}}
  const was=drag.was;drag=null;if(was)start(false)});
 // The browser took over (scrolling): leave playback alone, or resume it
 addEventListener("pointercancel",()=>{const was=drag&&drag.was;drag=null;if(was)start(false)});
@@ -169,22 +169,28 @@ function trill(main,up,t,dur){const tail=Math.min(.6,dur*.3),end=t+dur-tail,g=ct
   d.gain.setValueAtTime(0,x);d.gain.linearRampToValueAtTime(main*m*.007,x+tail*.6);lfo.connect(d).connect(o.frequency);
   o.connect(a).connect(g);o.start(t);o.stop(t+dur+.02)});
  lfo.start(t);lfo.stop(t+dur+.02)}
-// Several notes on one breath: only the fingers change
-function glide(seq,t,len){const g=ctx.createGain();
+// Several notes on one breath: only the fingers change. slide: pitch the last note slides up from; vib: the breath pulses on it
+function glide(seq,t,len,{slide,vib}={}){const g=ctx.createGain();
  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.3,t+.02);g.gain.setValueAtTime(.3,t+Math.max(.025,len-.05));g.gain.linearRampToValueAtTime(0,t+len);g.connect(master);
+ const on=t+len-seq.at(-1)[1],rest=t+len-on,lfo=vib&&ctx.createOscillator();
+ // vibrato begins once the note is steady; on the ocarina the pitch moves with the breath, about 15 cents each way
+ const pulse=(param,depth)=>{const d=ctx.createGain(),s=on+rest*.2;d.gain.setValueAtTime(0,s);d.gain.linearRampToValueAtTime(depth,s+rest*.25);d.gain.setValueAtTime(depth,on+rest*.85);d.gain.linearRampToValueAtTime(0,on+rest);lfo.connect(d).connect(param)};
+ if(lfo){lfo.frequency.value=5;lfo.start(t);lfo.stop(t+len+.02);pulse(g.gain,.05)}
  [[1,1],[2,.06]].forEach(([m,v])=>{const o=ctx.createOscillator(),a=ctx.createGain();a.gain.value=v;let x=t;
   for(const[f,d]of seq){o.frequency.setValueAtTime(f*m,x);x+=d}
+  const last=seq.at(-1)[0]*m;if(slide){o.frequency.setValueAtTime(slide*m,on);o.frequency.exponentialRampToValueAtTime(last,on+Math.min(.2,rest/3))}
+  if(lfo)pulse(o.frequency,last*.009);
   o.connect(a).connect(g);o.start(t);o.stop(t+len+.02)})}
 // Play a note including its ornament; hz turns a note number into a frequency
 function voice(n,hz,t,len,ornaments){const f=hz(n.midi);
  if(n.staccato)len*=.5;
- if(!ornaments||!(n.trill||n.orn||n.grace.length)){tone(f,t,len,.3);tone(f*2,t,len,.018);return}
+ if(!ornaments||!(n.trill||n.orn||n.grace.length||n.slide||n.vib)){tone(f,t,len,.3);tone(f*2,t,len,.018);return}
  const step=Math.min(.08,len/8),seq=n.grace.map(m=>[hz(m),step]),lead=seq.length*step;
  if(n.trill){if(lead){glide(seq,t,lead)}return trill(f,hz(n.up),t+lead,len-lead)}
  if(n.orn==="mordent")seq.push([f,step],[hz(n.lo),step]);
  if(n.orn==="prall")seq.push([f,step],[hz(n.up),step]);
  if(n.orn==="turn"){const s=Math.min(.12,len/5);seq.push([hz(n.up),s],[f,s],[hz(n.lo),s])}
- const used=seq.reduce((a,x)=>a+x[1],0);seq.push([f,len-used]);glide(seq,t,len)}
+ const used=seq.reduce((a,x)=>a+x[1],0);seq.push([f,len-used]);glide(seq,t,len,{slide:n.slide&&hz(n.lo),vib:n.vib})}
 // Fermata: how many extra beats to hold
 const holdOf=n=>n.fermata?n.d*.75:0;
 const swing=p=>{const beat=60/+$("bpm").value;if(!cur.swing)return p*beat;const w=Math.floor(p),f=p-w;return(w+(f<=.5?f*4/3:2/3+(f-.5)*2/3))*beat};
@@ -203,7 +209,7 @@ function schedule(t0,from,countIn){
    voice(n,hz,s,len,$("trills").checked)}
   shift+=holdOf(n)*beat;p+=n.d}
  return origin+shift+swing(p)}
-function start(countIn=$("cnt").checked){if(wm)waitStop();stop();audio();
+function start(countIn=$("cnt").checked){if(wm)waitStop();stop();noteBox(null);audio();
  master=ctx.createGain();master.connect(output());playing=true;awake();setBtn($("play"),"pause");
  const lead=countIn?swing(cur.meter+offset(curNote())):0;
  endT=schedule(ctx.currentTime+.1+lead,pos,countIn);
@@ -246,7 +252,7 @@ function header(){const own=songTips(cur);$("mynotes").hidden=!cur.notes.length;
  $("bpm").value=cur.tempo;tempoLabel()}
 function loadSong(i){stop();songIndex=i;cur=SONGS[i];trans=Math.max(-12,Math.min(12,Math.round(+store.get("tr-"+songKey(cur))||0)));low=false;sel=null;pos=0;store.set("song",songKey(cur));
  header();$("lyrics").closest("label").hidden=!/^w:/im.test(cur.abc);const bpm=+store.get("bpm-"+songKey(cur));if(bpm){$("bpm").value=bpm;tempoLabel()}
- show();order=playOrder(bars,cur.order);mark();panel();scrollTo(0,0)}
+ show();order=playOrder(bars,cur.order);mark();panel();ornBar();scrollTo(0,0)}
 
 /* Fingering diagrams following the ocarinamusic chart (12-hole, Asian system).
    a b c d = left hand (little finger to index), e f g = right hand, p q = split little-finger hole,

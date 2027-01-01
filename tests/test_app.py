@@ -145,6 +145,8 @@ with sync_playwright() as p:
     orn = page.evaluate("""(()=>{const n=readBars('X:1\\nL:1/4\\nK:C\\n{d}c !mordent!G !pralltriller!G !turn!G | .C !fermata!C !trill!E |]\\n').bars.flat();
         return [n[0].grace, n[1].orn, n[1].lo, n[2].orn, n[2].up, n[3].orn, n[4].staccato, n[5].fermata, n[6].trill]})()""")
     check("ornaments are parsed", orn == [[74], "mordent", 65, "prall", 69, "turn", True, True, True])
+    orn = page.evaluate("""(()=>{const n=readBars('X:1\\nL:1/4\\nK:C\\n{f}^f !slide!G "^vib."A C|\\n').bars.flat();return [n[0].grace,n[0].midi,n[1].slide,n[1].lo,n[2].vib,n[3].vib]})()""")
+    check("a grace note does not take the accidental of its main note; slide and vibrato are parsed", orn == [[77], 78, True, 65, True, False])
     page.evaluate("loadSong(SONGS.findIndex(s=>s.title==='Ornament Study'))")
     page.click("#play"); page.wait_for_timeout(600)
     ends = page.evaluate("[events.at(-1).e - events.at(-1).s, 4*60/+$('bpm').value]")
@@ -656,6 +658,48 @@ with sync_playwright() as p:
         $('t_mic').textContent='Microphone: '+'long name '.repeat(20);const d=$('tuner'),bad=d.scrollHeight>d.clientHeight||d.scrollWidth>d.clientWidth;tunerStop();return bad})""")
     check("tuner: no scrolling in a small window", r == [])
     pg.close()
+
+    # --- Ornaments: added by hand on the sheet, the song itself stays as it is ---
+    op = browser.new_page(viewport={"width": 1200, "height": 900}, locale="en-US")
+    op.on("pageerror", lambda e: errors.append(str(e)))
+    op.goto(URL)
+    op.set_default_timeout(5000)
+    oe = op.evaluate
+    r = oe("""(()=>{const main=a=>JSON.stringify(readBars(a).bars.map(b=>b.map(n=>[n.midi,n.d,n.tie,n.slur]))),bad=[];
+        for(const s of SONGS){const n=readBars(s.abc).bars.flat();n.forEach((x,i)=>{if(x.midi===null)return;for(const k of[...OFFERED,null]){
+          const t=parseSong(versionText(s,ornamentAbc(s.abc,i,k))),r=readBars(t.abc),y=r.bars.flat()[i],want=k?[k]:[];
+          if(main(t.abc)!==main(s.abc)||r.warnings.length>readBars(s.abc).warnings.length||String(melodic(y))!==String(want)||k==='grace'&&y.grace[0]!==x.up||y.staccato!==x.staccato||t.tips.join()!==s.tips.join())bad.push([s.title,i,k])}})}return bad})()""")
+    check("ornaments: every kind on every note, the melody stays", r == [])
+    r = oe("""(()=>{trans=0;return[moving(67,69),moving(69,70),moving(60,62),moving(72,74),moving(76,77)]})()""")
+    check("ornaments: names the fingers that move", r == [["left ring finger"], ["left middle finger", "right ring finger"], ["right little finger"], ["left thumb"], ["left little finger"]])
+    oe("loadSong(SONGS.findIndex(s=>s.title==='Ode to Joy'));openPanel('tips')")
+    before = oe("[cur.title,cur.abc]")
+    note = lambda i: op.locator(f'#score rect.hit[data-i="{i}"]').click()
+    note(2)
+    off = op.is_visible("#notebox")
+    op.click("#ornadd"); note(2)
+    a = [off, op.is_visible("#notebox")]
+    op.click("#notebox [data-kind=trill]"); a += [oe("melodic(flat[2]).join()"), oe("pos"), op.is_visible("#ornlist"), "finger" in op.inner_text("#notebox p")]
+    op.click("#notebox [data-kind=slide]"); a.append(oe("melodic(flat[2]).join()"))
+    op.click("#ornoff"); a.append(oe("melodic(flat[2]).join()"))
+    check("ornaments: box only when switched on; add, change, remove", a == [False, True, "trill", 2, True, True, "slide", ""])
+    op.click("#ornback"); check("ornaments: back to the original", oe("[cur.title,cur.abc]") == before and not oe("!!cur.from"))
+    oe("transpose(2)"); note(0); op.click("#notebox [data-kind=vibrato]"); kept = oe("trans"); op.click("#ornkeep")
+    check("ornaments: kept as an own song, key stays", [kept, oe("[cur.title,cur.user,trans,!!cur.from]")] == [2, [before[0] + " (ornamented)", True, 2, False]] and oe("t=>SONGS.some(s=>s.title===t[0]&&s.abc===t[1])", before))
+    note(4); op.click("#notebox [data-kind=grace]"); op.click("#ornkeep")
+    check("ornaments: a kept version is updated, not copied again", oe("SONGS.filter(s=>s.title.startsWith('Ode to Joy')).length") == 2 and oe("[melodic(flat[0]),melodic(flat[4])].join()") == "vibrato,grace")
+    op.click("#orndone"); note(4); check("ornaments: Done switches the box off", not op.is_visible("#notebox") and not op.is_visible("#ornbox"))
+    r = oe("""async()=>{const was=[ctx,master],out=[];for(const abc of['C8','"^vib."C8','!slide!E8']){ctx=new OfflineAudioContext(1,48000*4,48000);master=ctx.createGain();master.connect(ctx.destination);
+        voice(readBars('X:1\\nL:1/8\\nK:C\\n'+abc+'|').bars.flat()[0],m=>440*2**((m-69)/12),0,3,true);const x=(await ctx.startRendering()).getChannelData(0),at=t=>69+12*Math.log2(detectPitch(x.subarray(t*48000,t*48000+2048),48000)/440);
+        const p=range(0,40).map(k=>at(1.2+k*.02));out.push([Math.round((Math.max(...p)-Math.min(...p))*100),at(.01),at(1)])}[ctx,master]=was;return out}""")
+    check("ornaments are heard: vibrato moves the pitch a little, a slide comes from the note below", r[0][0] < 3 and 15 < r[1][0] < 45 and r[2][1] < 63.7 and abs(r[2][2] - 64) < .1)
+    op.set_viewport_size({"width": 375, "height": 740}); op.wait_for_timeout(500); op.click("#ornadd") if op.is_visible("#ornadd") else oe("ornMode(true)")
+    bad = []
+    for i in range(0, oe("flat.length"), 5):
+        oe("i=>noteBox(i)", i)
+        if not oe("(()=>{const b=$('notebox').getBoundingClientRect();return b.left>=0&&b.right<=innerWidth&&document.documentElement.scrollWidth<=innerWidth})()"): bad.append(i)
+    check("ornaments: the box fits on a phone", bad == [])
+    op.close()
 
     # --- iOS: declare media playback (silent switch), switch while the microphone is open ---
     fake = p.chromium.launch(args=["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"])

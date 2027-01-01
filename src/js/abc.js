@@ -54,17 +54,19 @@ function readBars(abc){
    if(e.el_type!="note")continue;
    if(e.startTriplet)fac=e.tripletMultiplier;
    const p=e.pitches&&e.pitches[e.pitches.length-1];
-   const n={d:e.duration*4*fac,midi:null,up:null,tie:false,slur:false,trill:(e.decoration||[]).some(d=>d=="trill"||d=="trillh")};
-   // Further ornaments: mordent (down), upper mordent (up), turn, staccato, fermata, grace note
+   const n={d:e.duration*4*fac,midi:null,up:null,lo:null,tie:false,slur:false,trill:(e.decoration||[]).some(d=>d=="trill"||d=="trillh")};
+   // Further ornaments: mordent (down), upper mordent (up), turn, slide, vibrato, staccato, fermata, grace note
    const deco=e.decoration||[],has=(...x)=>x.some(y=>deco.includes(y));
    n.orn=has("mordent","lowermordent")?"mordent":has("uppermordent","pralltriller")?"prall":has("turn")?"turn":null;
+   n.slide=has("slide");n.vib=(e.chord||[]).some(c=>/^vib/i.test(c.name));
    n.staccato=has("staccato");n.fermata=has("fermata");n.grace=[];
    if(p){const st7=mod(p.pitch,7);
+    // grace notes come first: the accidental of the main note does not hold for them yet
+    n.grace=(e.gracenotes||[]).map(g=>midi(g.pitch,g.accidental?ACC[g.accidental]??0:g.pitch in acc?acc[g.pitch]:key[mod(g.pitch,7)]||0));
     if(p.accidental)acc[p.pitch]=ACC[p.accidental]??0;
     n.midi=midi(p.pitch,p.pitch in acc?acc[p.pitch]:key[st7]||0);
     const near=s=>midi(s,s in acc?acc[s]:key[mod(s,7)]||0);
-    if(n.trill||n.orn){n.up=near(p.pitch+1);n.lo=near(p.pitch-1)}
-    n.grace=(e.gracenotes||[]).map(g=>midi(g.pitch,g.accidental?ACC[g.accidental]??0:g.pitch in acc?acc[g.pitch]:key[mod(g.pitch,7)]||0));
+    n.up=near(p.pitch+1);n.lo=near(p.pitch-1);
     n.tie=!!p.startTie;depth+=(p.startSlur||[]).length}
    depth+=(e.startSlur||[]).length;
    depth=Math.max(0,depth-(p&&p.endSlur||[]).length-(e.endSlur||[]).length);

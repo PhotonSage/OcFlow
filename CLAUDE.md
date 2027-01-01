@@ -19,4 +19,5 @@ Practice app for the 12-hole and 6-hole ocarina. The result is a single offline 
 ## Layout notes
 - `folder.js`: song folder on disk (File System Access API); `%%oca:note` is private and must never get into `songs/` or single-song exports.
 - `record.js`: play a song in (microphone to ABC).
+- `ornament.js`: ornaments and the fingers they move, adding them on the sheet to a copy of the song (`cur.from` is the original).
 - Behaviour tests use `tests/fixtures/`, never `songs/`; `tests/check_songs.py` validates song folders.

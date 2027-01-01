@@ -60,10 +60,10 @@ function caret(){const t=$("f_body"),end=t.value.search(/\s*\|\](?=\s*(?:\n[wW]:
 function changed(t){if(!t.hidden&&matchMedia("(pointer:fine)").matches)t.focus();preview();
  enotes.findLast(n=>n.from>=0&&n.from<t.selectionEnd)?.el.scrollIntoView({block:"nearest"})}
 function insert(str){remember();const[t,a,b]=caret(),pre=t.value.slice(0,a);
- t.setRangeText((pre&&!/[\s(}!.]$/.test(pre)&&!str.startsWith(")")&&str!=="-"?" ":"")+str,a,b,"end");changed(t)}
+ t.setRangeText((pre&&!/[\s(}!."]$/.test(pre)&&!str.startsWith(")")&&str!=="-"?" ":"")+str,a,b,"end");changed(t)}
 // Delete the selection, otherwise the last note or sign before the cursor
 function erase(){const[t,a,b]=caret();let from=a;
- if(a===b){const m=t.value.slice(0,a).match(/[ \t]*(?:(?:![a-z]+!|\{[^}]*\}|\.)*[=^_]?[A-Ga-gz][,']*[\d\/]*[<>]?|\(3|:\||\|:|\S)\s*$/);if(!m)return;from=m.index}
+ if(a===b){const m=t.value.slice(0,a).match(/[ \t]*(?:(?:![a-z]+!|"[^"]*"|\{[^}]*\}|\.)*[=^_]?[A-Ga-gz][,']*[\d\/]*[<>]?|\(3|:\||\|:|\S)\s*$/);if(!m)return;from=m.index}
  remember();t.setRangeText("",from,b,"end");changed(t)}
 // Length in eighths -> notation relative to the song's unit length L:
 function suffix(eighths){const[a,b]=unit.split("/").map(Number);let n=eighths*2*b,d=16*a;for(let x=n,y=d;;){if(!y){n/=x;d/=x;break}[x,y]=[y,x%y]}
@@ -119,10 +119,10 @@ function edPlay(){
  edStop=setTimeout(()=>$("eloop").checked?edPlay():edHalt(),(t-ctx.currentTime)*1000)}
 $("eplay").onclick=()=>edPlaying?edHalt():edPlay();
 let graceNext=false;   // Grace note chosen: the next note gets the note above as a grace note
-for(const[n,label]of[...KEYNOTES,["z",T("Rest")],[" |",T("Bar |")],["(",T("Slur (")],[")",T(") End")],["-",T("Tie")],["(3",T("Triplet")],["!trill!",T("Trill")],["{d}",T("Grace note")],["!mordent!",T("Mordent")],["!pralltriller!",T("Upper mordent")],["!turn!",T("Turn")],[".",T("Staccato")],["!fermata!",T("Fermata")],[" |:","|:"],[" :|",":|"]]){
+for(const[n,label]of[...KEYNOTES,["z",T("Rest")],[" |",T("Bar |")],["(",T("Slur (")],[")",T(") End")],["-",T("Tie")],["(3",T("Triplet")],["!trill!",T("Trill")],["{d}",T("Grace note")],["!mordent!",T("Mordent")],["!pralltriller!",T("Upper mordent")],["!turn!",T("Turn")],["!slide!",T("Slide")],['"^vib."',T("Vibrato")],[".",T("Staccato")],["!fermata!",T("Fermata")],[" |:","|:"],[" :|",":|"]]){
  const b=document.createElement("button");b.textContent=label;b.type="button";
  const isNote=/^[A-Ga-gz],?$/.test(n);
- const help={"z":"Rest of the chosen length","|":"Bar line: end of a bar","(":"Start a slur: play without tonguing again",")":"End the slur","-":"Tie: joins two equal notes","(3":"Triplet: the next three notes in the time of two","!trill!":"Trill on the next note","{d}":"Grace note: the next note gets a quick note from above.","!mordent!":"Mordent on the next note: flick to the note below.","!pralltriller!":"Upper mordent on the next note: flick to the note above.","!turn!":"Turn: note above, main note, note below, main note.",".":"Staccato: play the next note short.","!fermata!":"Fermata: hold the next note longer.","|:":"Repeat starts","#":"",":|":"Repeat ends"}[n.trim()];
+ const help={"z":"Rest of the chosen length","|":"Bar line: end of a bar","(":"Start a slur: play without tonguing again",")":"End the slur","-":"Tie: joins two equal notes","(3":"Triplet: the next three notes in the time of two","!trill!":"Trill on the next note","{d}":"Grace note: the next note gets a quick note from above.","!mordent!":"Mordent on the next note: flick to the note below.","!pralltriller!":"Upper mordent on the next note: flick to the note above.","!turn!":"Turn: note above, main note, note below, main note.","!slide!":"Slide up into the next note from the note below.",'"^vib."':"Vibrato on the next note: let the breath pulse gently.",".":"Staccato: play the next note short.","!fermata!":"Fermata: hold the next note longer.","|:":"Repeat starts","#":"",":|":"Repeat ends"}[n.trim()];
  b.title=help?T(help):T("Insert note {x}",{x:label});
  b.onclick=()=>{if(n==="{d}"){graceNext=!graceNext;b.setAttribute("aria-pressed",graceNext);return}
   if(!isNote)return insert(n.trim());const acc=n==="z"?"":$("acc").value;

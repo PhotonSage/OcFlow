@@ -38,6 +38,9 @@ E E F G | G F E D |]
 **Limits:** one voice; in chords the top note counts. Music is written as for a C ocarina
 (low A = `A,` to high G = `g`).
 
+**Ornaments** that are played back: grace notes `{d}`, `!trill!`, `!mordent!`, `!pralltriller!`, `!turn!`, `!slide!`,
+`"^vib."` (vibrato), `.` (staccato) and `!fermata!`.
+
 ## Lyrics
 Standard ABC `w:` lines below a line of music, one syllable per note (`-` splits a word, `_` holds, `*` skips a note).
 Further verses go into `W:` lines at the end of the tune; they appear as a text block below the music.
