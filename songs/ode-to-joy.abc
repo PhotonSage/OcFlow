@@ -1,0 +1,21 @@
+X:1
+T:Ode to Joy
+C:Ludwig van Beethoven
+S:Symphony No. 9, Op. 125, 4th movement (theme, transposed)
+%%oca:year 1824
+%%oca:title_de Ode an die Freude
+%%oca:genre Classical
+%%oca:tip_de **Alles in Nachbarschritten:** gut für gleichmäßigen Atem.
+%%oca:tip_de **Takt 4 und 8:** punktierten Rhythmus erst klatschen.
+%%oca:tip_de **Takt 12–13:** Das H kommt einen Schlag zu früh und wird über den Taktstrich gehalten.
+%%oca:tip **Bars 12–13:** the B comes one beat early and is held across the bar line.
+%%oca:tip **Mostly steps:** good for an even breath.
+%%oca:tip **Bars 4 and 8:** clap the dotted rhythm first.
+M:4/4
+L:1/4
+Q:1/4=96
+K:G
+B B c d | d c B A | G G A B | B3/2 A/ A2 |
+B B c d | d c B A | G G A B | A3/2 G/ G2 |
+A A B G | A B/c/ B G | A B/c/ B A | G A D B- |
+B B c d | d c B A | G G A B | A3/2 G/ G2 |]

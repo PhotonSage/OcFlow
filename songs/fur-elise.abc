@@ -1,0 +1,16 @@
+X:1
+T:Für Elise (theme)
+C:Ludwig van Beethoven
+S:Bagatelle WoO 59 (theme)
+%%oca:year 1810
+%%oca:title_de Für Elise (Thema)
+%%oca:genre Classical
+%%oca:firstbar 1
+%%oca:tip **E–D# wobble:** practise it alone, slowly and evenly.
+%%oca:tip_de **Wechsel E–Dis:** allein üben, langsam und gleichmäßig.
+M:3/8
+L:1/16
+Q:1/4=60
+K:Am
+e^d | e^deB=dc | A2 z CEA | B2 z E^GB | c2 z Ee^d |
+e^deB=dc | A2 z CEA | B2 z EcB | A4 |]

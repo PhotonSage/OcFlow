@@ -1,0 +1,26 @@
+X:1
+T:Sí Bheag, Sí Mhór
+C:Turlough O'Carolan
+S:Irish harp tune (transposed)
+%%oca:arranger OcFlow
+%%oca:genre Folk song
+%%oca:firstbar 1
+%%oca:level 3
+%%oca:tip **Sing it, don't count it:** long phrases, calm breath, no hurry.
+%%oca:tip_de **Singen statt zählen:** lange Bögen, ruhiger Atem, keine Eile.
+%%oca:tip **Low B flat (bar 12):** very little air, otherwise the pitch jumps.
+%%oca:tip_de **Tiefes B (Takt 12):** sehr wenig Luft, sonst kippt der Ton.
+%%oca:tip **The second part climbs to the high G:** learn it separately.
+%%oca:tip_de **Der zweite Teil steigt bis zum hohen G:** einzeln lernen.
+M:3/4
+L:1/8
+Q:1/4=95
+K:Bb
+Bc |: d3 c B2 | B2 Bc B2 | G4 F2 | D4 F2 |
+GF GA B2 | c4 Bc | d2 d2 c2 | B4 d2 |
+G4 c2 | F4 B2 | D4 C2 | B,4 c2 |
+G4 c2 | F4 BA | B6 | B4 Bc :|
+|: d2 dc B2 | cB cd f2 | g4 f2 | d4 cB |
+c4 f2 | d4 c2 | B4 G2 | F4 GF |
+D4 C2 | B,4 d2 | G4 c2 | F4 f2 |
+gf ed cB | c4 BA | B6 |1 B4 Bc :|2 B6 |]
