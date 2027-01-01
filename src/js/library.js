@@ -10,7 +10,9 @@ function estimate(n,tempo,shift){const m=n.map(x=>x.midi+shift);
  const pts=(sharp>.02)+(sharp>.12)+(Math.max(...m)-Math.min(...m)>14)+(fast>.05)+(fast>.3);
  return pts<2?0:pts<4?1:2}
 const favs=()=>{try{return new Set(JSON.parse(store.get("favs"))||[])}catch(e){return new Set}};
-const picked={level:new Set,genre:null};   // genre null = all
+const picked={level:new Set,genre:null,artist:null};   // null = all
+// Composer and band of a song; search text without accents, so that "dvorak" finds Dvořák
+const artistsOf=s=>new Set([s.artist,s.composer].filter(Boolean)),plainText=t=>t.normalize("NFD").replace(/\p{M}/gu,"").toLowerCase();
 // Genres get a symbol and a colour (hue); unknown ones look like "Other"
 const GENRES={"Folk song":["leaf",140],"Classical":["hall",215],"Baroque":["crown",38],"Video game":["pad",265],"Christmas":["tree",165],"Film":["film",340],"Jazz":["moon",235],"Pop":["mic",315],"Sacred":["church",190],"Exercise":["target",20]};
 const genreOf=s=>s.genre||"Other",look=g=>Object.hasOwn(GENRES,g)?GENRES[g]:["note",225];
@@ -20,24 +22,32 @@ function seedFavs(){let seen=[];try{seen=JSON.parse(store.get("favseed"))||[]}ca
  if(!keys.length)return;store.set("favs",JSON.stringify([...new Set([...favs(),...keys])]));store.set("favseed",JSON.stringify([...seen,...keys]))}
 // Buttons for difficulty and genre
 function chip(box,html,on,click,cls){const b=document.createElement("button");b.type="button";b.className=cls;b.innerHTML=html;b.setAttribute("aria-pressed",on);b.onclick=click;box.appendChild(b);return b}
-const bars3=l=>`<i class="lv l${l+1}" aria-hidden="true"><i></i><i></i><i></i></i>`;
+// Difficulty as a note: quarter, eighth, sixteenth. The more flags, the harder.
+const levelNote=l=>`<i class="lv l${l+1}">${icon("note"+(l+1))}</i>`;
 function list(){const lv=$("f-level"),box=$("f-genre"),count=new Map;lv.innerHTML=box.innerHTML="";
- LEVELS.forEach((name,l)=>chip(lv,bars3(l)+name,picked.level.has(l),()=>{picked.level.has(l)?picked.level.delete(l):picked.level.add(l);list()},"chip"));
+ LEVELS.forEach((name,l)=>chip(lv,levelNote(l)+name,picked.level.has(l),()=>{picked.level.has(l)?picked.level.delete(l):picked.level.add(l);list()},"chip"));
  for(const s of SONGS)count.set(genreOf(s),(count.get(genreOf(s))||0)+1);
  if(!count.has(picked.genre))picked.genre=null;
  const tile=(g,name,n,[ic,hue])=>chip(box,`${icon(ic)}<span>${esc(name)}<small>${n}</small></span>`,picked.genre===g,()=>{picked.genre=picked.genre===g?null:g;list()},"tile").style.setProperty("--h",hue);
  tile(null,T("All songs"),SONGS.length,["note",225]);
  // largest first, "Other" last
  for(const[g,n]of[...count].sort((a,b)=>(a[0]==="Other")-(b[0]==="Other")||b[1]-a[1]||T(a[0]).localeCompare(T(b[0]),LANG)))tile(g,T(g),n,look(g));
- cards()}
-function cards(){const q=$("search").value.toLowerCase().trim(),box=$("songs"),fav=favs(),by=$("sort").value;box.innerHTML="";
+ artists();cards()}
+// Composers and bands of the chosen genre, with the number of songs
+function artists(){const box=$("f-artist"),count=new Map;
+ for(const s of SONGS)if(picked.genre===null||picked.genre===genreOf(s))for(const a of artistsOf(s))count.set(a,(count.get(a)||0)+1);
+ if(!count.has(picked.artist))picked.artist=null;
+ box.replaceChildren(new Option(T("All artists"),""),...[...count].sort((a,b)=>T(a[0]).localeCompare(T(b[0]),LANG)).map(([a,n])=>new Option(`${T(a)} (${n})`,a)));
+ box.value=picked.artist??"";box.classList.toggle("on",picked.artist!==null)}
+$("f-artist").onchange=()=>{picked.artist=$("f-artist").value||null;artists();cards()};
+function cards(){const words=plainText($("search").value).split(/\s+/).filter(Boolean),box=$("songs"),fav=favs(),by=$("sort").value;box.innerHTML="";
  const title=(a,b)=>songTitle(a[0]).localeCompare(songTitle(b[0]),LANG);
- const hit=SONGS.map((s,i)=>[s,i]).filter(([s])=>[s.title,s.title_de,s.artist,s.composer,s.arranger,s.genre,T(s.genre),s.year].join(" ").toLowerCase().includes(q)
-   &&(!picked.level.size||picked.level.has(level(s)))&&(picked.genre===null||picked.genre===genreOf(s))&&(!$("favonly").checked||fav.has(songKey(s))))
+ const hit=SONGS.map((s,i)=>[s,i]).filter(([s])=>{const text=plainText([s.title,s.title_de,s.artist,T(s.artist),s.composer,T(s.composer),s.arranger,s.genre,T(s.genre),s.year].join(" "));return words.every(w=>text.includes(w))
+   &&(picked.artist===null||artistsOf(s).has(picked.artist))&&(!picked.level.size||picked.level.has(level(s)))&&(picked.genre===null||picked.genre===genreOf(s))&&(!$("favonly").checked||fav.has(songKey(s)))})
   .sort((a,b)=>(by==="easy"?level(a[0])-level(b[0]):by==="hard"?level(b[0])-level(a[0]):by==="artist"?T(a[0].artist).localeCompare(T(b[0].artist),LANG):0)||title(a,b));
  $("found").textContent=hit.length===1?T("1 song"):T("{n} songs",{n:hit.length});
  for(const[s,i]of hit){const c=document.createElement("div"),k=songKey(s),l=level(s),[ic,hue]=look(genreOf(s));c.className="song"+(i===songIndex?" on":"");c.style.setProperty("--h",hue);
-  c.innerHTML=`<button class="open" data-song="${i}"><span class="pic">${icon(ic)}</span><span class="head">${esc(songTitle(s))}<small>${esc([T(s.artist),s.user&&T("my song")].filter(Boolean).join(" · "))}</small></span><span class="lvl" title="${LEVELS[l]}">${bars3(l)}<span class="sr">${LEVELS[l]}</span></span></button><button class="fav" aria-label="${T("Favourite")}" aria-pressed="${fav.has(k)}">${fav.has(k)?"♥":"♡"}</button>`;
+  c.innerHTML=`<button class="open" data-song="${i}"><span class="pic">${icon(ic)}</span><span class="head">${esc(songTitle(s))}<small>${esc([T(s.artist),s.user&&T("my song")].filter(Boolean).join(" · "))}</small></span><span class="lvl" title="${LEVELS[l]}">${levelNote(l)}<span class="sr">${LEVELS[l]}</span></span></button><button class="fav" aria-label="${T("Favourite")}" aria-pressed="${fav.has(k)}">${fav.has(k)?"♥":"♡"}</button>`;
   c.querySelector(".open").onclick=()=>{$("lib").close();loadSong(i)};
   c.querySelector(".fav").onclick=()=>{const f=favs();f.has(k)?f.delete(k):f.add(k);store.set("favs",JSON.stringify([...f]));cards()};
   box.appendChild(c)}

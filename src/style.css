@@ -77,8 +77,9 @@ dialog{color:var(--text);background:var(--panel);border:1px solid var(--line);bo
 .chip{display:inline-flex;align-items:center;gap:7px;font-size:13px;padding:6px 12px;border:1px solid var(--line);border-radius:99px;background:var(--btn);cursor:pointer}.chip:hover{background:var(--hover)}
 .chip input{position:absolute;opacity:0;pointer-events:none}.chip:has(:focus-visible){outline:2px solid var(--accent);outline-offset:2px}
 .chip[aria-pressed=true],.chip:has(:checked){border-color:var(--accent2);box-shadow:inset 0 0 0 1px var(--accent2);background:var(--hover);font-weight:700}
-.lv{display:inline-flex;align-items:flex-end;gap:2px;height:14px}.lv i{width:4px;height:6px;border-radius:1px;background:currentColor;opacity:.22}.lv i:nth-child(2){height:10px}.lv i:nth-child(3){height:14px}
-.lv.l1{color:#2f9e6e}.lv.l2{color:#d98324}.lv.l3{color:#c0489c}.l1 i:first-child,.l2 i:nth-child(-n+2),.l3 i{opacity:1}
+.lv{display:inline-flex}.lv .ic{width:20px;height:20px}.chip .lv .ic{width:16px;height:16px}
+.lv.l1{color:#2f9e6e}.lv.l2{color:#d98324}.lv.l3{color:#c0489c}
+#f-artist{padding:6px 10px;max-width:220px;border-radius:99px}#f-artist.on{border-color:var(--accent2);box-shadow:inset 0 0 0 1px var(--accent2);font-weight:700}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 #lib>#songs{flex:1 1 0;min-height:120px}#songs{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));grid-auto-rows:max-content;gap:8px;align-content:start;overflow:auto;padding:2px}
 .song{position:relative;border:1px solid var(--line);border-radius:12px;background:var(--btn)}.song:hover{border-color:var(--accent2)}.song.on{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}

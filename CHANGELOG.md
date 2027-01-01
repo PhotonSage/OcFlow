@@ -6,7 +6,8 @@ The version number lives in `VERSION`.
 ## 0.4.0
 
 - Song folder (Chrome and Edge): open a folder with `.abc` files; the editor saves straight into the file, also under a new title
-- Library: genres as coloured tiles instead of a long list of checkboxes, sorting by title, difficulty or composer, number of songs found, and the list uses the whole window
+- Library: genres as coloured tiles instead of a long list of checkboxes, sorting by title, difficulty or artist, number of songs found, and the list uses the whole window
+- Library: filter by artist (composer or band); the search takes several words and ignores accents; difficulty is shown as a quarter, eighth or sixteenth note
 - Private notes per song, shown under the practice tips; left out when you save a single song
 - Editor: short help with the most important ABC signs and an example to try
 - The editor keeps comments, further titles and unknown settings of a song file

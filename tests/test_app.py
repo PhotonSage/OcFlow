@@ -265,6 +265,16 @@ with sync_playwright() as p:
         saveTexts(userTexts().filter(t=>!/T:(No genre|Odd)/.test(t)));loadLibrary();loadSong(0);
         return [sum===all+2,folk===want&&folk>0,back===all+2,first,safe,row.top-s.bottom<30&&s.height>L.height*.4]})()""")
     check("library: genre tiles and sorting, the list fills the window", r == [True, True, True, "Odd", True, True])
+    r = page.evaluate("""(()=>{const shown=()=>[...document.querySelectorAll('#songs .head')].map(h=>h.firstChild.textContent).join(),find=q=>{$('search').value=q;cards();return shown()};
+        addSongs('X:1\\nT:Artist test\\nC:Zoë Dvořák\\n%%oca:artist The <b>Band</b>\\n%%oca:genre Jazz\\nK:C\\nCDEF|\\nX:2\\nT:Other tune\\nC:Zoë Dvořák\\n%%oca:genre Pop\\nK:C\\nCDEF|');$('pick').click();
+        const a=[find('zoe DVORAK'),find('artist dvorak'),find('dvorak nope')];$('search').value='';
+        const pick=v=>{$('f-artist').value=v;$('f-artist').onchange();return shown()},names=()=>[...$('f-artist').options].map(o=>o.textContent);
+        a.push(pick('Zoë Dvořák'),pick('The <b>Band</b>'),names().includes('Zoë Dvořák (2)')&&!$('lib').querySelector('#f-artist b'));
+        const tile=t=>[...document.querySelectorAll('.tile')].find(x=>x.textContent.startsWith(t)).click();
+        tile('Jazz');a.push(names().join('|'),shown());tile('Pop');a.push($('f-artist').value,shown());tile('Pop');a.push(document.querySelectorAll('#songs .song').length===SONGS.length);
+        $('lib').close();saveTexts(userTexts().filter(t=>!t.includes('Dvořák')));loadLibrary();loadSong(0);return a})()""")
+    check("library: search without accents, filter by artist within a genre", r == ["Artist test,Other tune", "Artist test", "", "Artist test,Other tune", "Artist test", True,
+          "All artists|The <b>Band</b> (1)|Zoë Dvořák (1)", "Artist test", "", "Other tune", True])
     r = page.evaluate("""(()=>{const n=SONGS.length;addSongs('X:1\\nT:Delete me\\nK:C\\nCDEF|');const a=SONGS.length-n;$('del').disabled=false;$('del').click();return [a,SONGS.length-n]})()""")
     check("own songs can be deleted", r == [1, 0])
     with page.expect_download() as dl:
