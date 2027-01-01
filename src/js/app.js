@@ -192,11 +192,23 @@ function part(n,hz,len,ornaments){const f=hz(n.midi),p={seq:[],len};
   if(n.orn==="turn"){const s=Math.min(.12,len/5);p.seq.push([hz(n.up),s],[f,s],[hz(n.lo),s])}
   if(n.slide)p.slide=hz(n.lo);if(n.vib)p.vib=.009}
  p.seq.push([f,Math.max(.01,len-p.seq.reduce((a,x)=>a+x[1],0))]);return p}
-function breath(parts,t){const g=ctx.createGain(),len=parts.reduce((a,p)=>a+p.len,0),V=.3,lfo=parts.some(p=>p.vib)&&ctx.createOscillator();
- g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(V,t+.02);let x=t;
+// A little room around the ocarina, and the air that is always in its tone. Both are made once per audio context.
+const airs=new WeakMap,AIR=2000;
+function airOf(c){let a=airs.get(c);if(!a){const sr=c.sampleRate,make=(ch,sec,f)=>{const b=c.createBuffer(ch,Math.round(sr*sec),sr);for(let k=0;k<ch;k++){const d=b.getChannelData(k);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*f(i/d.length)}return b};
+  const noise=make(1,2,()=>1),d=noise.getChannelData(0),w=2*Math.PI*AIR/sr,al=Math.sin(w)/1.6,k=1/(1+al);let x1=0,x2=0,y1=0,y2=0;
+  // band of noise around AIR, filtered once here instead of in every breath: phones have to keep up. The second round closes the loop
+  const s0=d.slice();for(let r=0;r<2;r++){for(let i=0;i<d.length;i++){const x=s0[i],y=k*(al*(x-x2)+2*Math.cos(w)*y1-(1-al)*y2);x2=x1;x1=x;y2=y1;y1=y;d[i]=y}}
+  airs.set(c,a={noise,room:make(2,1.4,x=>(1-x)**4)})}return a}
+function roomOf(to){if(!to.room){const r=to.room=ctx.createConvolver(),w=ctx.createGain();r.buffer=airOf(ctx).room;w.gain.value=.22;r.connect(w).connect(to)}return to.room}
+function breath(parts,t){const g=ctx.createGain(),arc=ctx.createGain(),len=parts.reduce((a,p)=>a+p.len,0),V=.3,lfo=parts.some(p=>p.vib)&&ctx.createOscillator();
+ g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(V,t+Math.min(.05,len/4));let x=t;
  // the same note twice under a slur: the fingers cannot separate them, so the tongue does, softly
  parts.slice(1).forEach((p,i)=>{x+=parts[i].len;if(p.seq[0][0]===parts[i].seq.at(-1)[0]){const d=Math.min(.04,parts[i].len/4,p.len/4);g.gain.setValueAtTime(V,x-d);g.gain.linearRampToValueAtTime(V*.25,x);g.gain.linearRampToValueAtTime(V,x+d)}});
- g.gain.setValueAtTime(V,t+Math.max(.025,len-.05));g.gain.linearRampToValueAtTime(0,t+len);g.connect(master);
+ g.gain.setValueAtTime(V,t+len-Math.min(.16,len*.2));g.gain.linearRampToValueAtTime(0,t+len);g.connect(arc);arc.connect(master);arc.connect(roomOf(master));
+ // a long breath opens up and then lets go, a short one stays level
+ const deep=Math.min(1,len/2);arc.gain.setValueAtTime(1-.3*deep,t);arc.gain.linearRampToValueAtTime(1,t+len*.35);arc.gain.linearRampToValueAtTime(1-.18*deep,t+len);
+ const air=ctx.createBufferSource(),hiss=ctx.createGain();air.buffer=airOf(ctx).noise;air.loop=true;air.playbackRate.value=parts[0].seq.at(-1)[0]*3/AIR;
+ hiss.gain.setValueAtTime(.09,t);hiss.gain.setTargetAtTime(.025,t+.03,.04);air.connect(hiss).connect(g);air.start(t,Math.random());air.stop(t+len+.02);
  // vibrato begins once the note is steady and fades at its end; the pitch moves with the breath
  const pulse=(param,x,rest,depth)=>{const d=ctx.createGain(),s=x+rest*.2;d.gain.setValueAtTime(0,s);d.gain.linearRampToValueAtTime(depth,s+rest*.25);d.gain.setValueAtTime(depth,x+rest*.85);d.gain.linearRampToValueAtTime(0,x+rest);lfo.connect(d).connect(param)};
  if(lfo){lfo.frequency.value=5;lfo.start(t);lfo.stop(t+len+.02)}

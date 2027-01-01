@@ -769,6 +769,10 @@ with sync_playwright() as p:
         out.push([[1,2,3].map(gap).join(),[0,1,2,3].map(t=>{const f=detectPitch(x.subarray((t+.8)*48000,(t+.8)*48000+4096),48000);return f?Math.round(69+12*Math.log2(f/440))-12:0}).join()])}
         [ctx,master,cur,flat,bars,order,events,sel]=was;$('bpm').value=keep;return out}""")
     tune = "60,62,64,67"
+    s = oe("""async()=>{const was=[ctx,master];ctx=new OfflineAudioContext(1,48000*5,48000);master=ctx.createGain();master.connect(ctx.destination);
+        singer(m=>440*2**((m-69)/12),true)(readBars('X:1\\nL:1/8\\nK:C\\nA8|').bars.flat()[0],0,3,false);const x=(await ctx.startRendering()).getChannelData(0);[ctx,master]=was;
+        const rms=t=>Math.sqrt(x.subarray(t*48000,t*48000+4800).reduce((a,v)=>a+v*v,0)/4800);return[rms(.1),rms(1),rms(2.7),rms(3.05),rms(4.6),x.reduce((a,v)=>Math.max(a,Math.abs(v)),0)]}""")
+    check("playback: a long note swells and lets go, the room fades soon, nothing clips", s[0] < .9 * s[1] and s[2] < .95 * s[1] and 0 < s[3] < .3 * s[1] and s[4] < .001 and s[5] < .9)
     check("playback: a slur is one breath, without one every note starts anew", r == [["true,true,true", tune], ["false,false,false", tune], ["false,false,false", tune], ["true,true,true", "60,60,62,0"], ["false,true,false", tune]])
     r = oe("""()=>{addSongs('X:1\\nT:Rep\\nC:t\\nM:4/4\\nL:1/4\\nQ:1/4=90\\nK:C\\nC D D E | F G G A | C4 |]\\n');const out=[];
         for(const how of['held','tongued','short']){pos=0;sel=null;$('loop').checked=false;$('waitbar').hidden=false;wm={};waitBegin();const go=(m,k)=>{for(let i=0;i<k;i++)waitStep(m?440*2**((m+ +$('oct').value-69)/12):null,m?.2:0,.04)};

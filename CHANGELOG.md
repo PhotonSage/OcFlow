@@ -22,6 +22,7 @@ The version number lives in `VERSION`.
 - Vibrato is a wavy line over the whole note, slides are one clear stroke up to the note
 - “Practice” lists the ornaments of a song and how to play them, with a button to remove each kind; slide and vibrato also in the editor
 - Playback: notes under a slur now sound in one breath, only the fingers change
+- Playback sounds softer: long notes swell and let go, with a little air in the tone and a little room around it
 - Follow mode: tells you after a run when repeated notes sounded like one long note
 - Fixed: a grace note on the same line as its main note was read with the accidental of the main note
 - Lyrics: words on crowded lines no longer touch each other
