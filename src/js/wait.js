@@ -10,7 +10,7 @@ let missTimer;
 function unmiss(){clearTimeout(missTimer);document.querySelectorAll("#score .miss").forEach(e=>e.remove());
  document.querySelectorAll("#score .wrong").forEach(e=>e.classList.remove("wrong"))}
 function miss(n,heard){unmiss();n.el.classList.add("wrong");if(heard<48||heard>96||n.step==null)return;
- const h=n.el.querySelector(".abcjs-notehead")||n.el,bx=h.getBBox(),{l,oct,acc}=spell(heard-trans),step=l+7*oct,
+ const bx=head(n.el).getBBox(),{l,oct,acc}=spell(heard-trans),step=l+7*oct,
   x=bx.x+bx.width+7,y=bx.y+bx.height/2+(n.step-step)*3.875,g=svgEl("g",{class:"miss"});
  for(let s=0;s>=step;s-=2)g.appendChild(svgEl("line",{x1:x-7,x2:x+7,y1:y+(step-s)*3.875,y2:y+(step-s)*3.875}));   // ledger lines
  for(let s=12;s<=step;s+=2)g.appendChild(svgEl("line",{x1:x-7,x2:x+7,y1:y+(step-s)*3.875,y2:y+(step-s)*3.875}));
@@ -19,8 +19,7 @@ function miss(n,heard){unmiss();n.el.classList.add("wrong");if(heard<48||heard>9
  n.el.ownerSVGElement.appendChild(g);missTimer=setTimeout(unmiss,1500)}
 /* Note lengths: measured against the player's own tempo, not the BPM setting. One bar grows above the
    note that sounds and fades once it is judged; what was off is listed on the sheet after the run. */
-const median_=a=>{const s=[...a].sort((x,y)=>x-y);return(s[(s.length-1)>>1]+s[s.length>>1])/2};
-const ownSpb=()=>wm.beats.length>2?median_(wm.beats):null;
+const ownSpb=()=>wm.beats.length>2?median(wm.beats):null;
 // length in beats of the note at flat index i: alone (with ties), and up to the next note (with rests)
 function lengths(i){let note=flat[i].d,j=i+1;while(flat[j-1].tie&&flat[j])note+=flat[j++].d;let full=note;while(flat[j]&&flat[j].midi===null)full+=flat[j++].d;
  const p=offset(i),unit=60/+$("bpm").value,sw=b=>(swing(p+b)-swing(p))/unit;return{note:sw(note),full:sw(full),fermata:flat[i].fermata}}
@@ -42,7 +41,7 @@ function wordAt(el,text,cls){const bx=head(el).getBBox(),t=svgEl("text",{x:bx.x+
 // whole semitones are taken from it (an ocarina in another key).
 const PTOL=.3;
 function pitchClose(c){if(!c||!isCal($("oct").value)||c.cents.length<5)return;
- const v=median_(c.cents.slice(2))-Math.round(calOffset(calLoad($("oct").value),60)),pitch=v<-PTOL?"low":v>PTOL?"high":null;note_(c,"pitch",pitch);
+ const v=median(c.cents.slice(2))-Math.round(calOffset(calLoad($("oct").value),60)),pitch=v<-PTOL?"low":v>PTOL?"high":null;note_(c,"pitch",pitch);
  if(pitch){const t=c.el.pitchMark=wordAt(c.el,words({pitch}),"now");t.addEventListener("animationend",()=>t.remove())}}
 // The next note starts at time t: judge the one before. clean = reached without mistakes in between
 function durClose(t,clean){const c=wm.cur;wm.cur=null;if(!c)return;pitchClose(c);if(!clean||c.fermata)return c.g.remove();
@@ -88,7 +87,7 @@ function waitFinish(){const hard=Object.entries(wm.hard).sort((a,b)=>b[1]-a[1]).
    current note cannot explain: trying out fingerings at a difficult spot must not move the piece on. */
 const AHEAD=8,NEAR=.6;
 // How far off the calibration this player blows right now: median of the notes recognised last
-const drift=()=>wm.devs.length<6?0:Math.max(-.4,Math.min(.4,median_(wm.devs)));
+const drift=()=>wm.devs.length<6?0:Math.max(-.4,Math.min(.4,median(wm.devs)));
 // the piece from note a to b as [{n,p}], repeated notes merged (their attack is easy to miss)
 function merged(a,b){const s=seq(),r=[];for(let p=Math.max(0,a);p<s.length&&p<=b;p++)if(waitable(s[p])){const n=flat[s[p]].midi+trans;if(n!==r.at(-1)?.n)r.push({n,p})}return r}
 // Best alignment of the heard tones that ends with the last one on notes[k]: points, and right ones in a row at the end

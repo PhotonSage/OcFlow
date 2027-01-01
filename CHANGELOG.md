@@ -18,6 +18,10 @@ The version number lives in `VERSION`.
 - The editor keeps comments, further titles and unknown settings of a song file
 - Carol of the Bells: written with repeat signs, 17 bars instead of 27, sounds the same as before
 - Lyrics under the notes for 17 songs, further verses below the sheet; Arirang and Sakura also in Latin letters
+- Lyrics: words on crowded lines no longer touch each other
+- Fingerings under the notes have a more even size on phones
+- Editor: the ABC text keeps its height when the ornaments are open; the keys for low A and B read ↓A and ↓B
+- Follow mode: after a run only the close button is left, the others had no effect there
 
 ## 0.3.0
 

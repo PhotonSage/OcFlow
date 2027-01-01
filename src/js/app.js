@@ -18,7 +18,9 @@ function build(sep=105){const small=$("score").clientWidth<620,big=$("under").ch
  const tight=small&&!$("under").checked;if(tight)sep=48;
  showVerses();
  // W: lines (further verses) go into the text block below, not into the drawing
- const shownAbc=cur.abc.replace($("lyrics").checked?/^W:.*\n?/gm:/^w:.*\n?/gim,"");
+ const shownAbc=cur.abc.replace($("lyrics").checked?/^W:.*\n?/gm:/^w:.*\n?/gim,"")
+  // "~" is a space that belongs to the word: without it, words on a crowded line touch each other
+  .replace(/^w:(.*)$/gm,(_,l)=>"w:"+l.replace(/([^\s~*_|-])(?=\s|$)/g,"$1~"));
  const vo=ABCJS.renderAbc("score",big?shownAbc.replace("\nM:",`\n%%staffsep ${sep}\nM:`):shownAbc,{...(tight?{wrap:{minSpacing:1.2,maxSpacing:2.7,preferredMeasuresPerLine:4}}:big?{wrap:{minSpacing:1.8*($("under").checked?gripSize():1),maxSpacing:2.8*($("under").checked?gripSize():1),preferredMeasuresPerLine:$("under").checked&&gripSize()<1?3:2}}:{}),add_classes:true,responsive:"resize",staffwidth:tight?Math.round(Math.max(300,$("score").clientWidth-20)*1.4):small?Math.max(300,$("score").clientWidth-20):900,selectTypes:false,visualTranspose:trans})[0];
  const drawn=vo.lines.flatMap(l=>(l.staff||[]).slice(0,1).flatMap(s=>s.voices[0].filter(e=>e.el_type==="note")));
  els=[...document.querySelectorAll("#score .abcjs-note.abcjs-v0,#score .abcjs-rest.abcjs-v0")];
@@ -55,12 +57,13 @@ function hits(){flat=bars.flatMap((b,bi)=>b.map(n=>(n.bar=bi,n)));
   const r=svgEl("rect",{x,width:Math.max(4,x2-x),y:sb[i].y-6,height:sb[i].height+12,class:"hit","data-i":i});
   n.el.ownerSVGElement.appendChild(r);return r})}
 // Small fingering diagrams under each note; staggered in two rows only if very crowded.
+// On phones they stagger earlier instead of shrinking: otherwise every line has another size.
 // Returns how many pixels are missing to the next staff line.
 function underGrips(){if(!$("under").checked)return 0;let missing=0;
- const k=gripSize(),names=$("names").checked,tall=names?450:330;
+ const k=gripSize(),names=$("names").checked,tall=names?450:330,narrow=$("score").clientWidth<620;
  const lines=[];flat.forEach((n,i)=>{if(n.midi===null||(i&&flat[i-1].tie))return;const y=staffBox(n.el).y;
   let l=lines.find(l=>Math.abs(l.y-y)<5);if(!l)lines.push(l={y,items:[]});const b=head(n.el).getBBox();l.items.push({i,n,x:b.x+b.width/2})});
- for(const l of lines){const gap=Math.min(70,...l.items.slice(1).map((o,k)=>o.x-l.items[k].x)),w=k*(gap>=42?Math.min(84,gap-2):Math.max(34,Math.min(62,gap*1.7))),h=w*tall/380;
+ for(const l of lines){const gap=Math.min(70,...l.items.slice(1).map((o,k)=>o.x-l.items[k].x)),two=Math.max(34,Math.min(62,gap*1.7)),one=Math.min(84,gap-2),w=k*(narrow?Math.max(one,two):gap>=42?one:two),h=w*tall/380;
   const base=Math.max(...flat.filter(n=>Math.abs(staffBox(n.el).y-l.y)<5).map(n=>{const b=n.el.getBBox();return b.y+b.height}))+10;
   const used=[];   // right edge per row
   for(const o of l.items){let row=0;while(used[row]>o.x-w/2-1)row++;used[row]=o.x+w/2;const c=COVER[o.n.midi+trans];
@@ -288,7 +291,7 @@ const pad=()=>document.body.style.paddingBottom=$("bottom").offsetHeight+"px";
 function lit(m){showNote(m);document.querySelectorAll("#chart .grip").forEach(g=>{const on=+g.dataset.m===m;g.classList.toggle("cur",on);if(on){const c=$("chart");c.scrollTo({left:g.offsetLeft-c.clientWidth/2+g.offsetWidth/2,behavior:"smooth"})}})}
 $("grips").onchange=panel;
 $("under").onchange=$("names").onchange=$("gsize").onchange=()=>redraw();
-$("score").addEventListener("pointermove",e=>{const n=notes().find(n=>{const h=n.el.querySelector(".abcjs-notehead")||n.el,r=h.getBoundingClientRect();
+$("score").addEventListener("pointermove",e=>{const n=notes().find(n=>{const r=head(n.el).getBoundingClientRect();
   return Math.abs(e.clientX-(r.left+r.width/2))<10&&Math.abs(e.clientY-(r.top+r.height/2))<14});
  if(!n||e.buttons){tip.style.display="none";return}
  tip.innerHTML=diagram(n.midi+trans,n.step);tip.style.display="block";
