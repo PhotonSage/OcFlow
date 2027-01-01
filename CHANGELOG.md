@@ -17,6 +17,7 @@ The version number lives in `VERSION`.
 - Follow mode: breath wavering right after the attack no longer counts as a second note
 - The editor keeps comments, further titles and unknown settings of a song file
 - Carol of the Bells: written with repeat signs, 17 bars instead of 27, sounds the same as before
+- Lyrics under the notes for 17 songs, further verses below the sheet; Arirang and Sakura also in Latin letters
 
 ## 0.3.0
 
