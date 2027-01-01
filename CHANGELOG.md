@@ -16,6 +16,7 @@ The version number lives in `VERSION`.
 - Check intonation: uses the calibration to tell a flat note from a wrong fingering, shows deviations beyond 50 cents and what the calibration expects
 - Follow mode: breath wavering right after the attack no longer counts as a second note
 - The editor keeps comments, further titles and unknown settings of a song file
+- Carol of the Bells: written with repeat signs, 17 bars instead of 27, sounds the same as before
 
 ## 0.3.0
 

@@ -10,18 +10,17 @@ S:“Shchedryk” (soprano part, shortened)
 %%oca:level 2
 %%oca:tip **Four notes carry the piece:** B flat–A–B flat–G. Loop them until they run by themselves.
 %%oca:tip_de **Vier Töne tragen das Stück:** B–A–B–G. In Schleife üben, bis sie von selbst laufen.
-%%oca:tip **Start very softly** and let it grow towards bar 13.
-%%oca:tip_de **Sehr leise beginnen** und bis Takt 13 steigern.
-%%oca:tip **Scale in bars 17 and 19:** E natural and F sharp. Practise it slowly.
-%%oca:tip_de **Tonleiter in Takt 17 und 19:** mit E und Fis. Langsam üben.
+%%oca:tip **Start very softly** and let it grow towards bar 7.
+%%oca:tip_de **Sehr leise beginnen** und bis Takt 7 steigern.
+%%oca:tip **Scale in bar 11:** E natural and F sharp. Practise it slowly.
+%%oca:tip_de **Tonleiter in Takt 11:** mit E und Fis. Langsam üben.
 M:3/4
 L:1/8
 Q:1/4=132
 K:Gm
-B2 AB G2 | B2 AB G2 | B2 AB G2 | B2 AB G2 |
-B2 AB G2 | B2 AB G2 | B2 AB G2 | B2 AB G2 |
-d2 cd B2 | d2 cd B2 | d2 cd B2 | d2 cd B2 |
+|: B2 AB G2 | B2 AB G2 | B2 AB G2 | B2 AB G2 :|
+|: d2 cd B2 | d2 cd B2 :|
 g2 gg fe | d2 dd cB | c2 cc dc | G2 GG G2 |
-D=E ^FG AB | cd c2 B2 | D=E ^FG AB | cd c2 B2 |
-B2 AB G2 | B2 AB G2 | B2 AB G2 | B2 AB G2 |
+|: D=E ^FG AB | cd c2 B2 :|
+|: B2 AB G2 | B2 AB G2 :|
 G6- | G6 | d2 cd G2 |]
