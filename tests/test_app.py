@@ -763,9 +763,9 @@ with sync_playwright() as p:
     op.set_viewport_size({"width": 375, "height": 740}); op.wait_for_timeout(500); op.click("#ornadd") if op.is_visible("#ornadd") else oe("ornMode(true)")
     bad = []
     for i in range(0, oe("flat.length"), 5):
-        oe("i=>noteBox(i)", i)
-        if not oe("(()=>{const b=$('notebox').getBoundingClientRect();return b.left>=0&&b.right<=innerWidth&&document.documentElement.scrollWidth<=innerWidth})()"): bad.append(i)
-    check("ornaments: the box fits on a phone", bad == [])
+        oe("i=>{const go=scrollBy;scrollBy=o=>go(0,o.top);noteBox(i);scrollBy=go}", i)
+        if not oe("(()=>{const b=$('notebox').getBoundingClientRect();const n=head(flat[+%d].el).getBoundingClientRect();return b.left>=0&&b.right<=innerWidth&&n.bottom<b.top&&document.documentElement.scrollWidth<=innerWidth})()" % i): bad.append(i)
+    check("ornaments: the box fits on a phone and covers no chosen note", bad == [])
     op.close()
 
     # --- iOS: declare media playback (silent switch), switch while the microphone is open ---

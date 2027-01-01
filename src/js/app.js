@@ -290,7 +290,8 @@ function ocarina(c){let s="";
 const tip=document.createElement("div");tip.id="tip";document.body.appendChild(tip);
 function panel(){const on=$("grips").checked;$("chart").style.display=on?"flex":"none";
  $("chart").innerHTML=on?[...new Map(notes().map(n=>[n.midi+trans,n.step])).entries()].sort((a,b)=>a[0]-b[0]).map(([m,s])=>diagram(m,s)).join(""):"";pad()}
-const pad=()=>document.body.style.paddingBottom=$("bottom").offsetHeight+"px";
+// Room for what is fixed at the bottom; the buttons for ornaments stand above it
+const pad=()=>document.body.style.paddingBottom=$("bottom").offsetHeight+(ornOn?110:0)+"px";
 function lit(m){showNote(m);document.querySelectorAll("#chart .grip").forEach(g=>{const on=+g.dataset.m===m;g.classList.toggle("cur",on);if(on){const c=$("chart");c.scrollTo({left:g.offsetLeft-c.clientWidth/2+g.offsetWidth/2,behavior:"smooth"})}})}
 $("grips").onchange=panel;
 $("under").onchange=$("names").onchange=$("gsize").onchange=()=>redraw();

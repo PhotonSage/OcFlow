@@ -71,7 +71,8 @@ function versionText(song,abc){const lines=song.text.split("\n"),k=lines.findInd
  head.splice(head.findIndex(l=>l.startsWith("X:"))+1,0,"T:"+title,"%%oca:title_de "+de);
  return[...head,lines[k]].join("\n")+"\n"+abc.slice(abc.indexOf("\n",abc.search(/^K:/m))+1)}
 
-/* By hand: “Add ornaments” is on, a click on a note offers them. The sheet stays where it is. */
+/* By hand: “Add ornaments” is on, a click on a note offers them, always in the same place at the bottom, so that no note is
+   covered. */
 let ornOn=false;
 function ornBar(){$("ornadd").setAttribute("aria-pressed",ornOn);$("ornbox").hidden=!ornOn&&!cur.from;$("ornhint").hidden=$("orndone").hidden=!ornOn;$("ornkeep").hidden=$("ornback").hidden=!cur.from}
 function ornMode(on){ornOn=on;noteBox(null);ornBar();pad()}
@@ -86,11 +87,10 @@ function noteBox(i){const box=$("notebox");if(i===null||!flat[i]||flat[i].midi==
  const row=OFFERED.map(k=>{const to=partner(k,n),b=button(T(ORNAMENTS[k][0]),()=>ornEdit(i,has.includes(k)?null:k));b.dataset.kind=k;b.setAttribute("aria-pressed",has.includes(k));
   b.disabled=to!==null&&!hasGrip(to);b.title=b.disabled?T("The ocarina has no fingering for the neighbouring note."):howTo(k,n);return b});
  if(has.length){const b=button("✕ "+T("Remove"),()=>ornEdit(i,null));b.id="ornoff";row.push(b)}
- const text=document.createElement("p");text.textContent=has.map(k=>howTo(k,n)).join(" ");box.replaceChildren(...row,text);
- box.hidden=false;const m=box.parentNode.getBoundingClientRect(),r=head(n.el).getBoundingClientRect(),b=n.el.getBoundingClientRect(),st=(n.el.closest(".abcjs-staff-wrapper")||n.el).getBoundingClientRect();
- // above the staff; on the first line below it, so that the buttons above the sheet stay free
- const above=Math.min(st.top,b.top)-box.offsetHeight-8;
- box.style.left=Math.max(4,Math.min(r.left+r.width/2-m.left-box.offsetWidth/2,m.width-box.offsetWidth-4))+"px";box.style.top=(above<$("score").getBoundingClientRect().top?Math.max(st.bottom,b.bottom)+8:above)-m.top+"px"}
+ const name=document.createElement("b"),text=document.createElement("p");name.textContent=nname(n.midi+trans);text.textContent=has.map(k=>howTo(k,n)).join(" ");box.replaceChildren(name,...row,text);
+ box.hidden=false;
+ // the chosen note stays in sight
+ const under=(n.el.closest(".abcjs-staff-wrapper")||n.el).getBoundingClientRect().bottom+12-box.getBoundingClientRect().top;if(under>0)scrollBy({top:under,behavior:"smooth"})}
 addEventListener("pointerdown",e=>{if(!e.target.closest("#notebox,#score"))noteBox(null)});
 addEventListener("keydown",e=>{if(e.key==="Escape")noteBox(null)});
 $("ornadd").onclick=()=>ornMode(!ornOn);$("orndone").onclick=()=>ornMode(false);
