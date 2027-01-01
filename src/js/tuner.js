@@ -25,9 +25,10 @@ const GRAPH_S=10;
 function graphAdd(x,dt){tm.time=(tm.time||0)+dt;(tm.graph=tm.graph||[]).push([tm.time,x]);
  while(tm.graph[0][0]<tm.time-GRAPH_S)tm.graph.shift();graphDraw()}
 // Always the whole range of the ocarina, so the grid is there from the start and never jumps
-function graphDraw(){const lo=57,hi=HI+1,H=200,y=m=>(6+(hi-m)/(hi-lo)*(H-12)).toFixed(1),X=t=>((t-tm.time+GRAPH_S)/GRAPH_S*310).toFixed(1),g=tm.graph||[];
+// On narrow screens it is lower, and the labels right below a neighbour (E, B) are left out
+function graphDraw(){const narrow=matchMedia("(max-width:700px)").matches,lo=57,hi=HI+1,H=narrow?150:236,y=m=>(6+(hi-m)/(hi-lo)*(H-12)).toFixed(1),X=t=>((t-tm.time+GRAPH_S)/GRAPH_S*310).toFixed(1),g=tm.graph||[];
  let s="",d="",pen="M";
- for(let m=lo;m<=hi;m++)s+=`<line x1="0" x2="312" y1="${y(m)}" y2="${y(m)}"${m%12===0?' class="c"':""}/>`+([1,3,6,8,10].includes(m%12)?"":`<text x="318" y="${+y(m)+3}">${esc(nname(m))}</text>`);
+ for(let m=lo;m<=hi;m++)s+=`<line x1="0" x2="312" y1="${y(m)}" y2="${y(m)}"${m%12===0?' class="c"':""}/>`+([1,3,6,8,10,...(narrow?[4,11]:[])].includes(m%12)?"":`<text x="318" y="${+y(m)+3}">${esc(nname(m))}</text>`);
  // a single stray reading (no neighbour close by) is a glitch of the detector, not a tone
  const near=(a,b)=>b&&b[1]!==null&&Math.abs(a-b[1])<2;
  g.forEach(([t,x],i)=>{if(x===null||x<lo-.5||x>hi+.5||!(near(x,g[i-1])||near(x,g[i+1]))){pen="M";return}d+=pen+X(t)+" "+y(x);pen="L"});
@@ -91,7 +92,7 @@ function micStatus(h,f,level,dt){h.sound=level>.003?0:h.sound+dt;h.tone=f||level
  $("t_level").value=Math.max(0,Math.min(1,(20*Math.log10(level||1e-6)+60)/50));
  const msg=h.sound>3?T("Hardly any sound is arriving. Check the microphone and its input volume. If the level jumps and then drops, noise suppression is eating your note. Windows: Settings → System → Sound → Input → your microphone → Audio enhancements: Off."):
   h.tone>1.5?T("I hear sound but no clear note. Noise suppression may be filtering it. Windows: Settings → System → Sound → Input → your microphone → Audio enhancements: Off."):"";
- const el=$("t_mic");el.textContent=(h.name?T("Microphone: {x}",{x:h.name})+(msg?" · ":""):"")+msg;el.className=msg?"warn":""}
+ const el=$("t_mic");el.title=h.name;el.textContent=(h.name?T("Microphone: {x}",{x:h.name})+(msg?" · ":""):"")+msg;el.className=msg?"warn":""}
 function tunerStop(){micRequest++;micStarting=false;tm.running=false;mic?.close();mic=null;tunerUi()}
 function begin(){const mode=tm.mode;let queue=[];
  if(mode==="quiz"){const pool=SETS[$("t_set").value].filter(m=>COVER[m]!==undefined);while(queue.length<8){const m=pool[Math.random()*pool.length|0];if(m!==queue.at(-1))queue.push(m)}}

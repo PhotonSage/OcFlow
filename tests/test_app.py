@@ -650,6 +650,11 @@ with sync_playwright() as p:
     r = pg.evaluate("""(()=>{tm={mode:'free',running:false};tunerUi();const n=()=>$('t_graph').querySelectorAll('line').length,a=[n()>20];tm.running=true;tm.recent=[];tm.quiet=0;
         tunerStep(440*2**((79+ +$('t_oct').value-69)/12),.05);tunerStep(null,.05);a.push($('t_graph').querySelector('path').getAttribute('d'));return a})()""")
     check("tuner: grid is there before any sound, a stray reading is not drawn", r == [True, ""])
+    # Every exercise fits into a small window (1080p screen at 150 % zoom) while the microphone is on
+    pg.set_viewport_size({"width": 1280, "height": 600})
+    r = pg.evaluate("""['free','cal','long','quiz','measure'].filter(mode=>{document.querySelector(`[data-mode=${mode}]`).click();begin();
+        $('t_mic').textContent='Microphone: '+'long name '.repeat(20);const d=$('tuner'),bad=d.scrollHeight>d.clientHeight||d.scrollWidth>d.clientWidth;tunerStop();return bad})""")
+    check("tuner: no scrolling in a small window", r == [])
     pg.close()
 
     # --- iOS: declare media playback (silent switch), switch while the microphone is open ---

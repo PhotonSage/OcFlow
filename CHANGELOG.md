@@ -10,6 +10,8 @@ The version number lives in `VERSION`.
 - Library: filter by artist (composer or band); the search takes several words and ignores accents; difficulty is shown as a quarter, eighth or sixteenth note
 - Private notes per song, shown under the practice tips; left out when you save a single song
 - Editor: short help with the most important ABC signs and an example to try
+- “Tune & train” fits on the screen without scrolling: note and pitch curve sit side by side, all exercises are in one row
+- Less scrolling in small windows: editor help in two columns, more sheet in the editor, header and library filters in one row
 - Calibration: starts listening right away, shows how long to hold, repeats only the note that does not fit and ends with a “Done” button
 - Check intonation: uses the calibration to tell a flat note from a wrong fingering, shows deviations beyond 50 cents and what the calibration expects
 - Follow mode: breath wavering right after the attack no longer counts as a second note
