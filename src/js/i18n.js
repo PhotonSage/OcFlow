@@ -182,7 +182,7 @@ const DE={
  "About, version and licences": "Info, Version und Lizenzen",
  "Music notation: abcjs (MIT license).": "Notensatz: abcjs (MIT-Lizenz).",
  "Edit current song": "Aktuelles Lied bearbeiten",
- "Print the sheet or save it as PDF": "Noten drucken oder als PDF sichern",
+ "Save the sheet as a PDF file": "Noten als PDF-Datei speichern",
  "Light/dark": "Hell/Dunkel",
  "Loop": "Schleife",
  "Count-in": "Einzähler",

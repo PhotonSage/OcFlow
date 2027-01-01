@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """End-to-end tests of the built app. Needs: pip install playwright && playwright install chromium
 Run: python3 tests/test_app.py"""
-import math, pathlib, re, shutil, struct, sys, tempfile, wave
+import math, pathlib, re, shutil, struct, sys, tempfile, wave, zlib
 
 from playwright.sync_api import sync_playwright
 
@@ -155,6 +155,28 @@ with sync_playwright() as p:
     page.evaluate("$('under').checked=false; $('under').click(); $('under').checked||$('under').click()")
     page.reload()
     check("settings survive a reload", page.evaluate("$('under').checked"))
+    # PDF: one click, one file, and nothing on screen changes
+    page.evaluate("""()=>{addSongs('X:1\\nT:아리랑 Für Zoë\\nM:4/4\\nL:1/4\\nK:G\\n'+'CDEF|GABc|\\nw:아- 리- 랑 é *~ a b (c)\\n'.repeat(20)+'W:Zweite Strophe\\nW:\\nW:Dritte\\n');
+        window.printed=false;window.print=()=>printed=true;$('under').checked||$('under').click();start(false);window.before=[$('score').innerHTML.length,flat[0].el]}""")
+    with page.expect_download() as d:
+        page.click("#more"); page.click("#pdf")
+    pdf = pathlib.Path(d.value.path()).read_bytes()
+    check("the PDF button downloads a file named after the song, without the print dialog",
+          d.value.suggested_filename == "아리랑 Für Zoë.pdf" and not page.evaluate("printed"))
+    check("saving a PDF leaves the sheet and the playback alone", page.evaluate(
+        "playing&&flat[0].el===before[1]&&before[1].isConnected&&document.querySelectorAll('#score').length===1"))
+    page.evaluate("stop()")
+    xref = int(re.search(rb"startxref\n(\d+)", pdf)[1])
+    offsets = [int(x) for x in re.findall(rb"(\d{10}) 00000 n ", pdf[xref:])]
+    check("the PDF is well formed", pdf.startswith(b"%PDF-1.4") and pdf[xref:xref + 4] == b"xref" and len(offsets) > 5 and
+          all(pdf[o:].startswith(b"%d 0 obj" % (i + 1)) for i, o in enumerate(offsets)))
+    streams = [(m[1], zlib.decompress(pdf[m.end():m.end() + int(m[2])])) for m in re.finditer(rb"<<([^\n]*)/Filter/FlateDecode/Length (\d+)>>\nstream\n", pdf)]
+    sheets = [s.decode() for d_, s in streams if b"/Image" not in d_]
+    hexed = lambda t: "<" + t.encode("cp1252").hex() + "> Tj"
+    check("the PDF has several pages with notes, fingerings, lyrics and verses", len(sheets) == pdf.count(b"/Type/Page/") > 1 and
+          all(" cm " in s and " B Q" in s for s in sheets[:-1]) and hexed("é") in sheets[0] and hexed("Dritte") in sheets[-1])
+    check("Korean is in the PDF as a picture that is not empty", any(b"/DeviceGray" in d_ and any(s) for d_, s in streams))
+    check("nothing in the PDF lies outside the page", all(-1 < float(y) < 842 for s in sheets for y in re.findall(r"q \S+ \S+ \S+ \S+ \S+ (\S+) cm /P", s)))
     page.evaluate("document.documentElement.dataset.theme='dark'; dispatchEvent(new Event('beforeprint'))")
     check("printing is always light", page.evaluate("document.documentElement.dataset.theme") == "light")
     page.evaluate("dispatchEvent(new Event('afterprint')); openEditor(cur)")

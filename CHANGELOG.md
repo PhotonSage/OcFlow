@@ -28,6 +28,7 @@ The version number lives in `VERSION`.
 - Editor: the ABC text keeps its height when the ornaments are open; the keys for low A and B read ↓A and ↓B
 - Follow mode: a long, soft last note no longer counts as the first note when the piece or a part starts again
 - Follow mode: after a run only the close button is left, the others had no effect there
+- PDF button: saves the sheet straight as a PDF file (A4) instead of opening the print dialog; page breaks fall between the staff lines. Printing still works with Ctrl+P
 
 ## 0.3.0
 
