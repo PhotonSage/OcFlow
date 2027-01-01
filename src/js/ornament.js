@@ -32,6 +32,27 @@ function ornList(){const count=new Map;for(const n of flat)if(n.midi!==null)for(
  $("ornlist").hidden=!count.size;$("ornlist").querySelector("ul").innerHTML=Object.keys(ORNAMENTS).filter(k=>count.has(k))
   .map(k=>`<li><b>${esc(T(ORNAMENTS[k][0]))}</b> (${count.get(k)}×): ${esc(T(ORNAMENTS[k][1]))}</li>`).join("")}
 
+/* Signs on the sheet that say how long and where from. Vibrato: a wavy line over the whole note, close above it. Where the
+   label would stand, over the highest note of the line, it seems to belong to the line before. */
+const lineOf=el=>el.closest(".abcjs-staff-wrapper")||el.parentNode;
+// Highest point of staff, notes, beams, signs and slurs between x and end
+function highest(el,x,end){const line=lineOf(el);let top=line.querySelector(".abcjs-top-line")?.getBBox().y??staffBox(el).y;
+ for(const o of line.querySelectorAll(".abcjs-notehead,.abcjs-stem,.abcjs-beam-elem,.abcjs-slur,.abcjs-note [data-name^='flags'],.abcjs-ornament,.abcjs-decoration")){const b=o.getBBox();if(b.x>end||b.x+b.width<x||b.y>=top)continue;
+  if(!o.classList.contains("abcjs-slur")){top=b.y;continue}
+  const n=o.getTotalLength();for(let k=0;k<=24;k++){const p=o.getPointAtLength(n*k/24);if(p.x>=x-4&&p.x<=end+4)top=Math.min(top,p.y)}}
+ return top}
+function drawOrnaments(){const marks=[...document.querySelectorAll("#score .abcjs-annotation")].filter(t=>/^vib/i.test(t.textContent.trim()));
+ flat.filter(n=>n.vib).forEach((n,k)=>{const t=marks[k];if(!t)return;let i=flat.indexOf(n);while(flat[i].tie&&flat[i+1])i++;
+  const next=flat[i+1],st=staffBox(n.el),x=head(n.el).getBBox().x,
+   end=Math.max(x+30,next&&lineOf(next.el)===lineOf(n.el)?head(next.el).getBBox().x-(next.bar!==flat[i].bar?22:8):st.x+st.width-8);
+  let d=`M${x} ${highest(n.el,x,end)-8}`;for(let c=x,up=-1;c+6<=end;c+=6,up=-up)d+=`q3 ${up*7} 6 0`;
+  n.el.wave=svgEl("path",{d,class:"ornline"});t.replaceWith(n.el.wave)});
+ // Slide: one clear stroke up to the note instead of the faint sign of the notation, clear of what stands before it
+ flat.filter(n=>n.slide).forEach(n=>{const h=head(n.el).getBBox(),y=h.y+h.height/2,line=lineOf(n.el);
+  if(!n.grace.length)for(const o of line.querySelectorAll(".abcjs-slur")){const b=o.getBBox();if(b.width<14&&b.x>h.x-16&&b.x+b.width<h.x+6)o.remove()}
+  const before=[...line.querySelectorAll(".abcjs-key-signature,.abcjs-time-signature,.abcjs-bar")].map(o=>{const b=o.getBBox();return b.x+b.width}).filter(r=>r<h.x),w=Math.max(8,h.x-Math.max(h.x-17,...before)-4);
+  line.appendChild(svgEl("path",{d:`M${h.x-2-w} ${y+10}Q${h.x-2-w*.35} ${y+8.5} ${h.x-1.5} ${y+1}`,class:"ornline"}))})}
+
 /* Writing into the notation */
 const SIGN={trill:"!trill!",slide:"!slide!",vibrato:'"^vib."'};
 const MELODIC=/\{[^}]*\}|!(?:trillh?|slide|turn|(?:lower|upper)?mordent|pralltriller)!|"\^vib[^"]*"/gi;

@@ -25,7 +25,7 @@ function lengths(i){let note=flat[i].d,j=i+1;while(flat[j-1].tie&&flat[j])note+=
  const p=offset(i),unit=60/+$("bpm").value,sw=b=>(swing(p+b)-swing(p))/unit;return{note:sw(note),full:sw(full),fermata:flat[i].fermata}}
 // Free spot right above a note: over its own staff, not at the top of the line's whole box
 function aboveNote(el){const line=(el.closest(".abcjs-staff-wrapper")||el.parentNode).querySelector(".abcjs-top-line");
- return Math.min(line?line.getBBox().y:staffBox(el).y,el.getBBox().y)-5}
+ return Math.min(line?line.getBBox().y:staffBox(el).y,el.getBBox().y,el.wave?el.wave.getBBox().y:Infinity)-5}
 function durBar(c){c.el.durMark?.remove();c.el.pitchMark?.remove();const bx=head(c.el).getBBox(),r=rects[c.i],w=Math.max(10,Math.min(60,(+r.getAttribute("width")-4)/1.3)),
   g=svgEl("g",{class:"dur"}),at={x:bx.x,y:aboveNote(c.el)-3,height:4,rx:2};
  g.appendChild(svgEl("rect",{...at,width:w,class:"goal"}));c.bar=g.appendChild(svgEl("rect",{...at,width:0,class:"fill"}));c.w=w;c.g=c.el.durMark=c.el.ownerSVGElement.appendChild(g);g.addEventListener("animationend",()=>g.remove())}

@@ -719,6 +719,11 @@ with sync_playwright() as p:
           if(main(t.abc)!==main(s.abc)||r.warnings.length>readBars(s.abc).warnings.length||String(melodic(y))!==String(want)||k==='grace'&&y.grace[0]!==x.up||y.staccato!==x.staccato||t.tips.join()!==s.tips.join())bad.push([s.title,i,k])}})}return bad})()""")
     check("ornaments: every kind on every note, the melody stays", r == [])
     r = oe("""(()=>{trans=0;return[moving(67,69),moving(69,70),moving(60,62),moving(72,74),moving(76,77)]})()""")
+    w = oe("""(()=>{const was=[cur,bars,els,flat,rects],out=[];for(const abc of['"^vib."C4 c4|c8|','"^vib."c4 !slide!E4|(C4 "^Vibrato"D4)|']){cur=parseSong('X:1\\nT:w\\nM:4/4\\nL:1/8\\nK:C\\n'+abc+'\\n');layout();
+        for(const n of flat.filter(n=>n.vib)){const b=n.el.wave.getBBox(),h=head(n.el).getBBox(),x=flat[flat.indexOf(n)+1],r=x?head(x.el).getBBox().x:1e4,t=n.el.closest('.abcjs-staff-wrapper').querySelector('.abcjs-top-line').getBBox().y;out.push(b.width>40&&b.x+b.width<r&&b.y+b.height<h.y&&b.y>t-40)}
+        out.push(document.querySelectorAll('#score .ornline').length,[...document.querySelectorAll('#score .abcjs-annotation')].some(t=>/vib/i.test(t.textContent)))}
+        const items=withPaperSheet(svg=>svg.querySelectorAll('.ornline').length&&pdfLines(svg).length);[cur,bars,els,flat,rects]=was;redraw();return[...out,items>0]})()""")
+    check("vibrato is a wavy line over its own note, a slide one clear stroke, also in the PDF", w == [True, 1, False, True, True, 3, False, True])
     check("ornaments: names the fingers that move", r == [["left ring finger"], ["left middle finger", "right ring finger"], ["right little finger"], ["left thumb"], ["left little finger"]])
     oe("loadSong(SONGS.findIndex(s=>s.title==='Ode to Joy'));openPanel('tips')")
     before = oe("[cur.title,cur.abc]")

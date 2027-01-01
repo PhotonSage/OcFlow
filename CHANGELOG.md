@@ -19,6 +19,7 @@ The version number lives in `VERSION`.
 - Carol of the Bells: written with repeat signs, 17 bars instead of 27, sounds the same as before
 - Lyrics under the notes for 17 songs, further verses below the sheet; Arirang and Sakura also in Latin letters
 - Ornaments: under “Practice”, switch on “Add ornaments” and click a note for a trill, grace note, slide or vibrato. You hear it at once and see which finger moves. The song itself stays as it is; a version you like can be kept as your own song
+- Vibrato is a wavy line over the whole note, slides are one clear stroke up to the note
 - “Practice” lists the ornaments of a song and how to play them; slide and vibrato also in the editor
 - Playback: notes under a slur now sound in one breath, only the fingers change
 - Follow mode: tells you after a run when repeated notes sounded like one long note

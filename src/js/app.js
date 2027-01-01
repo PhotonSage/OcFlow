@@ -50,7 +50,7 @@ function info(){document.querySelector(".bar").classList.toggle("empty",!sel);
 const head=el=>el.querySelector(".abcjs-notehead")||el;
 const staffBox=el=>(el.closest(".abcjs-staff-wrapper")||el.parentNode).getBBox();
 const svgEl=(tag,attr)=>{const e=document.createElementNS("http://www.w3.org/2000/svg",tag);for(const[a,v]of Object.entries(attr))e.setAttribute(a,v);return e};
-function hits(){flat=bars.flatMap((b,bi)=>b.map(n=>(n.bar=bi,n)));
+function hits(){flat=bars.flatMap((b,bi)=>b.map(n=>(n.bar=bi,n)));drawOrnaments();
  const bx=flat.map(n=>head(n.el).getBBox()),sb=flat.map(n=>staffBox(n.el)),mid=i=>bx[i].x+bx[i].width/2;
  const same=(i,j)=>j>=0&&j<flat.length&&Math.abs(sb[i].y-sb[j].y)<5;
  rects=flat.map((n,i)=>{const x=same(i,i-1)?(mid(i-1)+mid(i))/2:bx[i].x-10,x2=same(i,i+1)?(mid(i)+mid(i+1))/2:bx[i].x+bx[i].width+10;
