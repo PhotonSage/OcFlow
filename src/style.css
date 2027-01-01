@@ -231,7 +231,7 @@ header .right button:hover,#pick:hover{background:var(--hover)}
  #tuner:has(#t_mic.warn) #t_graph{display:none}
  #tuner #t_live:has(#t_graph:not([hidden])) #t_grip{height:62px}#t_live:has(#t_graph:not([hidden])) #t_note{grid-row:1/3}}
 /* Medium windows: header and library filters stay on one line */
-@media(min-width:601px) and (max-width:900px){.brand span:not(.logo),.right #edit span,.right #print span{display:none}header .right button{padding:7px 10px}#filters{gap:6px}#filters .chip,#f-level button{padding:5px 9px}#f-artist{max-width:130px}#sort{max-width:125px}}
+@media(min-width:601px) and (max-width:900px){.brand span:not(.logo),.right #edit span,.right #pdf span{display:none}header .right button{padding:7px 10px}#filters{gap:6px}#filters .chip,#f-level button{padding:5px 9px}#f-artist{max-width:130px}#sort{max-width:125px}}
 /* Editor: messages next to “Play in”, tips and notes side by side */
 .erecbar #emsg{flex:1 1 280px}.edpair{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px}
 #t_go[hidden],#w_ask[hidden]{display:none}#calopen{background:var(--accent);border-color:var(--accent);color:#fff}
@@ -250,7 +250,8 @@ header .right button:hover,#pick:hover{background:var(--hover)}
 #t_why{background:var(--warn-bg);color:var(--warn);border-radius:12px;padding:10px 12px;font-size:15px;line-height:1.45;max-width:640px;margin:0 auto 10px}#t_why[hidden]{display:none}#t_needle progress{width:220px;height:8px;accent-color:var(--accent)}#t_done{max-width:640px;margin:10px auto;line-height:1.5}#t_done[hidden]{display:none}#t_done h3{margin:0 0 6px;font-size:20px}#t_done p{margin:6px 0}#t_dvals{color:var(--mute);font-size:14px}
 /* Ornaments: bar above the sheet, and the box at the note */
 #ornbox{justify-content:center;font-size:13px;margin:6px 0}#ornbox button{font-size:13px;padding:5px 12px}#ornbox[hidden],#ornbox [hidden],#notebox[hidden],#ornlist[hidden]{display:none}
-#ornadd[aria-pressed=true],#notebox button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff}#ornlist h2{margin-bottom:10px}
-main{position:relative}#notebox{position:absolute;z-index:3;display:flex;flex-wrap:wrap;justify-content:center;gap:4px;width:max-content;max-width:min(440px,100% - 8px);padding:6px;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:16px;box-shadow:0 4px 14px #0003}
+#ornadd[aria-pressed=true],#notebox button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff}#ornlist h2{margin-bottom:10px}#ornlist button{font-size:11px;padding:1px 8px}
+#notebox{position:absolute;z-index:3;left:50%;bottom:100%;transform:translateX(-50%);margin-bottom:8px;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px;width:max-content;max-width:calc(100vw - 12px);padding:6px;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:16px;box-shadow:0 4px 14px #0003}#notebox b{font-size:13px;padding:0 6px}
 #notebox button{font-size:13px;padding:5px 11px}#notebox p{flex-basis:100%;width:0;margin:2px 6px;font-size:12px;line-height:1.4;text-align:center}#notebox p:empty{display:none}
+.ornline{fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round}
 @media print{#ornbox,#notebox{display:none!important}}

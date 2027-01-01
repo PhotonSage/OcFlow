@@ -38,7 +38,7 @@ function fill(s){edSong=s;const src=s?s.text:"";const get=re=>(src.match(re)||[]
 function problems(song,read){const out=[...read.warnings.slice(0,3)],bars=read.bars;
  const wrong=wrongBars(bars,song.meter).map(i=>i+song.firstBar);
  if(wrong.length)out.push(T("Wrong bar length in bar {n}.",{n:wrong.slice(0,8).join(", ")}));
- const bad=bars.flat().filter(n=>n.midi!==null&&(n.midi<57||n.midi>HI||COVER[n.midi]===undefined)).length;
+ const bad=unmeasured()?0:bars.flat().filter(n=>n.midi!==null&&(n.midi<57||n.midi>HI||COVER[n.midi]===undefined)).length;
  if(bad)out.push(T("{n} notes cannot be played on the selected ocarina.",{n:bad}));
  if(/\[[=^_]?[A-Ga-g]/.test($("f_body").value)||/^V:/m.test($("f_body").value))out.push(T("One voice only: the top note of a chord counts, other voices are ignored."));
  return out}

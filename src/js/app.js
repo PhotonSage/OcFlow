@@ -13,6 +13,25 @@ function showVerses(){let box=$("verses");if(!box){box=document.createElement("d
 // Draw the sheet and link every note to its SVG element
 // Size of the fingerings under the notes: compact, normal, large
 const gripSize=()=>({s:.75,l:1.3})[$("gsize").value]||1;
+/* Line breaks for the sheet with fingerings on a wide screen and on paper: as many bars on a line as the fingerings and the words need, rather ending
+   where the notation ends a line. avail: width for the bars, least: distance two fingerings should have.
+   Returns the bar lines (counted from 0) after which a new line starts, null if there is text between the lines. */
+function lineEnds(abc,avail,least){const lines=ABCJS.parseOnly(abc)[0].lines,segs=[];let notes=[],extra=24,fac=1,k=-1;if(lines.some(l=>!l.staff))return null;
+ const cut=end=>{segs.push({notes,extra,k,end});notes=[];extra=24};
+ for(const l of lines){for(const e of l.staff[0].voices[0]){
+   if(e.el_type==="bar"){k++;if(notes.length)cut(false);else if(segs.length&&!/left/.test(e.type))segs.at(-1).k=k;continue}
+   if(e.el_type!=="note")continue;if(e.startTriplet)fac=e.tripletMultiplier;
+   // the notation spaces notes by the root of their length
+   notes.push({w:Math.sqrt(Math.max(.25,e.duration*4*fac)),words:Math.max(0,...(e.lyric||[]).map(y=>y.syllable.length*8+10))});
+   extra+=(e.gracenotes?.length||0)*11+(e.pitches?.[0]?.accidental?9:0);if(e.endTriplet)fac=1}
+  if(!notes.length&&segs.length)segs.at(-1).end=true}
+ if(notes.length){k++;cut(true)}
+ const need=part=>{const all=part.flatMap(s=>s.notes),unit=least/Math.min(...all.map(n=>n.w));return all.reduce((a,n)=>a+Math.max(n.w*unit,n.words),0)+part.reduce((a,s)=>a+s.extra,0)};
+ // cheapest way to cut the piece into lines: full ones, few of them, and nothing squeezed
+ const n=segs.length,best=[0],from=[];
+ for(let j=1;j<=n;j++){best[j]=Infinity;for(let i=j-1;i>=0;i--){const r=need(segs.slice(i,j))/avail;if(r>1&&i<j-1)break;
+   const c=best[i]+.35+(j===n?Math.max(0,.7-r)*1.5:(1-Math.min(1,r))**2*1.6)+(segs[j-1].end?0:.22);if(c<best[j]){best[j]=c;from[j]=i}}}
+ const out=[];for(let j=from[n];j>0;j=from[j])out.unshift(segs[j-1].k);return out}
 function build(sep=105){const small=$("score").clientWidth<620,big=$("under").checked||small;
  // Without fingerings under the notes, phones only need tight staff spacing
  const tight=small&&!$("under").checked;if(tight)sep=48;
@@ -21,7 +40,8 @@ function build(sep=105){const small=$("score").clientWidth<620,big=$("under").ch
  const shownAbc=cur.abc.replace($("lyrics").checked?/^W:.*\n?/gm:/^w:.*\n?/gim,"")
   // "~" is a space that belongs to the word: without it, words on a crowded line touch each other
   .replace(/^w:(.*)$/gm,(_,l)=>"w:"+l.replace(/([^\s~*_|-])(?=\s|$)/g,"$1~"));
- const vo=ABCJS.renderAbc("score",big?shownAbc.replace("\nM:",`\n%%staffsep ${sep}\nM:`):shownAbc,{...(tight?{wrap:{minSpacing:1.2,maxSpacing:2.7,preferredMeasuresPerLine:4}}:big?{wrap:{minSpacing:1.8*($("under").checked?gripSize():1),maxSpacing:2.8*($("under").checked?gripSize():1),preferredMeasuresPerLine:$("under").checked&&gripSize()<1?3:2}}:{}),add_classes:true,responsive:"resize",staffwidth:tight?Math.round(Math.max(300,$("score").clientWidth-20)*1.4):small?Math.max(300,$("score").clientWidth-20):900,selectTypes:false,visualTranspose:trans})[0];
+ const wide=small?Math.max(300,$("score").clientWidth-20):900,ends=$("under").checked&&!small&&gripSize()<=1?lineEnds(shownAbc,wide-85,46*gripSize()):null;
+ const vo=ABCJS.renderAbc("score",big?shownAbc.replace("\nM:",`\n%%staffsep ${sep}${ends?"\n%%stretchlast 1":""}\nM:`):shownAbc,{...(ends?{lineBreaks:[ends]}:tight?{wrap:{minSpacing:1.2,maxSpacing:2.7,preferredMeasuresPerLine:4}}:big?{wrap:{minSpacing:1.8*($("under").checked?gripSize():1),maxSpacing:2.8*($("under").checked?gripSize():1),preferredMeasuresPerLine:$("under").checked&&gripSize()<1?3:2}}:{}),add_classes:true,responsive:"resize",staffwidth:tight?Math.round(Math.max(300,$("score").clientWidth-20)*1.4):wide,selectTypes:false,visualTranspose:trans})[0];
  const drawn=vo.lines.flatMap(l=>(l.staff||[]).slice(0,1).flatMap(s=>s.voices[0].filter(e=>e.el_type==="note")));
  els=[...document.querySelectorAll("#score .abcjs-note.abcjs-v0,#score .abcjs-rest.abcjs-v0")];
  bars=readBars(cur.abc).bars;
@@ -50,7 +70,7 @@ function info(){document.querySelector(".bar").classList.toggle("empty",!sel);
 const head=el=>el.querySelector(".abcjs-notehead")||el;
 const staffBox=el=>(el.closest(".abcjs-staff-wrapper")||el.parentNode).getBBox();
 const svgEl=(tag,attr)=>{const e=document.createElementNS("http://www.w3.org/2000/svg",tag);for(const[a,v]of Object.entries(attr))e.setAttribute(a,v);return e};
-function hits(){flat=bars.flatMap((b,bi)=>b.map(n=>(n.bar=bi,n)));
+function hits(){flat=bars.flatMap((b,bi)=>b.map(n=>(n.bar=bi,n)));drawOrnaments();
  const bx=flat.map(n=>head(n.el).getBBox()),sb=flat.map(n=>staffBox(n.el)),mid=i=>bx[i].x+bx[i].width/2;
  const same=(i,j)=>j>=0&&j<flat.length&&Math.abs(sb[i].y-sb[j].y)<5;
  rects=flat.map((n,i)=>{const x=same(i,i-1)?(mid(i-1)+mid(i))/2:bx[i].x-10,x2=same(i,i+1)?(mid(i)+mid(i+1))/2:bx[i].x+bx[i].width+10;
@@ -102,7 +122,7 @@ function label(m,step){const{l,acc}=spell(m,step),base=(LANG==="de"?"CDEFGAH":"C
  const other=NAMES[m%12];return octaveWord(m)+n+(n!==other?` (= ${other})`:"")}
 let LO=60,HI=79;
 const notes=()=>bars.flat().filter(n=>n.midi!==null);
-const bad=s=>notes().filter(n=>n.midi+s<LO||n.midi+s>HI||COVER[n.midi+s]===undefined);
+const bad=s=>unmeasured()?[]:notes().filter(n=>n.midi+s<LO||n.midi+s>HI||COVER[n.midi+s]===undefined);
 // Increase staff spacing until the fingering diagrams no longer cover anything
 function layout(){let sep=105;for(let i=0;i<5;i++){build(sep);hits();const missing=underGrips();if(missing<=0)return;sep+=Math.ceil(missing*.8)+4}}
 // Tonic of the piece (pitch class) and mode, from the K: line
@@ -124,7 +144,7 @@ function keyGrid(){const box=$("keygrid"),n=notes();box.innerHTML="";if(!tonic()
 function facts(){const m=notes().map(n=>n.midi+trans);
  $("facts").textContent=m.length?[LEVELS[/^[123]$/.test(cur.level)?cur.level-1:estimate(notes(),cur.tempo,trans)],keyName(trans),
   nname(Math.min(...m))+" – "+nname(Math.max(...m)),cur.tempo+" BPM"].filter(Boolean).join(" · "):""}
-function show(){layout();keyGrid();facts();ornList();const out=unmeasured()?[]:bad(trans);out.forEach(n=>n.el.classList.add("out"));
+function show(){layout();keyGrid();facts();ornList();const out=bad(trans);out.forEach(n=>n.el.classList.add("out"));
  $("range").classList.toggle("warn",out.length>0||unmeasured());
  $("tv").textContent=(trans>0?"+":"")+trans;
  $("range").textContent=unmeasured()?T("OcFlow does not know the notes of your ocarina yet: Instrument → Calibrate ocarina."):out.length?(out.length==1?T("⚠ 1 note (purple) is outside your range."):T("⚠ {n} notes (purple) are outside your range.",{n:out.length})):T("✓ All notes are within your range.");
@@ -298,7 +318,8 @@ function ocarina(c){let s="";
 const tip=document.createElement("div");tip.id="tip";document.body.appendChild(tip);
 function panel(){const on=$("grips").checked&&!unmeasured();$("chart").style.display=on?"flex":"none";
  $("chart").innerHTML=on?[...new Map(notes().map(n=>[n.midi+trans,n.step])).entries()].sort((a,b)=>a[0]-b[0]).map(([m,s])=>diagram(m,s)).join(""):"";pad()}
-const pad=()=>document.body.style.paddingBottom=$("bottom").offsetHeight+"px";
+// Room for what is fixed at the bottom; the buttons for ornaments stand above it
+const pad=()=>document.body.style.paddingBottom=$("bottom").offsetHeight+(ornOn?110:0)+"px";
 function lit(m){showNote(m);document.querySelectorAll("#chart .grip").forEach(g=>{const on=+g.dataset.m===m;g.classList.toggle("cur",on);if(on){const c=$("chart");c.scrollTo({left:g.offsetLeft-c.clientWidth/2+g.offsetWidth/2,behavior:"smooth"})}})}
 $("grips").onchange=panel;
 $("under").onchange=$("names").onchange=$("gsize").onchange=()=>redraw();

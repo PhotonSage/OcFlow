@@ -55,7 +55,8 @@ function cards(){const words=plainText($("search").value).split(/\s+/).filter(Bo
  $("del").disabled=!cur.user}
 {const v=store.get("sort");if([...$("sort").options].some(o=>o.value===v))$("sort").value=v}
 $("sort").onchange=()=>{store.set("sort",$("sort").value);cards()};
-function download(name,text,type="text/vnd.abc"){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type:type+";charset=utf-8"}));
+// data: text, or a finished Blob
+function download(name,data,type="text/vnd.abc"){const a=document.createElement("a");a.href=URL.createObjectURL(data instanceof Blob?data:new Blob([data],{type:type+";charset=utf-8"}));
  a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
 const fileName=t=>(t.replace(/[^\p{L}\p{N} _-]/gu,"").trim()||T("Song"))+".abc";
 function saveTexts(texts){if(!store.set("userSongs",JSON.stringify(texts))){alert(T("Your browser does not allow saving. Please save the song as a file."));return false}return true}

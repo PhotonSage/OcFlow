@@ -31,34 +31,64 @@ function howTo(k,n){const text=T(ORNAMENTS[k][1]),to=partner(k,n);if(to===null||
 
 // Under "Practice": the ornaments on the sheet and how to play them
 function ornList(){const count=new Map;for(const n of flat)if(n.midi!==null)for(const k of ornamentsOf(n))count.set(k,(count.get(k)||0)+1);
- $("ornlist").hidden=!count.size;$("ornlist").querySelector("ul").innerHTML=Object.keys(ORNAMENTS).filter(k=>count.has(k))
-  .map(k=>`<li><b>${esc(T(ORNAMENTS[k][0]))}</b> (${count.get(k)}×): ${esc(T(ORNAMENTS[k][1]))}</li>`).join("")}
+ $("ornlist").hidden=!count.size;$("ornlist").querySelector("ul").replaceChildren(...Object.keys(ORNAMENTS).filter(k=>count.has(k)).map(k=>{const li=document.createElement("li");
+  li.innerHTML=`<b>${esc(T(ORNAMENTS[k][0]))}</b> (${count.get(k)}×): ${esc(T(ORNAMENTS[k][1]))} `;
+  if(SIGNS[k]){const b=document.createElement("button");b.textContent=T("Remove");b.dataset.kind=k;b.onclick=()=>ornShow(flat.reduce((abc,n,i)=>ornamentsOf(n).includes(k)?ornamentAbc(abc,i,null,[k]):abc,cur.abc));li.append(b)}
+  return li}))}
+
+/* Signs on the sheet that say how long and where from. Vibrato: a wavy line over the whole note, close above it. Where the
+   label would stand, over the highest note of the line, it seems to belong to the line before. */
+const lineOf=el=>el.closest(".abcjs-staff-wrapper")||el.parentNode;
+// Highest point of staff, notes, beams, signs and slurs between x and end
+function highest(el,x,end){const line=lineOf(el);let top=line.querySelector(".abcjs-top-line")?.getBBox().y??staffBox(el).y;
+ for(const o of line.querySelectorAll(".abcjs-notehead,.abcjs-stem,.abcjs-beam-elem,.abcjs-slur,.abcjs-note [data-name^='flags'],.abcjs-ornament,.abcjs-decoration")){const b=o.getBBox();if(b.x>end||b.x+b.width<x||b.y>=top)continue;
+  if(!o.classList.contains("abcjs-slur")){top=b.y;continue}
+  const n=o.getTotalLength();for(let k=0;k<=24;k++){const p=o.getPointAtLength(n*k/24);if(p.x>=x-4&&p.x<=end+4)top=Math.min(top,p.y)}}
+ return top}
+function drawOrnaments(){const marks=[...document.querySelectorAll("#score .abcjs-annotation")].filter(t=>/^vib/i.test(t.textContent.trim()));
+ flat.filter(n=>n.vib).forEach((n,k)=>{const t=marks[k];if(!t)return;let i=flat.indexOf(n);while(flat[i].tie&&flat[i+1])i++;
+  const next=flat[i+1],st=staffBox(n.el),x=head(n.el).getBBox().x,
+   end=Math.max(x+30,next&&lineOf(next.el)===lineOf(n.el)?head(next.el).getBBox().x-(next.bar!==flat[i].bar?22:8):st.x+st.width-8);
+  let d=`M${x} ${highest(n.el,x,end)-8}`;for(let c=x,up=-1;c+6<=end;c+=6,up=-up)d+=`q3 ${up*7} 6 0`;
+  n.el.wave=svgEl("path",{d,class:"ornline"});t.replaceWith(n.el.wave)});
+ // Slide: one clear stroke up to the note instead of the faint sign of the notation, clear of what stands before it
+ flat.filter(n=>n.slide).forEach(n=>{const h=head(n.el).getBBox(),y=h.y+h.height/2,line=lineOf(n.el);
+  if(!n.grace.length)for(const o of line.querySelectorAll(".abcjs-slur")){const b=o.getBBox();if(b.width<14&&b.x>h.x-16&&b.x+b.width<h.x+6)o.remove()}
+  const before=[...line.querySelectorAll(".abcjs-key-signature,.abcjs-time-signature,.abcjs-bar")].map(o=>{const b=o.getBBox();return b.x+b.width}).filter(r=>r<h.x),w=Math.max(8,h.x-Math.max(h.x-17,...before)-4);
+  line.appendChild(svgEl("path",{d:`M${h.x-2-w} ${y+10}Q${h.x-2-w*.35} ${y+8.5} ${h.x-1.5} ${y+1}`,class:"ornline"}))})}
 
 /* Writing into the notation */
 const SIGN={trill:"!trill!",slide:"!slide!",vibrato:'"^vib."'};
-const MELODIC=/\{[^}]*\}|!(?:trillh?|slide|turn|(?:lower|upper)?mordent|pralltriller)!|"\^vib[^"]*"/gi;
+const SIGNS={trill:/^(!trillh?!|T)$/,grace:/^\{/,slide:/^!slide!$/,vibrato:/^"\^vib/i,prall:/^(!(uppermordent|pralltriller)!|P)$/,mordent:/^(!(lower)?mordent!|M)$/,turn:/^!turn!$/};
+// What may stand before the pitch of a note: labels, signs (also as one letter), grace notes, triplet, slur
+const BEFORE=/\s+|"[^"]*"|![^!]*!|\{[^}]*\}|\(\d(?::\d*)*|\(|[.~HLMOPSTuv]/;
 const abcLetter=step=>{const l="CDEFGAB"[((step%7)+7)%7],o=Math.floor(step/7);return o>0?l.toLowerCase()+"'".repeat(o-1):l+",".repeat(-o)};
-// Puts ornament k (null: none) on note i; other ornaments of the melody on it go. Returns the new notation.
-function ornamentAbc(abc,i,k){const e=ABCJS.parseOnly(abc)[0].lines.flatMap(l=>(l.staff||[]).slice(0,1).flatMap(s=>s.voices[0].filter(e=>e.el_type==="note")))[i];
- const pre=/^(?:\s|"[^"]*"|![^!]*!|\{[^}]*\}|\(\d?|[.~])*/.exec(abc.slice(e.startChar,e.endChar))[0];
+// Puts ornament k (null: none) on note i; the ornaments of the kinds in remove go. Returns the new notation.
+function ornamentAbc(abc,i,k,remove=Object.keys(SIGNS)){const e=ABCJS.parseOnly(abc)[0].lines.flatMap(l=>(l.staff||[]).slice(0,1).flatMap(s=>s.voices[0].filter(e=>e.el_type==="note")))[i];
+ const pre=new RegExp(`^(?:${BEFORE.source})*`).exec(abc.slice(e.startChar,e.endChar))[0];
  // the next letter without a sign: the key and the signs in this bar decide, as for any other note
  const sign=!k?"":k==="grace"?`{${abcLetter(e.pitches.at(-1).pitch+1)}}`:SIGN[k];
- return abc.slice(0,e.startChar)+pre.replace(MELODIC,"")+sign+abc.slice(e.startChar+pre.length)}
+ return abc.slice(0,e.startChar)+(pre.match(new RegExp(BEFORE,"g"))||[]).filter(x=>!remove.some(r=>SIGNS[r].test(x))).join("")+sign+abc.slice(e.startChar+pre.length)}
 // The changed version as a song file. It gets a title of its own, so that the original stays; a version kept before keeps its title.
-const made=s=>/ \(ornamented( \d+)?\)$/.test(s.title);
-function versionText(song,abc){const lines=song.text.split("\n"),k=lines.findIndex(l=>l.startsWith("K:"));let title=song.title,de=song.title_de||title;
- if(!made(song)){const taken=new Set(SONGS.map(s=>s.title));let nr="";while(taken.has(`${title} (ornamented${nr})`))nr=" "+((+nr||1)+1);title+=` (ornamented${nr})`;de+=` (verziert${nr})`}
+const made=s=>/ \((ornamented|plain)( \d+)?\)$/.test(s.title);
+function versionText(song,abc,kind="ornamented",kindDe="verziert"){const lines=song.text.split("\n"),k=lines.findIndex(l=>l.startsWith("K:"));let title=song.title,de=song.title_de||title;
+ if(!made(song)){const taken=new Set(SONGS.map(s=>s.title));let nr="";while(taken.has(`${title} (${kind}${nr})`))nr=" "+((+nr||1)+1);title+=` (${kind}${nr})`;de+=` (${kindDe}${nr})`}
  let first=true;const head=[...lines.slice(0,k),...lines.slice(k+1).filter(l=>l.startsWith("%%oca:"))].filter(l=>!/^%%oca:title_de(?!\w)/.test(l)&&!(first&&l.startsWith("T:")&&!(first=false)));
  head.splice(head.findIndex(l=>l.startsWith("X:"))+1,0,"T:"+title,"%%oca:title_de "+de);
  return[...head,lines[k]].join("\n")+"\n"+abc.slice(abc.indexOf("\n",abc.search(/^K:/m))+1)}
 
-/* By hand: “Add ornaments” is on, a click on a note offers them. The sheet stays where it is. */
+/* By hand: “Add ornaments” is on, a click on a note offers them, always in the same place at the bottom, so that no note is
+   covered. */
 let ornOn=false;
 function ornBar(){$("ornadd").setAttribute("aria-pressed",ornOn);$("ornbox").hidden=!ornOn&&!cur.from;$("ornhint").hidden=$("orndone").hidden=!ornOn;$("ornkeep").hidden=$("ornback").hidden=!cur.from}
 function ornMode(on){ornOn=on;noteBox(null);ornBar();pad()}
-function ornEdit(i,k){const bpm=$("bpm").value,y=scrollY;stop();
- cur=Object.assign(parseSong(versionText(cur,ornamentAbc(cur.abc,i,k))),{from:cur.from||cur});
- header();$("bpm").value=bpm;tempoLabel();show();order=playOrder(bars,cur.order);mark();panel();ornBar();scrollTo(0,y);noteBox(i);if(k)hear(i)}
+// Shows the song with this notation. Once it is the same as the original again, it is the original.
+function ornShow(abc){const bpm=$("bpm").value,y=scrollY,from=cur.from||cur;stop();
+ if(abc===from.abc)cur=from;
+ else{const bare=!readBars(abc).bars.flat().some(n=>melodic(n).length);
+  cur=Object.assign(parseSong(versionText({...cur,title:from.title,title_de:from.title_de},abc,...(bare?["plain","schlicht"]:[]))),{from})}
+ header();$("bpm").value=bpm;tempoLabel();show();order=playOrder(bars,cur.order);mark();panel();ornBar();scrollTo(0,y)}
+function ornEdit(i,k){ornShow(ornamentAbc(cur.abc,i,k));noteBox(i);if(k)hear(i)}
 function hear(i){const n=flat[i];audio();master=ctx.createGain();master.connect(output());
  singer(m=>440*2**((m-57+trans+ +$("oct").value-12)/12),true)(n,ctx.currentTime+.03,Math.max(1.2,n.d*60/$("bpm").value),false)}
 function noteBox(i){const box=$("notebox");if(i===null||!flat[i]||flat[i].midi===null)return void(box.hidden=true);
@@ -67,11 +97,10 @@ function noteBox(i){const box=$("notebox");if(i===null||!flat[i]||flat[i].midi==
  const row=OFFERED.map(k=>{const to=partner(k,n),b=button(T(ORNAMENTS[k][0]),()=>ornEdit(i,has.includes(k)?null:k));b.dataset.kind=k;b.setAttribute("aria-pressed",has.includes(k));
   b.disabled=to!==null&&!hasGrip(to);b.title=b.disabled?T("The ocarina has no fingering for the neighbouring note."):howTo(k,n);return b});
  if(has.length){const b=button("✕ "+T("Remove"),()=>ornEdit(i,null));b.id="ornoff";row.push(b)}
- const text=document.createElement("p");text.textContent=has.map(k=>howTo(k,n)).join(" ");box.replaceChildren(...row,text);
- box.hidden=false;const m=box.parentNode.getBoundingClientRect(),r=head(n.el).getBoundingClientRect(),b=n.el.getBoundingClientRect(),st=(n.el.closest(".abcjs-staff-wrapper")||n.el).getBoundingClientRect();
- // above the staff; on the first line below it, so that the buttons above the sheet stay free
- const above=Math.min(st.top,b.top)-box.offsetHeight-8;
- box.style.left=Math.max(4,Math.min(r.left+r.width/2-m.left-box.offsetWidth/2,m.width-box.offsetWidth-4))+"px";box.style.top=(above<$("score").getBoundingClientRect().top?Math.max(st.bottom,b.bottom)+8:above)-m.top+"px"}
+ const name=document.createElement("b"),text=document.createElement("p");name.textContent=nname(n.midi+trans);text.textContent=has.map(k=>howTo(k,n)).join(" ");box.replaceChildren(name,...row,text);
+ box.hidden=false;
+ // the chosen note stays in sight
+ const under=(n.el.closest(".abcjs-staff-wrapper")||n.el).getBoundingClientRect().bottom+12-box.getBoundingClientRect().top;if(under>0)scrollBy({top:under,behavior:"smooth"})}
 addEventListener("pointerdown",e=>{if(!e.target.closest("#notebox,#score"))noteBox(null)});
 addEventListener("keydown",e=>{if(e.key==="Escape")noteBox(null)});
 $("ornadd").onclick=()=>ornMode(!ornOn);$("orndone").onclick=()=>ornMode(false);

@@ -54,7 +54,7 @@ Am Laptop oder Monitor haben die Noten am meisten Platz, das Handy ist praktisch
 - Ordner mit deinen Liedern öffnen und Änderungen direkt in die Dateien speichern (Chrome und Edge)
 - Private Notizen pro Lied
 - Suche, Schwierigkeitsfilter, Favoriten, Import, Export und Sicherung
-- PDF-Druck, heller und dunkler Modus
+- Noten als PDF-Datei speichern, heller und dunkler Modus
 
 ## Das Mikrofon verliert den Ton?
 Eine Rauschunterdrückung hält den gleichmäßigen Ocarina-Ton für ein Störgeräusch. OcFlow bittet den Browser,

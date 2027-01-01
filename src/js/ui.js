@@ -1,4 +1,4 @@
-/* Side panel, virtual ocarina, printing */
+/* Side panel, virtual ocarina */
 function openPanel(id){for(const b of $("rail").children){const on=b.dataset.panel===id;b.setAttribute("aria-expanded",on);$(b.dataset.panel).classList.toggle("open",on)}
  store.set("panel",id||"")}
 // Draw the sheet again (other width or view) without interrupting playback: the sound is already scheduled
@@ -15,5 +15,3 @@ function ping(m){if(playing)stop();edHalt();audio();master=ctx.createGain();mast
 for(let m=57;m<=79;m++){const b=document.createElement("button");b.dataset.m=m;b.textContent=(m<60?"↓":m>=72?"↑":"")+NAMES[m%12];b.title=nname(m);
  if([1,3,6,8,10].includes(m%12))b.className="black";b.onclick=()=>{ping(m);showNote(m)};$("dockkeys").appendChild(b)}
 $("vo").onchange=()=>{$("dock").classList.toggle("open",$("vo").checked);store.set("vo",$("vo").checked?"1":"");showNote(shown??60);pad()};
-
-$("print").onclick=()=>print();

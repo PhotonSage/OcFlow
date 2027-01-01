@@ -19,15 +19,19 @@ The version number lives in `VERSION`.
 - The editor keeps comments, further titles and unknown settings of a song file
 - Carol of the Bells: written with repeat signs, 17 bars instead of 27, sounds the same as before
 - Lyrics under the notes for 17 songs, further verses below the sheet; Arirang and Sakura also in Latin letters
-- Ornaments: under “Practice”, switch on “Add ornaments” and click a note for a trill, grace note, slide or vibrato. You hear it at once and see which finger moves. The song itself stays as it is; a version you like can be kept as your own song
-- “Practice” lists the ornaments of a song and how to play them; slide and vibrato also in the editor
+- Ornaments: under “Practice”, switch on “Add ornaments” and click a note for a trill, grace note, slide or vibrato. The buttons have a fixed place at the bottom and cover no notes. You hear it at once and see which finger moves. The song itself stays as it is; a version you like can be kept as your own song
+- Vibrato is a wavy line over the whole note, slides are one clear stroke up to the note
+- “Practice” lists the ornaments of a song and how to play them, with a button to remove each kind; slide and vibrato also in the editor
 - Playback: notes under a slur now sound in one breath, only the fingers change
 - Follow mode: tells you after a run when repeated notes sounded like one long note
 - Fixed: a grace note on the same line as its main note was read with the accidental of the main note
 - Lyrics: words on crowded lines no longer touch each other
+- Fingerings under the notes: on wide screens and in the PDF a line holds as many bars as fit, so there is about a quarter less to scroll
 - Fingerings under the notes have a more even size on phones
 - Editor: the ABC text keeps its height when the ornaments are open; the keys for low A and B read ↓A and ↓B
+- Follow mode: a long, soft last note no longer counts as the first note when the piece or a part starts again
 - Follow mode: after a run only the close button is left, the others had no effect there
+- PDF button: saves the sheet straight as a PDF file (A4) instead of opening the print dialog; page breaks fall between the staff lines. Printing still works with Ctrl+P
 
 ## 0.3.0
 

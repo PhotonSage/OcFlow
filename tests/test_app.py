@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """End-to-end tests of the built app. Needs: pip install playwright && playwright install chromium
 Run: python3 tests/test_app.py"""
-import math, pathlib, re, shutil, struct, sys, tempfile, wave
+import math, pathlib, re, shutil, struct, sys, tempfile, wave, zlib
 
 from playwright.sync_api import sync_playwright
 
@@ -155,6 +155,28 @@ with sync_playwright() as p:
     page.evaluate("$('under').checked=false; $('under').click(); $('under').checked||$('under').click()")
     page.reload()
     check("settings survive a reload", page.evaluate("$('under').checked"))
+    # PDF: one click, one file, and nothing on screen changes
+    page.evaluate("""()=>{addSongs('X:1\\nT:아리랑 Für Zoë\\nM:4/4\\nL:1/4\\nK:G\\n'+'CDEF|GABc|\\nw:아- 리- 랑 é *~ a b (c)\\n'.repeat(20)+'W:Zweite Strophe\\nW:\\nW:Dritte\\n');
+        window.printed=false;window.print=()=>printed=true;$('under').checked||$('under').click();start(false);window.before=[$('score').innerHTML.length,flat[0].el]}""")
+    with page.expect_download() as d:
+        page.click("#more"); page.click("#pdf")
+    pdf = pathlib.Path(d.value.path()).read_bytes()
+    check("the PDF button downloads a file named after the song, without the print dialog",
+          d.value.suggested_filename == "아리랑 Für Zoë.pdf" and not page.evaluate("printed"))
+    check("saving a PDF leaves the sheet and the playback alone", page.evaluate(
+        "playing&&flat[0].el===before[1]&&before[1].isConnected&&document.querySelectorAll('#score').length===1"))
+    page.evaluate("stop()")
+    xref = int(re.search(rb"startxref\n(\d+)", pdf)[1])
+    offsets = [int(x) for x in re.findall(rb"(\d{10}) 00000 n ", pdf[xref:])]
+    check("the PDF is well formed", pdf.startswith(b"%PDF-1.4") and pdf[xref:xref + 4] == b"xref" and len(offsets) > 5 and
+          all(pdf[o:].startswith(b"%d 0 obj" % (i + 1)) for i, o in enumerate(offsets)))
+    streams = [(m[1], zlib.decompress(pdf[m.end():m.end() + int(m[2])])) for m in re.finditer(rb"<<([^\n]*)/Filter/FlateDecode/Length (\d+)>>\nstream\n", pdf)]
+    sheets = [s.decode() for d_, s in streams if b"/Image" not in d_]
+    hexed = lambda t: "<" + t.encode("cp1252").hex() + "> Tj"
+    check("the PDF has several pages with notes, fingerings, lyrics and verses", len(sheets) == pdf.count(b"/Type/Page/") > 1 and
+          all(" cm " in s and " B Q" in s for s in sheets[:-1]) and hexed("é") in sheets[0] and hexed("Dritte") in sheets[-1])
+    check("Korean is in the PDF as a picture that is not empty", any(b"/DeviceGray" in d_ and any(s) for d_, s in streams))
+    check("nothing in the PDF lies outside the page", all(-1 < float(y) < 842 for s in sheets for y in re.findall(r"q \S+ \S+ \S+ \S+ \S+ (\S+) cm /P", s)))
     page.evaluate("document.documentElement.dataset.theme='dark'; dispatchEvent(new Event('beforeprint'))")
     check("printing is always light", page.evaluate("document.documentElement.dataset.theme") == "light")
     page.evaluate("dispatchEvent(new Event('afterprint')); openEditor(cur)")
@@ -576,6 +598,13 @@ with sync_playwright() as p:
     check("follow mode: goes on after a wrong note", r[5] >= 6)
     check("follow mode: a repeated note played too short does not stop it", r[6] == 6)
     check("follow mode: breath wavering right after the attack is no second note", r[7] == 5)
+    r = cu.evaluate("""(()=>{loadSong(SONGS.findIndex(s=>s.title==='All My Little Ducklings'));const hz=m=>440*2**((m+ +$('oct').value-69)/12),loop=$('loop').checked;
+        const s=seq(),last=s.length-1-[...s].reverse().findIndex(i=>waitable(i)),m=flat[s[last]].midi+trans,out=[flat[s[0]].midi+trans===m];$('loop').checked=true;
+        const play=(l,f=m)=>{for(const x of l)waitStep(f&&hz(f),x,.05,x)};
+        for(const wave of[[.01,.06,.06,.06,.06,.06,.06,.06],[.06,.06,.06,.06,.022,.06,.06,.06],[.06,.06,.06,.06,.003,.06,.06,.06]]){
+          sel=null;wm={close(){}};waitBegin();pos=last;waitArm();waitShow();play([.12,.12,.12,.12],m+2);play(wave);out.push(pos)}
+        play([.003,.003]);play([.06,.06,.06,.06]);waitStop();$('loop').checked=loop;pos=0;return out})()""")
+    check("follow mode: a long soft last note is not the first note of the next round, a tongued one is", r == [True, 0, 0, 1])
     r = cu.evaluate("""(()=>{const oct=$('oct').value,out=[];calSkipped=false;store.set(calKey(oct),'{"60":0.9,"67":0}');$('wait').click();
         out.push(!$('w_ask').hidden,$('w_msg').textContent.includes('90'));$('wait').click();
         $('test').click();document.querySelector('[data-mode=cal]').click();tm.running=true;calBegin();
@@ -657,6 +686,10 @@ with sync_playwright() as p:
     r = ei.evaluate("""(()=>{msPlan={round:'notes',queue:[],total:9};begin();const n=playIn(P).length,rows=Object.entries(ownGrips(ms.meas,ms.pick));
         const a=[n<25,rows.every(([m,r])=>r.sure),rows.every(([m,r])=>Math.abs(P(r.c)-tuning(ms.meas)-m)<.6),Object.values(COVER).every(c=>!c.includes('?')),$('t_more').hidden];$('t_ok').click();return a})()""")
     check("8 holes: playing in the calculated ones settles them", r == [True] * 5)
+    # the sheet as a PDF: calculated fingerings keep their dashes, before calibrating nothing is marked as unplayable
+    r = ei.evaluate("""(()=>{const ops=()=>pdfPages(withPaperSheet(pdfLines),900,1).pages.flat().join(' '),a=[/\\] 0 d /.test(ops())],was=COVER;
+        COVER=Object.fromEntries(Object.entries(was).map(([m,c])=>[m,c+'?']));show();a.push(/\\] 0 d /.test(ops()));COVER={};a.push(withPaperSheet(s=>s.querySelectorAll('.out,.ug').length));COVER=was;show();return a})()""")
+    check("8 holes: the PDF draws measured and calculated fingerings", r == [False, True, 0])
     ei.reload()
     r = ei.evaluate("[$('holes').value,calFor('').length,Object.keys(COVER).length>12,isCal(''),$('oct').closest('label').hidden]")
     check("8 holes: still there after a reload", r == ["8", 1, True, True, True])
@@ -753,6 +786,17 @@ with sync_playwright() as p:
           if(main(t.abc)!==main(s.abc)||r.warnings.length>readBars(s.abc).warnings.length||String(melodic(y))!==String(want)||k==='grace'&&y.grace[0]!==x.up||y.staccato!==x.staccato||t.tips.join()!==s.tips.join())bad.push([s.title,i,k])}})}return bad})()""")
     check("ornaments: every kind on every note, the melody stays", r == [])
     r = oe("""(()=>{trans=0;return[moving(67,69),moving(69,70),moving(60,62),moving(72,74),moving(76,77)]})()""")
+    w = oe("""(()=>{const was=[cur,bars,els,flat,rects],out=[];for(const abc of['"^vib."C4 c4|c8|','"^vib."c4 !slide!E4|(C4 "^Vibrato"D4)|']){cur=parseSong('X:1\\nT:w\\nM:4/4\\nL:1/8\\nK:C\\n'+abc+'\\n');layout();
+        for(const n of flat.filter(n=>n.vib)){const b=n.el.wave.getBBox(),h=head(n.el).getBBox(),x=flat[flat.indexOf(n)+1],r=x?head(x.el).getBBox().x:1e4,t=n.el.closest('.abcjs-staff-wrapper').querySelector('.abcjs-top-line').getBBox().y;out.push(b.width>40&&b.x+b.width<r&&b.y+b.height<h.y&&b.y>t-40)}
+        out.push(document.querySelectorAll('#score .ornline').length,[...document.querySelectorAll('#score .abcjs-annotation')].some(t=>/vib/i.test(t.textContent)))}
+        const items=withPaperSheet(svg=>svg.querySelectorAll('.ornline').length&&pdfLines(svg).length);[cur,bars,els,flat,rects]=was;redraw();return[...out,items>0]})()""")
+    check("vibrato is a wavy line over its own note, a slide one clear stroke, also in the PDF", w == [True, 1, False, True, True, 3, False, True])
+    w = oe("""(()=>{const was=[songIndex,$('under').checked],bad=[];$('under').checked=true;let bars=0,lines=0;
+        for(let i=0;i<SONGS.length;i++){loadSong(i);const L=new Map;for(const u of document.querySelectorAll('#score .ug')){const n=flat[+u.dataset.i],w=n.el.closest('.abcjs-staff-wrapper');if(!L.has(w))L.set(w,{y:new Set,b:new Set});L.get(w).y.add(u.getAttribute('y'));L.get(w).b.add(n.bar)}
+         if([...L.values()].some(l=>l.y.size>1))bad.push(SONGS[i].title);lines+=L.size;for(const l of L.values())bars+=l.b.size;
+         if(flat.some(n=>!n.el)||document.querySelectorAll('#score .abcjs-note.abcjs-v0,#score .abcjs-rest.abcjs-v0').length!==flat.length)bad.push('notes '+SONGS[i].title)}
+        $('under').checked=was[1];loadSong(was[0]);return[bad,bars/lines]})()""")
+    check("fingerings: full lines, in one row, no note lost", w[0] == [] and w[1] > 2)
     check("ornaments: names the fingers that move", r == [["left ring finger"], ["left middle finger", "right ring finger"], ["right little finger"], ["left thumb"], ["left little finger"]])
     oe("loadSong(SONGS.findIndex(s=>s.title==='Ode to Joy'));openPanel('tips')")
     before = oe("[cur.title,cur.abc]")
@@ -765,7 +809,16 @@ with sync_playwright() as p:
     op.click("#notebox [data-kind=slide]"); a.append(oe("melodic(flat[2]).join()"))
     op.click("#ornoff"); a.append(oe("melodic(flat[2]).join()"))
     check("ornaments: box only when switched on; add, change, remove", a == [False, True, "trill", 2, True, True, "slide", ""])
-    op.click("#ornback"); check("ornaments: back to the original", oe("[cur.title,cur.abc]") == before and not oe("!!cur.from"))
+    note(3); op.click("#notebox [data-kind=trill]"); op.click("#ornback"); check("ornaments: back to the original", oe("[cur.title,cur.abc]") == before and not oe("!!cur.from"))
+    a = []
+    for k in ("trill", "vibrato"): note(5); op.click(f"#notebox [data-kind={k}]")
+    note(8); op.click("#notebox [data-kind=trill]"); op.click("#ornlist [data-kind=vibrato]"); a += [oe("cur.title"), oe("[melodic(flat[5]),melodic(flat[8])].join()")]
+    op.click("#ornlist [data-kind=trill]"); a += [oe("[cur.title,cur.abc]") == before, op.is_visible("#ornback"), op.is_visible("#ornlist")]
+    check("ornaments: remove one kind from the whole song; the same as before is the original again", a == [before[0] + " (ornamented)", ",trill", True, False, False])
+    r = oe("""(()=>{const keep=SONGS.length;addSongs('X:1\\nT:Short\\nM:4/4\\nL:1/8\\nK:C\\nTC2 "^T"{d}!trill!c2 (3:2:3PE2F2G2|.Mc4 Hc4|]\\n');ornMode(true);const out=[];for(const k of['trill','prall','mordent','grace']){const b=document.querySelector(`#ornlist [data-kind=${k}]`);b?.click();out.push(!!b)}
+        out.push(cur.title,cur.abc.trim().split('\\n').at(-1),flat.map(n=>n.staccato?'.':n.fermata?'H':'-').join(''));return out})()""")
+    check("ornaments: removing knows the short signs and leaves labels, staccato and fermata alone", r == [True] * 4 + ["Short (plain)", 'C2 "^T"c2 (3:2:3E2F2G2|.c4 Hc4|]', "-----.H"])
+    oe("loadSong(SONGS.findIndex(s=>s.title==='Ode to Joy'))")
     oe("transpose(2)"); note(0); op.click("#notebox [data-kind=vibrato]"); kept = oe("trans"); op.click("#ornkeep")
     check("ornaments: kept as an own song, key stays", [kept, oe("[cur.title,cur.user,trans,!!cur.from]")] == [2, [before[0] + " (ornamented)", True, 2, False]] and oe("t=>SONGS.some(s=>s.title===t[0]&&s.abc===t[1])", before))
     note(4); op.click("#notebox [data-kind=grace]"); op.click("#ornkeep")
@@ -792,9 +845,9 @@ with sync_playwright() as p:
     op.set_viewport_size({"width": 375, "height": 740}); op.wait_for_timeout(500); op.click("#ornadd") if op.is_visible("#ornadd") else oe("ornMode(true)")
     bad = []
     for i in range(0, oe("flat.length"), 5):
-        oe("i=>noteBox(i)", i)
-        if not oe("(()=>{const b=$('notebox').getBoundingClientRect();return b.left>=0&&b.right<=innerWidth&&document.documentElement.scrollWidth<=innerWidth})()"): bad.append(i)
-    check("ornaments: the box fits on a phone", bad == [])
+        oe("i=>{const go=scrollBy;scrollBy=o=>go(0,o.top);noteBox(i);scrollBy=go}", i)
+        if not oe("(()=>{const b=$('notebox').getBoundingClientRect();const n=head(flat[+%d].el).getBoundingClientRect();return b.left>=0&&b.right<=innerWidth&&n.bottom<b.top&&document.documentElement.scrollWidth<=innerWidth})()" % i): bad.append(i)
+    check("ornaments: the box fits on a phone and covers no chosen note", bad == [])
     op.close()
 
     # --- iOS: declare media playback (silent switch), switch while the microphone is open ---
