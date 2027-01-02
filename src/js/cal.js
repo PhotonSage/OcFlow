@@ -120,10 +120,10 @@ function calEnd(){if(eight())return msEnd();tunerStop();if(tm.cal?.[60]===undefi
  const name=calActive(oct)?.name||octName(oct);
  $("t_dmsg").textContent=tm.ask?T("Nothing is saved yet: “{n}” is still in use. What should happen with the new values?",{n:name}):T("Saved in this browser as “{n}” and in use from now on.",{n:name});
  $("t_over").textContent=T("Replace “{n}”",{n:name});for(const id of["t_over","t_asnew","t_drop"])$(id).hidden=!tm.ask;
- if(lost){$("t_dhead").textContent=T("Not saved.");$("t_dmsg").textContent=T("This browser has no room left or does not allow saving. The calibration is not in use.")}calInfo()}
-function calDecide(fresh){const oct=$("t_oct").value,was=calActive(oct)?.name||octName(oct);calFresh=fresh;tm.ask=false;calWrite();const name=calActive(oct).name;
- $("t_dhead").textContent=T("Calibration saved");$("t_dmsg").textContent=fresh?T("Saved as a new calibration “{n}”, in use from now on. “{o}” is still in the list under Instrument.",{n:name,o:was}):T("“{n}” now has the new values and is in use.",{n:name});
- for(const id of["t_over","t_asnew","t_drop"])$(id).hidden=true;calInfo()}
+ if(lost)calLost();calInfo()}
+function calLost(){calFresh=false;$("t_dhead").textContent=T("Not saved.");$("t_dmsg").textContent=T("This browser has no room left or does not allow saving. The calibration is not in use.")}
+function calDecide(fresh){const oct=$("t_oct").value,was=calActive(oct)?.name||octName(oct);calFresh=fresh;tm.ask=false;const ok=calWrite();for(const id of["t_over","t_asnew","t_drop"])$(id).hidden=true;if(!ok){calLost();return calInfo()}const name=calActive(oct).name;
+ $("t_dhead").textContent=T("Calibration saved");$("t_dmsg").textContent=fresh?T("Saved as a new calibration “{n}”, in use from now on. “{o}” is still in the list under Instrument.",{n:name,o:was}):T("“{n}” now has the new values and is in use.",{n:name});calInfo()}
 $("t_over").onclick=()=>eight()?msDecide(false):calDecide(false);$("t_asnew").onclick=()=>eight()?msDecide(true):calDecide(true);
 $("t_drop").onclick=()=>{if(eight())return msOpen();tm.ask=false;tm.saved=true;$("t_dhead").textContent=T("New values discarded");$("t_dvals").textContent="";$("t_dmsg").textContent=T("“{n}” is unchanged and still in use.",{n:calActive($("t_oct").value)?.name||octName($("t_oct").value)});
  for(const id of["t_over","t_asnew","t_drop"])$(id).hidden=true;calInfo()};

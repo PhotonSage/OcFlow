@@ -11,7 +11,6 @@ const withoutNotes=text=>text.replace(/^%%oca:note(?!\w).*\n?/gm,"");
 function parseSong(text){
  const s={title:"",artist:"",composer:"",arranger:"",year:"",genre:"",source:"",tips:[],tips_de:[],notes:[],title_de:"",tempo:90,swing:false,firstBar:1,order:null,text};
  const head=[],body=[];let inBody=false,L=false,M="none";   // without M: no meter, as the ABC standard says
-
  for(const line of text.split("\n")){let m;
   if(m=line.match(/^%%oca:(\w+)\s*(.*)$/)){const[,k,v]=m;
    if(k=="tip")s.tips.push(v);else if(k=="tip_de")s.tips_de.push(v);else if(k=="note")s.notes.push(v);else if(k=="swing")s.swing=v!="0";else if(k=="firstbar")s.firstBar=+v||0;
@@ -74,6 +73,7 @@ function readBars(abc){
     const near=s=>midi(s,s in acc?acc[s]:key[mod(s,7)]||0);
     n.up=near(p.pitch+1);n.lo=near(p.pitch-1);
     n.tie=!!p.startTie;depth+=(p.startSlur||[]).length}
+   else if(e.rest)tied=null;
    depth+=(e.startSlur||[]).length;
    depth=Math.max(0,depth-(p&&p.endSlur||[]).length-(e.endSlur||[]).length);
    n.slur=depth>0;cur.push(n);
@@ -88,7 +88,7 @@ function wrongBars(bars,meter){const len=b=>b.reduce((s,n)=>s+n.d,0),full=x=>Mat
 // Numbers of the bars as on printed music: a pickup does not count (with first = 1 it is 0), a bar split by a repeat sign counts once
 const barSum=b=>b.reduce((s,n)=>s+n.d,0);
 const splitBar=(bars,i,meter)=>i>0&&!!(bars[i-1].endRepeat||bars[i].startRepeat)&&barSum(bars[i-1])<meter-.01&&Math.abs(barSum(bars[i-1])+barSum(bars[i])-meter)<.01;
-function barNumbers(bars,meter,first){const out=[];let n=bars.length>1&&barSum(bars[0])<meter-.01&&first===1?0:first;
+function barNumbers(bars,meter,first){const out=[];let n=bars.length>1&&barSum(bars[0])<meter-.01&&first>0?first-1:first;
  bars.forEach((b,i)=>{if(i&&!splitBar(bars,i,meter))n++;out.push(n)});return out}
 // "1", "1,3", "1-3" -> [1,3]
 const endings=t=>String(t).split(",").flatMap(x=>{const[a,b=a]=x.split("-").map(y=>parseInt(y)||0);return range(a,Math.min(b,a+9))}).filter(Boolean);

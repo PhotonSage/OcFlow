@@ -85,7 +85,7 @@ function waitAdvance(skipped,msg){const n=waitNote(),i=seq()[pos],onset=wm.t-wm.
   // A new attack is measured against this note alone: the break before it, or a louder note before it, must not
   // make a soft note pass as two (the end of a part and its repeat often share the same note)
   wm.gap=null;wm.peak=wm.level;
-  const s=seq();{const q=waitFrom(pos+1);c.next=s[q<0&&$("loop").checked?waitFrom(0):q]}wm.done++;wm.louds=[...wm.louds,wm.peak].slice(-8);wm.loudAt=wm.t;wm.soft=0;if(!wm.missed)wm.first++}
+  const s=seq();{const q=waitFrom(pos+1);c.next=s[q<0&&$("loop").checked?waitFrom(0):q]}wm.done++;wm.louds=wm.louds.length>2&&wm.peak<.1*median(wm.louds)?[wm.peak,wm.peak,wm.peak]:[...wm.louds,wm.peak].slice(-8);wm.loudAt=wm.t;wm.soft=0;if(!wm.missed)wm.first++}
  if(wm.from&&wm.done>wm.from.until)wm.from=null;
  if(!skipped&&wm.paused&&++wm.since>6)wm.paused=false;   // back in the flow
  wm.prev=n.midi+trans;
@@ -102,7 +102,7 @@ function waitFinish(){const hard=Object.entries(wm.hard).sort((a,b)=>b[1]-a[1]).
    fits if that tone was note k. A right note gains a point, a wrong or an extra one costs one, notes left out or gone
    back to cost more the further it is. So the place survives wrong notes, and a phrase that comes several times in the
    piece is told apart by what was played before it. */
-const NEAR=.6,HEARD=12,FAR=7,LEAP=5,REACH=10;
+const NEAR=.6,HEARD=12,LEAP=5,REACH=10;
 // How far off the calibration this player blows right now: median of the notes recognised last
 const drift=()=>wm.devs.length<6?0:Math.max(-.4,Math.min(.4,median(wm.devs)));
 // the piece as [{n,p}], repeated notes merged (their attack is easy to miss)
@@ -132,10 +132,10 @@ function waitTrack(x,dt){x-=drift();if(x<55.5||x>HI+2)return;   // two notes rin
  if(wm.tone===null||Math.abs(x-wm.tone)>.5)Object.assign(wm,{tone:x,toneFor:0,toneN:0,counted:false});
  wm.toneFor+=dt;wm.toneN++;if(ornTone(x))return;wm.tone+=(x-wm.tone)/Math.min(wm.toneN,8);const m=wm.tone;
  // The same note is due again, but the next one sounds already: its attack was missed, or it was too short
- if(wm.rep){const next=merged(pos,pos+8)[1]??($("loop").checked?merged(0,8)[0]:null);if(next&&wm.toneFor>=Math.min(.2,1.5*holdFor(next.p)+.03)&&Math.abs(m-next.n)<=.4){unmiss();
+ if(wm.rep){const next=merged(pos,pos+8)[1]??($("loop").checked?merged(0,8)[0]:null);if(next&&next.n!==waitNote().midi+trans&&wm.toneFor>=Math.min(.2,1.5*holdFor(next.p)+.03)&&Math.abs(m-next.n)<=.4){unmiss();
    // no break in the breath before the one that leads to this tone: both notes sounded as one
    if(wm.cur&&(wm.gapAt===null||wm.gapAt>wm.t-wm.toneFor-.13))wm.joined++;wm.cur?.g.remove();wm.cur=null;pos=next.p;wm.again=false;const held=wm.toneFor;waitArm();wm.stale=false;wm.held=held;waitAdvance();return}}
- if(wm.toneN<2||wm.toneFor<.06||wm.toneFor<.15&&graceSoon(m))return;
+ if(wm.toneN<2||wm.toneFor<.06||wm.toneFor<.22&&graceSoon(m))return;
  const all=merged(0,seq().length-1),N=all.length;
  if(wm.heard.length&&Math.abs(wm.heard.at(-1)-m)<=NEAR){wm.heard[wm.heard.length-1]=m;if(wm.counted)return;wm.counted=true;if(!wm.paused||wm.after)return;wm.after=1;locate(all,m)}
  else{wm.heard=[...wm.heard,m].slice(-HEARD);wm.after++;wm.counted=true;if(wm.strays||wm.prev===null||Math.abs(m-wm.prev)>NEAR)wm.strays++;locate(all,m)}
@@ -172,7 +172,7 @@ function waitStep(f,level,dt,dip=level){if(!wm)return;
  waitTrack(x,dt)}
 function waitHear(f,level,dt,dip){wm.t+=dt;wm.level=level;wm.on=!!f;
  // after a pause the player may start anywhere: what was heard before says nothing about it
- wm.quiet=f?0:wm.quiet+dt;if(wm.quiet>1.2&&wm.heard.length){if(wm.quiet>5)wm.heard=[];wm.paused=true;wm.since=wm.after=0}
+ wm.quiet=f?0:wm.quiet+dt;if(wm.quiet>1.2&&wm.heard.length){wm.paused=true;wm.since=wm.after=0}
  // New attack: the breath (nearly) stops and the tone comes back. Wavering breath or a pitch
  // the detector loses for a moment must not count, or one long note would pass as two.
  if(dip<wm.peak*.45){wm.gapAt??=wm.t;wm.gap=Math.min(wm.gap??dip,dip);wm.peak*=.98}

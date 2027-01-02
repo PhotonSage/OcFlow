@@ -4,16 +4,16 @@ const KEYNOTES=[["A,","↓A"],["B,",LANG==="de"?"↓H":"↓B"],["C","C"],["D","D
 // Key names in German: Bb is B, B is H
 const keyLabel=k=>LANG!=="de"?k:k.replace(/^([A-G])([#b]?)/,(_,l,a)=>l==="B"?a==="b"?"B":"H":a==="#"?l+"is":a?/[AE]/.test(l)?l+"s":l+"es":l);
 for(const o of $("f_key").options){const v=o.value;o.textContent=keyLabel(v);o.value=v}
-let tipKey="tip",otherLines=[],edSong=null,unit="1/8",edTimer,edPlaying=false,edStop,past=[],future=[];
+let tipKey="tip",otherLines=[],edSong=null,tempoOf=null,unit="1/8",edTimer,edPlaying=false,edStop,past=[],future=[];
 // Own undo history, because inserting with the buttons bypasses the browser's
 const remember=()=>{const v=$("f_body").value;if(past.at(-1)!==v){past.push(v);future=[]}};
 // An entry is the text of the notes, or the whole form where a pasted tune changed all of it
-const formState=body=>({body,song:edSong,tipKey,otherLines,unit,swing:$("f_swing").checked,fields:Object.fromEntries([...FIELDS,"tips","notes"].map(k=>[k,$("f_"+k).value]))});
-function formBack(x){if(typeof x==="string")return void($("f_body").value=x);({song:edSong,tipKey,otherLines,unit}=x);$("f_swing").checked=x.swing;for(const k in x.fields)$("f_"+k).value=x.fields[k];$("f_body").value=x.body}
+const formState=body=>({body,song:edSong,tempoOf,tipKey,otherLines,unit,swing:$("f_swing").checked,fields:Object.fromEntries([...FIELDS,"tips","notes"].map(k=>[k,$("f_"+k).value]))});
+function formBack(x){if(typeof x==="string")return void($("f_body").value=x);({song:edSong,tempoOf,tipKey,otherLines,unit}=x);$("f_swing").checked=x.swing;for(const k in x.fields)$("f_"+k).value=x.fields[k];$("f_body").value=x.body}
 function step(from,to){const now=$("f_body").value;while(from.length&&from.at(-1)===now)from.pop();if(!from.length)return;const x=from.pop();to.push(typeof x==="string"?now:formState(now));formBack(x);preview()}
 const undo=()=>step(past,future),redo=()=>step(future,past);
 // The Q: line of the song stays as it is (with its words, or a tempo beyond the slider) until the tempo is changed
-const tempoLine=bpm=>edSong?.q&&edSong.tempo===bpm?edSong.q:"Q:1/4="+bpm;
+const tempoLine=bpm=>tempoOf?.q&&tempoOf.tempo===bpm?tempoOf.q:"Q:1/4="+bpm;
 function editorText(){const v=id=>$("f_"+id).value.replace(/\n/g," ").trim(),L=["X:1","T:"+(v("title")||T("Untitled"))];
  if(v("composer"))L.push("C:"+v("composer"));if(v("source"))L.push("S:"+v("source"));
  for(const k of["artist","arranger","year","genre","level"])if(v(k))L.push(`%%oca:${k} ${v(k)}`);
@@ -24,7 +24,7 @@ function editorText(){const v=id=>$("f_"+id).value.replace(/\n/g," ").trim(),L=[
  L.push(...otherLines);
  L.push("M:"+v("meter"),"L:"+unit,tempoLine(+v("tempo")||90),"K:"+v("key"),$("f_body").value.replace(/\n\s*\n/g,"\n").replace(/^X:.*\n?/gm,"").trim());   // an X: in the middle would make two songs of it
  return L.join("\n")+"\n"}
-function fill(s){edSong=s;const src=s?s.text:"";const get=re=>(src.match(re)||[])[1];
+function fill(s){edSong=tempoOf=s;const src=s?s.text:"";const get=re=>(src.match(re)||[])[1];
  const val={title:s&&s.title,composer:s&&s.composer,artist:s&&s.artist!==s.composer&&s.artist!==T("Unknown")?s.artist:"",arranger:s&&s.arranger,genre:s&&s.genre,level:s&&s.level,year:s&&s.year,source:s&&s.source,
   tempo:s?s.tempo:90,meter:get(/^M:[ \t]*(.*)$/m)||(s?"none":"4/4"),key:(get(/^K:[ \t]*(.*)$/m)||"C").trim(),firstbar:s?s.firstBar:1,order:s&&s.order};
  if(val.meter==="C")val.meter="4/4";
@@ -37,7 +37,7 @@ function fill(s){edSong=s;const src=s?s.text:"";const get=re=>(src.match(re)||[]
  if(s)otherLines.push(...src.slice(0,src.search(/^K:/m)).split("\n").filter(l=>/^[ABDFGHINORWZ]:/.test(l)));
  // also keep further titles, comments and settings the form does not know: saving may overwrite the file
  if(s){const head=src.slice(0,src.search(/^K:/m)).split("\n");otherLines.push(...head.filter(l=>/^T:/.test(l)).slice(1),
-  ...head.filter(l=>/^%/.test(l)&&!/^%%oca:(tip|tip_de|note|swing|firstbar|order|artist|composer|arranger|year|genre|source|title_de|level)(?!\w)/.test(l)))}
+  ...head.filter(l=>/^%/.test(l)&&!/^%%oca:(tip|tip_de|note|swing|firstbar|order|artist|composer|arranger|year|genre|source|title_de|level|builtin)(?!\w)/.test(l)))}
  $("f_notes").value=s?s.notes.join("\n"):"";
  $("f_tips").value=s?s[tipKey==="tip"?"tips":"tips_de"].join("\n"):"";
  $("f_body").value=s?src.slice(src.search(/^K:.*$/m)).replace(/^K:.*\n/,"").replace(/^%%oca:.*\n/gm,"").trim():"";
@@ -51,16 +51,16 @@ function problems(song,read){const out=[...read.warnings.slice(0,3)],bars=read.b
  if(/\[[=^_]?[A-Ga-g]/.test($("f_body").value)||/^V:|\[V:|&/m.test($("f_body").value.replace(/"[^"\n]*"|^[a-zA-Z]:.*|%.*/gm,x=>x.startsWith("V:")?x:"")))out.push(T("One voice only: the top note of a chord counts, other voices are ignored."));
  return out}
 // A whole tune pasted into the notes: its header goes into the fields. A title typed before stays
-function adopt(){const t=$("f_body"),text=t.value;if(rec||!/^\s*(?:%.*\n)*(?:X|T):.*\n(?:(?:[A-Za-z]:|%).*\n)*K:/.test(text))return"";
+function adopt(){const t=$("f_body"),text=t.value;if(rec||!/^\s*(?:%.*\n)*(?:X|T):.*\n(?:(?:[A-Za-z]:|%).*\n)*K:.*\n/.test(text))return"";
  const tunes=splitTunes(text);let s;try{s=parseSong(tunes[0])}catch(e){return""}
  const was=edSong,title=$("f_title").value.trim(),old=formState(typeof past.at(-1)==="string"?past.pop():"");
  // a few lines typed by hand change only what they name
  if(!/^X:/m.test(tunes[0])){const has=k=>new RegExp("^"+k+":","m").test(tunes[0]);s.text=s.text.replace(/^K:/m,(has("M")?"":"M:"+old.fields.meter+"\n")+(has("L")?"":"L:"+unit+"\n")+"K:");fill(s);
   for(const k in old.fields)if(!["key","meter"].includes(k)&&!(k==="tempo"?has("Q"):$("f_"+k).value))$("f_"+k).value=old.fields[k];tipKey=old.tipKey;otherLines=[...new Set([...old.otherLines,...otherLines])]}
- else fill(s);
+ else{fill(s);if(was){$("f_notes").value=old.fields.notes;$("f_tips").value=old.fields.tips;tipKey=old.tipKey;otherLines=old.otherLines}}
  past.push(old);edSong=was||s;if(title)$("f_title").value=title;
- return tunes.length>1?T("Only the first of the {n} tunes was taken. A whole file goes in with “Import”.",{n:tunes.length}):was?T("Title aside, the details come from the pasted tune too. Undo brings the old ones back."):""}
-function preview(){const more=adopt(),text=editorText(),msg=$("emsg");
+ return tunes.length>1?T("Only the first of the {n} tunes was taken. A whole file goes in with “Import”.",{n:tunes.length}):was?T("Key, meter and composer come from the pasted tune too. Undo brings the old ones back."):""}
+function preview(opened){const more=opened===true?"":adopt(),text=editorText(),msg=$("emsg");
  if(edPlaying)edHalt();enotes=[];esel=null;
  try{const s=parseSong(text),head=s.abc.indexOf("\n",s.abc.search(/^K:/m))+1;
   const w=Math.max(300,$("preview").clientWidth-24);

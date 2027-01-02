@@ -46,7 +46,7 @@ function drawnNotes(tune){const all=[];
  // a line of nothing but invisible rests at the start borrows the place of the next note
  all.forEach((e,i)=>e.g||=all.slice(i).find(x=>x.g)?.g);return all}
 // A melody written on one endless line (pasted, or played in) has to be broken
-const longLine=abc=>/^(?![A-Za-z]:|%).*$/gm[Symbol.match](abc).some(l=>(l.replace(/"[^"]*"|![^!]*!|\[[A-Za-z]:[^\]]*\]|\{[^}]*\}/g,"").match(/[A-Ga-gz]/g)||[]).length>60);
+const longLine=abc=>(abc.match(/^(?![A-Za-z]:|%).*$/gm)||[]).some(l=>(l.replace(/"[^"]*"|![^!]*!|\[[A-Za-z]:[^\]]*\]|\{[^}]*\}/g,"").match(/[A-Ga-gz]/g)||[]).length>60);
 function build(sep=105){const small=$("score").clientWidth<620,big=$("under").checked||small;
  // Without fingerings under the notes, phones only need tight staff spacing
  const tight=small&&!$("under").checked;if(tight)sep=48;
@@ -196,7 +196,7 @@ let scrolledAt=-1e9;
 // Nothing glides for people who asked their system for less movement
 const calm=()=>matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth";
 for(const type of["touchmove","wheel"])addEventListener(type,()=>scrolledAt=performance.now(),{passive:true});
-$("score").addEventListener("dblclick",e=>{const i=at(e);if(i===null)return;const b=flat[i].bar,a=flat.indexOf(bars[b][0]);const was=playing;if(!waitLive())stop();setSel(a,a+bars[b].length-1);pos=0;mark();waitMoved(true);if(was)start(false)});
+$("score").addEventListener("dblclick",e=>{const i=at(e);if(i===null)return;const b=flat[i].bar,a=flat.indexOf(bars[b][0]);const was=playing;halt();setSel(a,a+bars[b].length-1);pos=0;mark();waitMoved(true);if(was)start(false)});
 function tone(f,t,dur,vol,type){const o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=f;o.type=type||"sine";
  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.02);g.gain.setValueAtTime(vol,t+Math.max(.025,dur-.05));g.gain.linearRampToValueAtTime(0,t+dur);
  o.connect(g).connect(master);o.start(t);o.stop(t+dur+.02)}
@@ -294,10 +294,12 @@ function start(countIn=$("cnt").checked){if(!flat.length)return;if(wm)waitStop()
   if(playing)raf=requestAnimationFrame(draw)})()}
 function stop(){if(wm||!$("waitbar").hidden)waitStop();playing=false;awake();clearInterval(timer);cancelAnimationFrame(raf);events=[];due=[];master&&master.disconnect();
  els.forEach(e=>e.classList.remove("now"));setBtn($("play"),"play")}
-function jump(p){const was=playing;if(!waitLive())stop();pos=Math.max(0,Math.min(seq().length-1,p));mark();waitMoved(true);if(was)start(false)}
+// Before moving the cursor: follow mode goes on, and the words of the last run stay on the sheet
+const halt=()=>{if(playing||wm&&!waitLive())stop()};
+function jump(p){const was=playing;halt();pos=Math.max(0,Math.min(seq().length-1,p));mark();waitMoved(true);if(was)start(false)}
 $("play").onclick=()=>playing?stop():start();
 $("rew").onclick=()=>jump(0);
-$("all").onclick=()=>{if(!waitLive())stop();const c=curNote();sel=null;pos=Math.max(0,seq().indexOf(c));mark();waitMoved(true)};
+$("all").onclick=()=>{halt();const c=curNote();sel=null;pos=Math.max(0,seq().indexOf(c));mark();waitMoved(true)};
 const tempoLabel=()=>{$("bv").value=$("pbv").value=$("bpm").value;$("pct").textContent=Math.round(100*$("bpm").value/cur.tempo)+" %"};
 const keepTempo=()=>store.set("bpm-"+songKey(cur),+$("bpm").value===cur.tempo?"":$("bpm").value);
 $("bpm").oninput=()=>{tempoLabel();keepTempo()};

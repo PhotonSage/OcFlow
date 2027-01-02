@@ -51,13 +51,13 @@ function transcribe(notes,{tempo,meter,key,quarters,from=0,strict=false}){if(!no
  return out.trim().replace(/\|$/,"|]")}
 let rec=null;
 function recText(){const s=parseSong(editorText());
- const end=/\s*\|\](?=\s*(?:\n[wW]:.*)*\s*$)/,base=rec.base.replace(end," |");let from=0,open=false,strict=false;
+ const end=/\s*\|\](?=\s*(?:\n[wW]:.*)*\s*$)/,base=rec.base.replace(end," |");const[,music,words]=base.match(/^([^]*?)((?:\n[wW]:.*)*)$/);let from=0,open=false,strict=false;   // new notes never go into a line of lyrics
  // no bar line at the end yet: go on in that bar
  if(base&&!/[|:\]]\s*(?:\n[wW]:.*)*\s*$/.test(base)){open=true;
   try{from=Math.round(barSum(readBars(s.abc.split("\nK:")[0]+"\nK:"+$("f_key").value+"\n"+base+"\n").bars.at(-1))*2)||0;strict=/[_^=]/.test(base.split("|").at(-1))}catch(e){}
-  if(from>=Math.round(s.meter*2)||from<0)from=0;else if(from)open=false}
+  if(words||from>=Math.round(s.meter*2)||from<0)from=0;else if(from)open=false}
  const add=transcribe(rec.notes,{tempo:s.tempo,meter:s.meter,key:$("f_key").value,quarters:$("erecmode").value==="4",from,strict});
- return!add?rec.base:!base?add:base+(from?" ":(open?" |":"")+"\n")+add}
+ return!add?rec.base:!base?add:music+(open?" |":"")+words+(from?" ":"\n")+add}
 // Setting the text moves the cursor to the end: keep it where somebody is writing
 function recWrite(){const t=$("f_body"),a=t.selectionStart,b=t.selectionEnd,end=a>=t.value.trimEnd().length,x=recText();if(t.value!==x)t.value=x;if(!end)t.setSelectionRange(a,b)}
 function recShow(){recWrite();preview();

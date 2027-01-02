@@ -705,6 +705,16 @@ with sync_playwright() as p:
         openEditor(null);$('f_title').value='My jig';$('f_body').value='X:1\\nT:Other\\nM:6/8\\nL:1/8\\nK:G\\nGAB cBA|]\\n\\nX:2\\nT:Two\\nK:C\\nC|]\\n';preview();
         o.push($('f_title').value,$('f_body').value.trim(),$('f_key').value,/2 tunes/.test($('emsg').textContent));clean=editorText();$('editor').close();return o}""")
     check("no meter: bars as written; long titles break; a pasted tune fills the fields", r == ["1,2,3", 0, True, "My jig", "GAB cBA|]", "G", True])
+    r = n2.evaluate("""()=>{const o=[],N=(b,m,f)=>barNumbers(readBars('X:1\\nL:1/4\\nM:4/4\\nK:C\\n'+b).bars,4,f).join();
+        o.push(N('G|CDEF|GABc|]',4,5)==='4,5,6'&&N('G|CDEF|GABc|]',4,1)==='0,1,2'&&N('CDEF|GABc|]',4,5)==='5,6');
+        o.push(readBars('X:1\\nL:1/4\\nM:4/4\\nK:C\\n^F-z3|F4|]').bars[1][0].midi===65);
+        const q=t=>'X:1\\nT:Reel\\n%%oca:title_de Tanz\\nM:4/4\\nL:1/4\\nK:C\\n'+t+'\\n';
+        addSongs(q('CDEF|]')+'\\n'+q('GABc|]'));const two=SONGS.filter(s=>/^Reel/.test(s.title));o.push(two.length===2&&two.some(s=>s.title==='Reel (2)'&&s.title_de==='Tanz (2)'));
+        o.push(replacedBy([q('CDEF|]')+'\\n'+q('cBAG|]')]).length===1);
+        openEditor(parseSong('X:1\\nT:Old\\n%%oca:builtin 1\\n%%oca:note mine\\nM:4/4\\nL:1/4\\nK:C\\nCDEF|]\\n'));o.push(!/builtin/.test(editorText()));
+        remember();$('f_body').value='X:1\\nT:New\\nM:3/4\\nL:1/4\\nK:G\\nGAB|]';preview();o.push(/%%oca:note mine/.test(editorText())&&/^K:G/m.test(editorText()));
+        $('f_body').value='T:Foo\\nM:3/4\\nK:';preview();o.push(/^T:Foo/.test($('f_body').value));clean=editorText();$('editor').close();return o}""")
+    check("bar numbers, tie before a rest, numbered versions, editing built-in songs, pasting keeps notes", r == [True] * 7)
     r = n2.evaluate("""()=>{const o=[];addSongs('X:1\\nT:Mine\\nC:Me\\n%%oca:tip one\\n%%oca:note secret\\nM:3/4\\nL:1/4\\nQ:1/4=80\\nK:F\\nFGA|Bcd|]\\n');const s=SONGS.find(s=>s.title==='Mine');openEditor(s);const a=editorText(),put=t=>{remember();$('f_body').value=t;preview()};
         put('X:1\\nT:Jig\\nC:Trad\\nM:6/8\\nL:1/8\\nK:G\\nGAB c2B|]');const b=editorText();undo();o.push(b!==a,editorText()===a);redo();o.push(editorText()===b);undo();
         put('T:Typed\\nK:D\\n'+$('f_body').value);o.push(editorText()===a.replace('K:F','K:D'));undo();put('FGA|\\nX:9\\nT:In\\nGAB|]');o.push(splitTunes(editorText()).length===1);undo();

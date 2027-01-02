@@ -70,25 +70,26 @@ function songText(buf){const b=new Uint8Array(buf);if(b[0]===255&&b[1]===254||b[
  try{return new TextDecoder("utf-8",{fatal:true,ignoreBOM:true}).decode(buf)}catch(e){return new TextDecoder("windows-1252").decode(buf)}}
 const readText=async f=>songText(await f.arrayBuffer());
 const retitled=(t,title)=>/^T:/m.test(t)?t.replace(/^T:.*$/m,()=>"T:"+title):t.replace(/^(X:.*\n)?/,x=>x+"T:"+title+"\n");
+// The tune under a name that is still free in seen (key -> text): "Reel (2)" for a second version, "" if it is there already
+function numbered(t,seen){const s=parseSong(t),plain=plainTune(t);let k=songKey(s);
+ if(seen.has(k)){if(seen.get(k)===plain)return"";let i=1;do k=songKey({title:`${s.title} (${++i})`,composer:s.composer});while(seen.has(k));t=retitled(t,`${s.title} (${i})`).replace(/^%%oca:title_de[ \t].*$/m,x=>`${x.trimEnd()} (${i})`)}
+ seen.set(k,plain);return t}
 // Add songs; same title and composer are replaced. Returns the number added.
-function addSongs(text){const known=new Set(BUILTIN.flatMap(keysOf)),good=[],seen=new Map;let same=0;
+function addSongs(text){const known=new Set(BUILTIN.flatMap(keysOf)),good=[],seen=new Map;let same=0;   // same: there already, nothing to do
  const tunes=splitTunes(text).filter(t=>!(t.includes(MARK)&&keysOf(t.replace(MARK,"")).every(k=>known.has(k))&&++same)).map(t=>t.replace(MARK,""));
  // several versions of one tune in the same import: number them, so that none gets lost
- for(let t of tunes){try{if(!playable(t))continue;const s=parseSong(t);let k=songKey(s);
-   if(seen.has(k)&&seen.get(k)!==plainTune(t)){let i=2;const as=()=>songKey({title:s.title+" ("+i+")",composer:s.composer});while(seen.has(as()))i++;k=as();seen.set(k,plainTune(t));t=retitled(t,s.title+" ("+i+")")}
-   else if(seen.has(k)){good.count=(good.count||0)+1;continue}else seen.set(k,plainTune(t));
-   good.push(t)}catch(e){console.warn(e)}}
+ for(const t of tunes)try{if(playable(t)){const x=numbered(t,seen);x?good.push(x):same++}}catch(e){console.warn(e)}
  if(!good.length){if(same)loadLibrary();return same}const added=new Set(good.flatMap(keysOf));
  // unchanged built-in songs (e.g. from a full backup) stay built-in, so that they keep getting updates
  const builtin=new Set(BUILTIN.flatMap(splitTunes).map(plainTune)),own=good.filter(t=>!builtin.has(plainTune(t)));
  if(!saveTexts([...userTexts().filter(t=>!keysOf(t).some(k=>added.has(k))),...own]))return null;   // the browser has said why
- loadLibrary();loadSong(Math.max(0,SONGS.findIndex(s=>added.has(songKey(s)))));return good.length+(good.count||0)+same}
+ loadLibrary();loadSong(Math.max(0,SONGS.findIndex(s=>added.has(songKey(s)))));return good.length+same}
 $("pick").onclick=()=>{stop();$("search").value="";list();$("lib").showModal()};$("search").oninput=cards;$("favonly").onchange=cards;$("libclose").onclick=()=>$("lib").close();
 $("import").onclick=()=>{if(leaveVersion())$("file").click()};
 // Own songs that an import would replace with a different version
-function replacedBy(texts){const plain=plainTune,incoming=new Map;
- for(const t of texts.flatMap(splitTunes))try{if(!t.includes(MARK))incoming.set(songKey(parseSong(t)),plain(t))}catch(e){}
- return userTexts().flatMap(splitTunes).map(t=>[parseSong(t),plain(t)]).filter(([s,t])=>incoming.has(songKey(s))&&incoming.get(songKey(s))!==t).map(([s])=>songTitle(s))}
+function replacedBy(texts){const incoming=new Map;
+ for(const t of texts.flatMap(splitTunes))try{if(!t.includes(MARK)&&playable(t)){const x=numbered(t,incoming);if(x)incoming.set(songKey(parseSong(x)),plainTune(x))}}catch(e){}
+ return userTexts().flatMap(splitTunes).map(t=>[parseSong(t),plainTune(t)]).filter(([s,t])=>incoming.has(songKey(s))&&incoming.get(songKey(s))!==t).map(([s])=>songTitle(s))}
 $("file").onchange=async()=>{let texts=await Promise.all([...$("file").files].map(readText));$("file").value="";
  // songs in the open folder are edited there; an imported copy would stay invisible behind the file
  const inFolder=new Set(SONGS.filter(s=>s.file).map(songKey)),there=[];
@@ -99,7 +100,7 @@ $("file").onchange=async()=>{let texts=await Promise.all([...$("file").files].ma
  const total=texts.reduce((a,t)=>a+Math.max(splitTunes(t).length,(t.match(/^\uFEFF?X:/gm)||[]).length,1),0),n=addSongs(texts.join("\n"));
  if(n===null)return;if(!n)return alert(T("No readable songs found. An .abc file is expected."));
  list();if(n<total)alert(T("{n} songs imported, {m} skipped because they could not be read.",{n,m:total-n}))};
-$("export").onclick=()=>download(fileName(cur.title),withoutNotes(cur.text));
+$("export").onclick=()=>download(fileName(cur.title),withoutNotes(cur.text).replace(MARK,""));
 // Songs that come with the app are marked in the backup: a later version may have better ones, and those shall stay
 const MARK="%%oca:builtin 1\n";
 $("backup").onclick=()=>download(T("OcFlow-songbook.abc"),SONGS.map((s,i)=>"X:"+(i+1)+"\n"+(s.user||s.file?"":MARK)+s.text.replace(/^X:.*\n/m,"")).join("\n"));
