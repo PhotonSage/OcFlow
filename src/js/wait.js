@@ -95,7 +95,7 @@ function waitShow(msg,cls){const n=waitNote(),m=n.midi+trans,c=COVER[m];wm.shown
  flat.forEach(x=>x.el.classList.remove("now"));n.el.classList.add("now");
  lineOnTop(n.el);
  $("w_grip").innerHTML=c===undefined?"":`<svg viewBox="0 0 380 330">${ocarina(c)}</svg>`;
- $("w_note").textContent=nname(m);$("waitbar").style.setProperty("--done",Math.round(100*pos/seq().length)+"%");$("w_msg").textContent=msg||(c===undefined?T("Your ocarina has no fingering for this note. Skip it or change the key."):T("Play this note."));$("waitbar").dataset.cls=cls||""}
+ $("w_note").textContent=nname(m);$("waitbar").style.setProperty("--done",Math.round(100*pos/seq().length)+"%");$("w_msg").textContent=msg||(c===undefined?T("No fingering: skip it or change the key."):T("Play this note."));$("waitbar").dataset.cls=cls||""}
 function waitArm(){Object.assign(wm,{held:0,got:[],wrong:null,wrongFor:0,missed:false,stale:true,strays:0,rep:false,gapAt:null,endAt:null,ending:null})}
 function waitBegin(){const p=waitFrom(pos);pos=p<0?waitFrom(0):p;if(pos<0){pos=0;return waitStop()}
  wm={close:wm?.close,grace:0,on:false,quiet:0,paused:false,t:0,done:0,first:0,joined:0,hard:{},heard:[],lens:[],points:null,trail:[],from:null,louds:[],loudAt:0,soft:0,sound:!!wm?.sound,told:false,devs:[],counted:false,tone:null,toneFor:0,toneN:0,strays:0,prev:null,again:false,level:0,last:null,peak:0,gap:null,mute:0,cur:null,beats:[],rated:0,inTime:0,off:new Map(),tuned:[],round:0};durClear();$("w_tempo").textContent="";waitArm();waitShow()}
@@ -118,7 +118,7 @@ function waitAdvance(skipped,msg){const n=waitNote(),i=seq()[pos],onset=wm.t-wm.
  waitArm();wm.rep=wm.again;waitShow(wm.again?T("Same note: tongue it again."):msg,skipped?"":"ok")}
 // How the whole run was tuned: said once, not at every note
 function pitchText(){if(wm.tuned.length<4||seq().length===1||document.body.classList.contains("nolen"))return"";const v=median(wm.tuned.map(x=>x.v)),n=Math.round(Math.abs(v)*100);
- return Math.abs(v)<=PTOL?"":" "+(v<0?T("Overall {n} cents below concert pitch, fine when you play alone.",{n}):T("Overall {n} cents above concert pitch, fine when you play alone.",{n}))}
+ return Math.abs(v)<=PTOL?"":" "+(v<0?T("{n} cents below concert pitch.",{n}):T("{n} cents above concert pitch.",{n}))}
 // The last note has begun: it is shown and measured like all others, the run ends when it does
 function waitLast(){wm.ending={quiet:0,other:0};$("waitbar").style.setProperty("--done","100%");$("waitbar").dataset.cls="ok";$("w_msg").textContent=T("Last note: hold it.")}
 function waitLastStep(f,dt){const e=wm.ending,c=wm.cur,off=f?fingered(f,+$("oct").value)-c.m:null;wm.t+=dt;
@@ -126,8 +126,8 @@ function waitLastStep(f,dt){const e=wm.ending,c=wm.cur,off=f?fingered(f,+$("oct"
  if(f)e.other+=dt;else e.quiet+=dt;
  if(e.quiet<.3&&e.other<.2)return;
  const clean=!wm.missed;wm.t=c.t0+c.sound;wm.cur=c;durJudge(wm.t,clean,true);waitFinish()}
-function waitFinish(){const hard=Object.entries(wm.hard).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([m,k])=>`${nname(+m+trans)} (${k}×)`).join(", ");
- const text=T("Done: {n} notes in {s} s, {f} of them first time.",{n:wm.done,s:Math.round(wm.t),f:wm.first})+(hard?" "+T("Trickiest: {x}.",{x:hard}):"")+(wm.joined?" "+T("Tongue repeated notes more clearly: {n} ran together.",{n:wm.joined}):"")+(wm.rated&&!document.body.classList.contains("nolen")?" "+T("Note lengths: {a} of {b} fit.",{a:wm.inTime,b:wm.rated}):"")+pitchText();
+function waitFinish(){const hard=Object.entries(wm.hard).sort((a,b)=>b[1]-a[1]).slice(0,2).map(([m,k])=>`${nname(+m+trans)} (${k}×)`).join(", ");
+ const text=T("Done: {n} notes in {s} s, {f} first time.",{n:wm.done,s:Math.round(wm.t),f:wm.first})+(hard?" "+T("Trickiest: {x}.",{x:hard}):"")+(wm.joined?" "+T("{n} repeated notes ran together.",{n:wm.joined}):"")+(wm.rated&&!document.body.classList.contains("nolen")?" "+T("Lengths: {a} of {b} fit.",{a:wm.inTime,b:wm.rated}):"")+pitchText();
  pitchClose(wm.cur);wm.cur=null;durSummary();
  waitClose();$("w_msg").textContent=text;$("w_note").textContent="🎉";$("w_grip").innerHTML="";$("waitbar").dataset.cls="ok";
  flat.forEach(x=>x.el.classList.remove("now"));pos=0}
@@ -192,11 +192,11 @@ function waitTrack(x,dt){x-=drift();if(x<55.5||x>HI+2)return;   // two notes rin
 // f = detected frequency or null, level = loudness of the window, dt = seconds, dip = quietest moment since the last call
 function waitStep(f,level,dt,dip=level){if(!wm)return;
  // the microphone delivers nothing at all: say so, as the tuner does. Once there was a sound, silence is only a rest
- if(!wm.sound){wm.sound=level>.003;if(wm.sound){if(wm.told)waitShow()}else if(wm.t>4&&!wm.told){wm.told=true;$("w_msg").textContent=T("Hardly any sound is arriving. Check the microphone and its input volume.")}}
+ if(!wm.sound){wm.sound=level>.003;if(wm.sound){if(wm.told)waitShow()}else if(wm.t>4&&!wm.told){wm.told=true;$("w_msg").textContent=T("Hardly any sound arrives. Check the microphone.")}}
  // Much softer than the notes counted so far: somebody else, or the television. After a while without a note that
  // counts softer ones are heard again, in case the player has moved away from the microphone
  if(f&&wm.louds.length>2&&level<.07*median(wm.louds)*2**((wm.loudAt-wm.t)/6)){f=null;
-  wm.soft+=dt;if(wm.soft>1.5&&wm.soft-dt<=1.5)waitShow(T("Much softer than before. Is that you? Then play a little louder."))}
+  wm.soft+=dt;if(wm.soft>1.5&&wm.soft-dt<=1.5)waitShow(T("Much softer than before. Play a little louder."))}
  if(wm.ending)return waitLastStep(f,dt);
  const run=wm,x=f?fingered(f,+$("oct").value):null;
  // moved to another note while blowing: that tone belongs to the old place until it ends
@@ -257,8 +257,8 @@ function waitClose(){unmiss();wm?.close?.();wm=null;$("wait").setAttribute("aria
 function waitStop(){durClear();if(!wm&&$("waitbar").hidden)return;waitAskOff();waitClose();$("waitbar").hidden=true;flat.forEach(x=>x.el?.classList.remove("now"))}
 let calSkipped=false;
 function waitAsk(){stop();$("w_nocal").hidden=eight();$("waitbar").hidden=false;$("w_ask").hidden=false;$("waitbar").classList.add("ask");$("waitbar").dataset.cls="";
- $("w_grip").innerHTML="";$("w_note").textContent="";$("w_msg").textContent=eight()?T("Calibrate first, so that OcFlow knows the notes of your ocarina."):calUneven($("oct").value)?T("Your calibration looks off: low C and G are {n} cents apart. Please calibrate again.",{n:Math.round(Math.abs(calGap(calLoad($("oct").value)))*100)}):
-  T("Calibrate first: play low C once so OcFlow recognises your ocarina.")}
+ $("w_grip").innerHTML="";$("w_note").textContent="";$("w_msg").textContent=eight()?T("Calibrate first: play in its notes."):calUneven($("oct").value)?T("Low C and G are {n} cents apart. Please calibrate again.",{n:Math.round(Math.abs(calGap(calLoad($("oct").value)))*100)}):
+  T("Calibrate first: play low C once.")}
 function waitAskOff(){$("w_ask").hidden=true;$("waitbar").classList.remove("ask")}
 async function waitStart(){if((!isCal($("oct").value)||calUneven($("oct").value))&&!(calSkipped&&!eight()))return waitAsk();waitAskOff();stop();$("waitbar").hidden=false;$("w_note").textContent="";$("w_grip").innerHTML="";$("w_msg").textContent=T("Starting microphone …");
  const token=wm={};$("wait").setAttribute("aria-pressed",true);
