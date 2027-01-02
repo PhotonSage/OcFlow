@@ -42,7 +42,7 @@ function calKeep(oct){const list=calList(),id=calFresh?"":store.get(calKey(oct)+
  Object.assign(e,{cal:calLoad(oct),ok:store.get(calKey(oct)+"-ok")==="1",at:today()});calStore(list)}
 // Calibrations from older versions had no entry in the list
 for(const hole6 of[false,true])for(const o of $("oct").options){const k=calKey(o.value,hole6?"6":"12");if(store.get(k+"-id"))continue;let cal;try{cal=JSON.parse(store.get(k))}catch(e){}
- const list=calList(),e={id:newId(),name:freeName(o.textContent,list),oct:o.value,six:hole6,cal,ok:store.get(k+"-ok")==="1",at:""};
+ const list=calList(),e={id:newId(),name:freeName(o.textContent,list.filter(x=>!!x.six===hole6)),oct:o.value,six:hole6,cal,ok:store.get(k+"-ok")==="1",at:""};
  if(calValid(e)&&store.set("cals",JSON.stringify([...list,e])))store.set(k+"-id",e.id)}
 function calFile(text){let d;try{d=JSON.parse(text)}catch(e){}
  const got=(d?.ocflow==="calibrations"&&Array.isArray(d.cals)?d.cals:[]).slice(0,100).filter(calValid);if(!got.length)return null;

@@ -643,6 +643,10 @@ with sync_playwright() as p:
     check("phone: library opens without the keyboard, focus returns to the menu button, a chosen key keeps it", fo.evaluate("""(async()=>{const wait=()=>new Promise(r=>setTimeout(r,60)),out=[];$('pick').click();out.push(document.activeElement.id);$('libclose').click();
         $('more').click();$('test').focus();$('test').click();$('tuner').close();await wait();out.push(document.activeElement.id);if($('keygrid').offsetParent===null)document.querySelector('[data-p=key]')?.click();
         const b=$('keygrid').querySelectorAll('button')[3];b.focus();const on=document.activeElement===b;b.click();out.push(!on||$('keygrid').contains(document.activeElement));return out})()""") == ["lib", "more", True])
+    r = fo.evaluate("""()=>{const mine=()=>SONGS.filter(s=>s.user).length,n=mine(),b=BUILTIN.find(t=>/^w:/m.test(t)||/^%%oca:tip/m.test(t)),old=b.replace(/^(w:|%%oca:tip).*\\n/gm,'');addSongs(old);const a=mine()-n;
+        addSongs(old.replace(/^K:.*$/m,'K:F'));const c=mine()-n;store.set('split','');store.set('set-holes','6');store.set('long-12-60','6.5');store.set('tuneruns','{"12/440/measure":{"60":4}}');return[old!==b,a,c]}""")
+    fo.reload()
+    check("upgrade: old copies of built-in songs stay built-in, changed ones do not; 6-hole records are taken over", r == [True, 0, 1] and fo.evaluate("[store.get('long-6h-12-60'),history_()['6h-12/440/measure'][60]]") == ["6.5", 4])
     check("a private note with an odd line separator stays out of a shared song", fo.evaluate("withoutNotes('T:A\\n%%oca:note one\\u2028two\\nK:C\\n')") == "T:A\nK:C\n")
     check("vibrato beside another text is known", fo.evaluate("""readBars('X:1\\nL:1/4\\nK:C\\n"^hi""^vib."C D|]').bars[0].map(n=>!!n.vib).join()""") == "true,false")
     fo.close()

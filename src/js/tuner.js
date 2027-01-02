@@ -71,6 +71,10 @@ function chartSvg(res,before){const cal=tm.mode==="measure"&&isCal($("t_oct").va
    (r.wrong?`<text x="${x}" y="84" class="x">✕</text>`:`<line x1="${x}" x2="${x}" y1="${y(r.cents-r.spread)}" y2="${y(r.cents+r.spread)}" class="spread"/><circle cx="${x}" cy="${y(r.cents)}" r="7" class="${advice(r.cents)[0]}"/>`)}).join("")+`</svg>`}
 // Records belong to one instrument: a 6-hole ocarina of the same pitch has its own
 const holesKey=()=>kind()==="12"?"":kind()+"h-";
+// Records from before they were kept apart by the number of holes: whoever plays 6 holes gets a copy once
+if(!store.get("split")&&store.get("set-holes")==="6"){for(const m of[57,58,59,...SETS.all])for(const o of $("oct").options){const k=o.value+"-"+m,v=store.get("long-"+k);if(v&&!store.get("long-6h-"+k))store.set("long-6h-"+k,v)}
+ try{const a=JSON.parse(store.get("tuneruns"))||{};for(const[k,v]of Object.entries(a))if(/^\d+\//.test(k))a["6h-"+k]??=v;store.set("tuneruns",JSON.stringify(a))}catch(e){}}
+store.set("split","1");
 const history_=()=>{try{return JSON.parse(store.get("tuneruns"))||{}}catch(e){return{}}};
 function report(){tunerStop();const res=tm.results,good=res.filter(r=>!r.wrong),key=holesKey()+$("t_oct").value+"/"+refA()+"/"+tm.mode,all=history_(),before=all[key];
  const off=median(good.map(r=>r.cents)),out=good.filter(r=>Math.abs(r.cents-off)>15),L=[];

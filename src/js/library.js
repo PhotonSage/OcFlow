@@ -74,6 +74,10 @@ const retitled=(t,title)=>/^T:/m.test(t)?t.replace(/^T:.*$/m,()=>"T:"+title):t.r
 function numbered(t,seen){const s=parseSong(t),plain=plainTune(t);let k=songKey(s);
  if(seen.has(k)){if(seen.get(k)===plain)return"";let i=1;do k=songKey({title:`${s.title} (${++i})`,composer:s.composer});while(seen.has(k));t=retitled(t,`${s.title} (${i})`).replace(/^%%oca:title_de[ \t].*$/m,x=>`${x.trimEnd()} (${i})`)}
  seen.set(k,plain);return t}
+// A built-in song as an older version had it: nothing in it is the player's own, only lines added since are missing
+function formerBuiltin(t){const k=songKey(parseSong(t)),now=BUILTIN.flatMap(splitTunes).find(b=>keysOf(b)[0]===k);if(!now)return false;
+ const old=plainTune(t).split("\n");let i=0;for(const line of plainTune(now).split("\n"))if(line===old[i])i++;else if(!/^(w:|W:|S:|%%oca:)/.test(line))return false;
+ return i===old.length}
 // Add songs; same title and composer are replaced. Returns the number added.
 function addSongs(text){const known=new Set(BUILTIN.flatMap(keysOf)),good=[],seen=new Map;let same=0;   // same: there already, nothing to do
  const tunes=splitTunes(text).filter(t=>!(t.includes(MARK)&&keysOf(t.replace(MARK,"")).every(k=>known.has(k))&&++same)).map(t=>t.replace(MARK,""));
@@ -81,7 +85,7 @@ function addSongs(text){const known=new Set(BUILTIN.flatMap(keysOf)),good=[],see
  for(const t of tunes)try{if(playable(t)){const x=numbered(t,seen);x?good.push(x):same++}}catch(e){console.warn(e)}
  if(!good.length){if(same)loadLibrary();return same}const added=new Set(good.flatMap(keysOf));
  // unchanged built-in songs (e.g. from a full backup) stay built-in, so that they keep getting updates
- const builtin=new Set(BUILTIN.flatMap(splitTunes).map(plainTune)),own=good.filter(t=>!builtin.has(plainTune(t)));
+ const builtin=new Set(BUILTIN.flatMap(splitTunes).map(plainTune)),own=good.filter(t=>!builtin.has(plainTune(t))&&!formerBuiltin(t));
  if(!saveTexts([...userTexts().filter(t=>!keysOf(t).some(k=>added.has(k))),...own]))return null;   // the browser has said why
  loadLibrary();loadSong(Math.max(0,SONGS.findIndex(s=>added.has(songKey(s)))));return good.length+same}
 $("pick").onclick=()=>{stop();$("search").value="";list();$("lib").showModal();if(!matchMedia("(pointer:fine)").matches)$("lib").focus()};   // no keyboard over the list on a phone
