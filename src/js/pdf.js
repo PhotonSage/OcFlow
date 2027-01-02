@@ -102,6 +102,7 @@ function pdfLines(svg){const toRoot=svg.getScreenCTM().inverse(),own=e=>toRoot.m
     const p=t.getStartPositionOfChar(0),s=t.textContent,x=p.x+t.getComputedTextLength()*align,at={x:m.a*x+m.c*p.y+m.e,y:m.b*x+m.d*p.y+m.f};
     line.items.push({text:s,font,size,align,fill:cs.fill,...at})}
    continue}
+  if(e.tagName==="path"&&/NaN/.test(e.getAttribute("d")))continue;   // abcjs could not place it
   const d=e.tagName==="path"?pdfPath(e.getAttribute("d")):e.tagName==="circle"?pdfEllipse(v("cx"),v("cy"),v("r"),v("r")):e.tagName==="ellipse"?pdfEllipse(v("cx"),v("cy"),v("rx"),v("ry"))
    :e.tagName==="rect"?[v("x"),v("y"),v("width"),v("height")].map(pdfNum).join(" ")+" re ":`${pdfNum(v("x1"))} ${pdfNum(v("y1"))} m ${pdfNum(v("x2"))} ${pdfNum(v("y2"))} l `;
   line.items.push({d,m,fill:e.tagName==="line"?"none":cs.fill,stroke:cs.stroke,width:parseFloat(cs.strokeWidth),dash:cs.strokeDasharray==="none"?"":`[${cs.strokeDasharray.match(/[\d.]+/g).join(" ")}] 0 d `,cap:["butt","round","square"].indexOf(cs.strokeLinecap),join:["miter","round","bevel"].indexOf(cs.strokeLinejoin)})}
