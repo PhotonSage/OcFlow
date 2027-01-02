@@ -5,6 +5,7 @@ The version number lives in `VERSION`.
 
 ## 0.4.0
 
+- The playback bar is tidier: volume is just the speaker, its slider opens when you point at it or click it, and the tempo slider, percent and BPM stand together
 - 8-hole ocarina (pendant with six holes in front and two for the thumbs): you need not know its notes. Close all holes and open one after the other; OcFlow finds out the notes. Fingerings for the notes between are calculated and marked with “?” until you have played them in. Fingerings can be measured again or changed by tapping the holes
 - Follow mode knows where you are from everything you have played so far, not only from the last notes. It no longer jumps to the wrong one of two similar places, finds you sooner after mistakes, missed notes, a left-out repeat or line, and goes back with you when you practise a passage once more or start again after a pause
 - Follow mode works in rooms with a long echo and is not moved on by soft music or a second player in the background. It says so when the microphone delivers no sound, or when you suddenly play much softer

@@ -6,15 +6,27 @@ for(const id of["oct","sound","loop","cnt","metro","trills","grips","under","nam
  if(v!==null&&v!==undefined){if(box)el.checked=v==="1";else if([...el.options].some(o=>o.value===v))el.value=v}
  el.addEventListener("change",()=>store.set("set-"+id,box?(el.checked?"1":"0"):el.value))}
 // Phone: buttons and volume move into the menu to leave more room for the notes
-const phone=matchMedia("(max-width:600px)"),volHome=$("vol").closest("label"),volNext=volHome.nextSibling;
+const phone=matchMedia("(max-width:600px)"),volHome=$("vol").closest(".vol"),volNext=volHome.nextSibling;
 function placeVolume(){if(phone.matches)document.querySelector("header .right").appendChild(volHome);else $("transport").insertBefore(volHome,volNext)}
 const menu=open=>{document.querySelector("header").classList.toggle("menu",open);$("more").setAttribute("aria-expanded",open)};
 $("more").onclick=()=>menu($("more").getAttribute("aria-expanded")!=="true");
-document.querySelector("header .right").addEventListener("click",e=>{if(e.target.closest("button")&&!["theme","lang"].includes(e.target.id))menu(false)});
+document.querySelector("header .right").addEventListener("click",e=>{if(e.target.closest("button")&&!e.target.closest(".vol")&&!["theme","lang"].includes(e.target.id))menu(false)});
 document.querySelector("header").addEventListener("keydown",e=>{if(e.key==="Escape"&&$("more").getAttribute("aria-expanded")==="true"){menu(false);$("more").focus()}});
 // On a phone the button that opened a dialog is hidden in the closed menu: the focus goes to the menu button instead
 for(const d of document.querySelectorAll("dialog"))d.addEventListener("close",()=>setTimeout(()=>{if(document.activeElement===document.body&&phone.matches&&!document.querySelector("dialog[open]"))$("more").focus({preventScroll:true})}));
 phone.addEventListener("change",placeVolume);placeVolume();
+// Volume: the slider opens under the speaker on hover (mouse) or stays open after a click or tap
+{const box=volHome,btn=$("volbtn"),slider=$("vol");let pinned=false,drag=false,timer=0;
+ const show=open=>{clearTimeout(timer);if(!open)pinned=false;box.classList.toggle("open",open);btn.setAttribute("aria-expanded",open)};
+ const leave=()=>{clearTimeout(timer);timer=setTimeout(()=>{if(!pinned&&!drag&&!box.matches(":hover"))show(false)},300)};
+ box.addEventListener("pointerenter",e=>{if(e.pointerType==="mouse")show(true)});
+ box.addEventListener("pointerleave",e=>{if(e.pointerType==="mouse")leave()});
+ slider.addEventListener("pointerdown",()=>{drag=true});
+ for(const t of["pointerup","pointercancel"])addEventListener(t,e=>{if(drag){drag=false;if(e.pointerType==="mouse")leave()}});
+ btn.onclick=e=>{if(pinned)return show(false);show(true);pinned=true;if(!e.detail)slider.focus()};   // detail 0: keyboard
+ addEventListener("pointerdown",e=>{if(!box.contains(e.target))show(false)});
+ box.addEventListener("focusout",e=>{if(e.relatedTarget&&!box.contains(e.relatedTarget))show(false)});
+ box.addEventListener("keydown",e=>{if(e.key==="Escape"&&box.classList.contains("open")){e.preventDefault();e.stopPropagation();btn.focus();show(false)}})}
 // Virtual ocarina: by default only the current note; the key pad is optional
 const dockKeys=()=>{$("dock").classList.toggle("solo",!$("dkeys").checked);pad()};
 $("dkeys").addEventListener("change",dockKeys);dockKeys();

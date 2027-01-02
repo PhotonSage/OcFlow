@@ -232,10 +232,21 @@ with sync_playwright() as p:
     w = page.evaluate("(()=>{const r=[];for(const on of[false,true,false]){$('vo').checked=on;$('vo').dispatchEvent(new Event('change'));r.push($('dkeys').disabled)}return r})()")
     check("key pad switch is greyed out without virtual ocarina", w == [True, False, True])
     r = []
-    box = "#bv" if page.is_visible("#bv") else "#pbv"
     for val in ("110", "999", ""):
-        page.fill(box, val); page.press(box, "Enter"); r.append(page.evaluate("[$('bpm').value,$('bv').value,$('pbv').value]"))
-    check("typing BPM: apply, clamp, discard empty", r == [["110"]*3, ["140"]*3, ["140"]*3])
+        page.fill("#pbv", val); page.press("#pbv", "Enter"); r.append(page.evaluate("[$('bpm').value,$('pbv').value]"))
+    check("typing BPM: apply, clamp, discard empty", r == [["110"]*2, ["140"]*2, ["140"]*2])
+    opened = lambda: page.is_visible("#vol")
+    was = page.viewport_size
+    page.set_viewport_size({"width": 1200, "height": 900})
+    r = [opened()]
+    page.hover("#volbtn"); r.append(opened())
+    page.mouse.move(2, 400); page.wait_for_timeout(450); r.append(opened())
+    page.click("#volbtn"); page.mouse.move(2, 400); page.wait_for_timeout(450); r.append(opened())
+    page.mouse.click(2, 400); r.append(opened())
+    page.focus("#volbtn"); page.keyboard.press("Enter"); r.append(page.evaluate("document.activeElement.id"))
+    page.keyboard.press("Escape"); r.append((opened(), page.evaluate("document.activeElement.id")))
+    check("volume opens on hover, click and keyboard, and closes again", r == [False, True, False, True, False, "vol", (False, "volbtn")])
+    page.set_viewport_size(was)
     r = page.evaluate("""(()=>{$('test').click();document.querySelector('[data-mode=long]').click();tm={mode:'long',running:true,quiet:0};longReset();
         const hold=(c,s)=>{for(let k=0;k<s/.05;k++)tunerStep(freqOf(67)*2**(c(k*.05)/1200),.05);for(let k=0;k<10;k++)tunerStep(null,.05);return $('t_msg').textContent},
         out=[hold(()=>2,3),hold(()=>25,3),hold(t=>t<2?0:-30,3),hold(t=>Math.sin(t*9)*30,3),$('t_step').textContent.includes('s')];tm.running=false;$('tuner').close();return out})()""")

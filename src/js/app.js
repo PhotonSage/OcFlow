@@ -301,12 +301,12 @@ function jump(p){const was=playing;halt();pos=Math.max(0,Math.min(seq().length-1
 $("play").onclick=()=>playing?stop():start();
 $("rew").onclick=()=>jump(0);
 $("all").onclick=()=>{halt();const c=curNote();sel=null;pos=Math.max(0,seq().indexOf(c));mark();waitMoved(true)};
-const tempoLabel=()=>{$("bv").value=$("pbv").value=$("bpm").value;$("pct").textContent=Math.round(100*$("bpm").value/cur.tempo)+" %"};
+const tempoLabel=()=>{$("pbv").value=$("bpm").value;$("pct").textContent=Math.round(100*$("bpm").value/cur.tempo)+" %"};
 const keepTempo=()=>store.set("bpm-"+songKey(cur),+$("bpm").value===cur.tempo?"":$("bpm").value);
 $("bpm").oninput=()=>{tempoLabel();keepTempo()};
 $("pct").onclick=()=>{$("bpm").value=cur.tempo;tempoLabel();keepTempo();if(playing)start()};
 // Typing the tempo: apply on blur or Enter, clamped to the slider range
-for(const id of["bv","pbv"]){const el=$(id);
+{const el=$("pbv");
  el.addEventListener("focus",()=>el.select());
  el.addEventListener("keydown",e=>{if(e.key==="Enter")el.blur()});
  el.addEventListener("change",()=>{const v=Math.round(+el.value);
