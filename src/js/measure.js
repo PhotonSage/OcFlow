@@ -120,7 +120,7 @@ function msResult(){tm.result=true;tm.ask=ms.ask;tm.why="";const rows=ownGrips(m
  $("t_live").hidden=true;$("t_report").hidden=true;
  $("t_dhead").textContent=T("Your ocarina plays {a} to {b}",{a:soundName(low),b:soundName(tuning(ms.meas)+hi)});
  $("t_dvals").textContent=T("OcFlow writes its lowest note as C, as for other ocarinas.");
- $("t_dmsg").textContent=[ms.note,open?T("Fingerings with “?” are calculated notes between your basic row. Play them in to make sure."):"",T("Tap a hole to change a fingering."),crowded(ms.meas).length?T("Almost the same note as the one next to it, so left out: hole {n}.",{n:crowded(ms.meas).join(", ")}):"",none?T("Notes without a fingering: {n}.",{n:none}):"",
+ $("t_dmsg").textContent=[ms.note,open?T("Fingerings with “?” are only calculated. Play them in to make sure."):"",T("Tap a hole to change a fingering."),crowded(ms.meas).length?T("Almost the same note as the one next to it, so left out: hole {n}.",{n:crowded(ms.meas).join(", ")}):"",none?T("Notes without a fingering: {n}.",{n:none}):"",
   ms.ask?T("Nothing is saved yet: “{n}” is still in use. What should happen with the new values?",{n:calActive()?.name||""}):T("Saved in this browser.")].filter(Boolean).join(" ");
  $("t_over").textContent=T("Replace “{n}”",{n:calActive()?.name||""});const todo=msTodo().length;$("t_more").hidden=!open&&!todo;$("t_ok").classList.toggle("primary",!open&&!todo);$("t_more").textContent=todo?T("Go on with the basic row ({n} to go)",{n:todo}):T("Play in the calculated ones ({n})",{n:open});
  $("t_own").replaceChildren(...range(60,hi).map(m=>{const r=rows[m],d=document.createElement("div"),c=r?r.c:FULL8;d.className="grip"+(!r?" none":r.sure?"":" unsure");d.dataset.m=m;

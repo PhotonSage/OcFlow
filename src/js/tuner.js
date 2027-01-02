@@ -87,7 +87,7 @@ function report(){tunerStop();const res=tm.results,good=res.filter(r=>!r.wrong),
   else if(out.length)L.push(T("These differ from the rest: {x}. Adjust your breath there; if it persists, it may be the ocarina.",{x:out.map(r=>`${nname(r.m)} (${signed(r.cents-off)})`).join(", ")}));
   all[key]={...before,...Object.fromEntries(good.map(r=>[r.m,Math.round(r.cents)]))};store.set("tuneruns",JSON.stringify(all))}
  $("t_live").hidden=true;$("t_report").hidden=false;
- $("t_report").innerHTML=chartSvg(res,before)+L.map(x=>`<p>${esc(x)}</p>`).join("")+(tm.mode==="measure"&&isCal($("t_oct").value)?`<small>${T("Dashes: where your calibration expects the note.")} </small>`:"")+(before?`<small>${T("Small grey circles: your previous run.")}</small>`:"");
+ $("t_report").innerHTML=chartSvg(res,before)+L.map(x=>`<p>${esc(x)}</p>`).join("")+(tm.mode==="measure"&&isCal($("t_oct").value)?`<small>${T("Dashes: where your calibration expects the note.")} </small>`:"")+(res.some(r=>r.wrong)?`<small>${T("✕: another note sounded. Check that fingering.")} </small>`:"")+(before?`<small>${T("Small grey circles: your previous run.")}</small>`:"");
  tunerUi()}
 
 function tunerUi(){setBtn($("t_start"),tm.running?"stop":"mic",tm.running?T("End"):T("Start microphone"));$("t_skip").hidden=$("t_again").hidden=!(tm.running&&(["quiz","measure"].includes(tm.mode)||tm.mode==="cal"&&eight()));
