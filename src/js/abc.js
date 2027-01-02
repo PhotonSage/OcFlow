@@ -19,12 +19,12 @@ function parseSong(text){
    if(m=line.match(/^T:\s*(.*)/)){s.title=s.title||m[1].trim();continue}
    if(m=line.match(/^C:\s*(.*)/)){s.composer=m[1].trim();continue}
    if(m=line.match(/^S:\s*(.*)/)){s.source=m[1].trim();continue}
-   if(m=line.match(/^Q:\s*(?:(\d+)\/(\d+)\s*=\s*)?(\d+)/)){s.tempo=Math.max(40,Math.min(140,Math.round(m[3]*(m[1]?4*m[1]/m[2]:1))));continue}
+   if(m=line.match(/^Q:\s*(?:"[^"]*"\s*)?(?:(\d+)\/(\d+)\s*=\s*)?(\d+)/)){s.q=line;s.tempo=Math.max(40,Math.min(140,Math.round(m[3]*(m[1]?4*m[1]/m[2]:1))));continue}
    if(line.startsWith("X:")||line.startsWith("%"))continue;
    if(line.startsWith("M:"))M=line.slice(2).trim();
    if(line.startsWith("L:"))L=true;
    head.push(line);if(line.startsWith("K:"))inBody=true;
-  }else body.push(line)}
+  }else body.push(line.replace(/^%%vskip/,"% vskip"))}   // the library cannot break lines around it
  if(!inBody)throw new Error(T("The K: (key) line is missing."));
  s.title=s.title||T("Untitled");s.artist=s.artist||s.composer||T("Unknown");
  // Without L: the ABC standard says 1/16 for meters below 3/4, otherwise 1/8
@@ -53,7 +53,7 @@ function readBars(abc){
    if(e.el_type=="bar"){const right=e.type=="bar_right_repeat"||e.type=="bar_dbl_repeat";close(right);acc={};
     if(e.type=="bar_left_repeat"||e.type=="bar_dbl_repeat")repeat=true;
     if(e.startEnding)ending=parseInt(e.startEnding)||0;else if(e.endEnding||right)ending=0;continue}
-   if(e.el_type!="note")continue;
+   if(e.el_type!="note"||e.rest?.type=="spacer")continue;
    if(e.startTriplet)fac=e.tripletMultiplier;
    const p=e.pitches&&e.pitches[e.pitches.length-1];
    const n={d:e.duration*4*fac,midi:null,up:null,lo:null,tie:false,slur:false,trill:(e.decoration||[]).some(d=>d=="trill"||d=="trillh")};

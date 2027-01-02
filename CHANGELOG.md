@@ -36,6 +36,10 @@ The version number lives in `VERSION`.
 - Follow mode: practising a passage once more no longer makes it jump ahead; a missed note in the last bar no longer keeps the piece from ending
 - Ties: the accidental holds over the bar line; the note after a tie into a second ending is played when its pitch differs
 - Arrow keys on a slider move the slider, not the piece; the space bar on a focused checkbox switches it
+- Songs with invisible rests, spacers, rests over whole bars or extra space between lines no longer leave the sheet empty
+- The note being played stays in sight between the bars at the top and bottom, also on a phone held sideways
+- Editor: a tempo line with words, or a tempo beyond the slider, is kept as it is; a renamed song keeps its key and tempo
+- Ornaments you have not kept yet are no longer lost without a question
 - PDF button: saves the sheet straight as a PDF file (A4) instead of opening the print dialog; page breaks fall between the staff lines. Printing still works with Ctrl+P
 
 ## 0.3.0

@@ -48,7 +48,7 @@ function cards(){const words=plainText($("search").value).split(/\s+/).filter(Bo
  $("found").textContent=hit.length===1?T("1 song"):T("{n} songs",{n:hit.length});
  for(const[s,i]of hit){const c=document.createElement("div"),k=songKey(s),l=level(s),[ic,hue]=look(genreOf(s));c.className="song"+(i===songIndex?" on":"");c.style.setProperty("--h",hue);
   c.innerHTML=`<button class="open" data-song="${i}"><span class="pic">${icon(ic)}</span><span class="head">${esc(songTitle(s))}<small>${esc([T(s.artist),s.user&&T("my song")].filter(Boolean).join(" · "))}</small></span><span class="lvl" title="${LEVELS[l]}">${levelNote(l)}<span class="sr">${LEVELS[l]}</span></span></button><button class="fav" aria-label="${T("Favourite")}" aria-pressed="${fav.has(k)}">${fav.has(k)?"♥":"♡"}</button>`;
-  c.querySelector(".open").onclick=()=>{$("lib").close();loadSong(i)};
+  c.querySelector(".open").onclick=()=>{if(!leaveVersion())return;$("lib").close();loadSong(i)};
   c.querySelector(".fav").onclick=()=>{const f=favs();f.has(k)?f.delete(k):f.add(k);store.set("favs",JSON.stringify([...f]));cards()};
   box.appendChild(c)}
  if(!hit.length)box.textContent=T("Nothing found.");
@@ -71,7 +71,7 @@ function addSongs(text){const tunes=splitTunes(text),good=[];
  if(!saveTexts([...userTexts().filter(t=>!keysOf(t).some(k=>added.has(k))),...own]))return 0;
  loadLibrary();loadSong(Math.max(0,SONGS.findIndex(s=>added.has(songKey(s)))));return good.length}
 $("pick").onclick=()=>{stop();$("search").value="";list();$("lib").showModal()};$("search").oninput=cards;$("favonly").onchange=cards;$("libclose").onclick=()=>$("lib").close();
-$("import").onclick=()=>$("file").click();
+$("import").onclick=()=>{if(leaveVersion())$("file").click()};
 // Own songs that an import would replace with a different version
 function replacedBy(texts){const plain=t=>t.replace(/^X:.*$/m,"").trim(),incoming=new Map;
  for(const t of texts.flatMap(splitTunes))try{incoming.set(songKey(parseSong(t)),plain(t))}catch(e){}

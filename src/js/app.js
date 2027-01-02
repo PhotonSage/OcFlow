@@ -32,6 +32,15 @@ function lineEnds(abc,avail,least){const lines=ABCJS.parseOnly(abc)[0].lines,seg
  for(let j=1;j<=n;j++){best[j]=Infinity;for(let i=j-1;i>=0;i--){const r=need(segs.slice(i,j))/avail;if(r>1&&i<j-1)break;
    const c=best[i]+.35+(j===n?Math.max(0,.7-r)*1.5:(1-Math.min(1,r))**2*1.6)+(segs[j-1].end?0:.22);if(c<best[j]){best[j]=c;from[j]=i}}}
  const out=[];for(let j=from[n];j>0;j=from[j])out.unshift(segs[j-1].k);return out}
+// The notes of a drawing in order, each with its SVG group (.g). Invisible rests (x) get an empty one at their place, spacers (y) are no notes
+function drawnNotes(tune){const all=[];
+ for(const l of tune.lines)for(const s of(l.staff||[]).slice(0,1)){const row=s.voices[0].filter(e=>e.el_type==="note"&&e.rest?.type!=="spacer");
+  for(const e of row)e.g=e.abselem?.elemset?.[0]||null;
+  const near=row.find(e=>e.g)?.g||all.findLast(e=>e.g)?.g;
+  for(const e of row)if(!e.g&&near){const b=staffBox(near);e.g=svgEl("g",{class:"abcjs-rest"});e.g.appendChild(svgEl("rect",{x:e.abselem?.x||b.x,y:b.y+b.height/2,width:8,height:1,fill:"none"}));near.parentNode.appendChild(e.g)}
+  all.push(...row)}
+ // a line of nothing but invisible rests at the start borrows the place of the next note
+ all.forEach((e,i)=>e.g||=all.slice(i).find(x=>x.g)?.g);return all}
 function build(sep=105){const small=$("score").clientWidth<620,big=$("under").checked||small;
  // Without fingerings under the notes, phones only need tight staff spacing
  const tight=small&&!$("under").checked;if(tight)sep=48;
@@ -42,9 +51,7 @@ function build(sep=105){const small=$("score").clientWidth<620,big=$("under").ch
   .replace(/^w:(.*)$/gm,(_,l)=>"w:"+l.replace(/([^\s~*_|-])(?=\s|$)/g,"$1~"));
  const wide=small?Math.max(300,$("score").clientWidth-20):900,ends=$("under").checked&&!small&&gripSize()<=1?lineEnds(shownAbc,wide-85,46*gripSize()):null;
  const vo=ABCJS.renderAbc("score",big?shownAbc.replace("\nM:",`\n%%staffsep ${sep}${ends?"\n%%stretchlast 1":""}\nM:`):shownAbc,{...(ends?{lineBreaks:[ends]}:tight?{wrap:{minSpacing:1.2,maxSpacing:2.7,preferredMeasuresPerLine:4}}:big?{wrap:{minSpacing:1.8*($("under").checked?gripSize():1),maxSpacing:2.8*($("under").checked?gripSize():1),preferredMeasuresPerLine:$("under").checked&&gripSize()<1?3:2}}:{}),add_classes:true,responsive:"resize",staffwidth:tight?Math.round(Math.max(300,$("score").clientWidth-20)*1.4):wide,selectTypes:false,visualTranspose:trans})[0];
- const drawn=vo.lines.flatMap(l=>(l.staff||[]).slice(0,1).flatMap(s=>s.voices[0].filter(e=>e.el_type==="note")));
- els=[...document.querySelectorAll("#score .abcjs-note.abcjs-v0,#score .abcjs-rest.abcjs-v0")];
- bars=readBars(cur.abc).bars;
+ const drawn=drawnNotes(vo);els=drawn.map(e=>e.g);bars=readBars(cur.abc).bars;
  bars.flat().forEach((n,i)=>{n.el=els[i];n.step=drawn[i]&&drawn[i].pitches?drawn[i].pitches[0].pitch:null});}
 let sel=null,ctx,master,timer,raf,events=[],playing=false,endT=0;
 const $=id=>document.getElementById(id);
@@ -148,9 +155,9 @@ function show(){layout();keyGrid();facts();ornList();const out=bad(trans);out.fo
  $("range").classList.toggle("warn",out.length>0||unmeasured());
  $("tv").textContent=(trans>0?"+":"")+trans;
  $("range").textContent=unmeasured()?T("OcFlow does not know the notes of your ocarina yet: Instrument → Calibrate ocarina."):out.length?(out.length==1?T("⚠ 1 note (purple) is outside your range."):T("⚠ {n} notes (purple) are outside your range.",{n:out.length})):T("✓ All notes are within your range.");
- const m=notes().map(n=>n.midi+trans);$("srange").textContent=$("range").textContent+T(" Lowest note: {a}, highest: {b}.",{a:nname(Math.min(...m)),b:nname(Math.max(...m))});
+ const m=notes().map(n=>n.midi+trans);$("srange").textContent=$("range").textContent+(m.length?T(" Lowest note: {a}, highest: {b}.",{a:nname(Math.min(...m)),b:nname(Math.max(...m))}):"");
  $("srange").classList.toggle("warn",out.length>0);}
-function transpose(s){const was=playing;stop();trans=Math.max(-12,Math.min(12,s));store.set("tr-"+songKey(cur),trans);show();mark();panel();if(was)start()}
+function transpose(s){if(!Number.isFinite(s))return;const was=playing;stop();trans=Math.max(-12,Math.min(12,s));store.set("tr-"+songKey(cur),trans);show();mark();panel();if(was)start()}
 $("down").onclick=e=>{e.preventDefault();low=false;transpose(trans-1)};$("up").onclick=e=>{e.preventDefault();low=false;transpose(trans+1)};
 // Fingering effort: semitones > extra holes (below C) > very high notes
 const cost=s=>notes().reduce((c,n)=>{const m=n.midi+s;if(m<LO||m>HI||COVER[m]===undefined)return c+1000;
@@ -241,15 +248,17 @@ function schedule(t0,from,countIn){
    const on=leadsOn(ns,j);sing(n,s,swing(p+d)-swing(p)+h*beat-(on?0:.02),on)}
   shift+=holdOf(n)*beat;p+=n.d}
  return origin+shift+swing(p)}
-function start(countIn=$("cnt").checked){if(wm)waitStop();stop();noteBox(null);audio();
+// Keep a note in sight: in the middle of what the bars at the top and bottom leave free
+function inSight(el){const r=el.getBoundingClientRect(),top=$("transport").getBoundingClientRect().bottom,low=innerHeight-$("bottom").offsetHeight;
+ if(r.top<top+20||r.bottom>low-Math.min(40,(low-top)/6))scrollBy({top:(r.top+r.bottom-Math.max(0,top)-low)/2,behavior:"smooth"})}
+function start(countIn=$("cnt").checked){if(!flat.length)return;if(wm)waitStop();stop();noteBox(null);audio();
  master=ctx.createGain();master.connect(output());playing=true;awake();setBtn($("play"),"pause");
  const lead=countIn?swing(cur.meter+offset(curNote())):0;
  endT=schedule(ctx.currentTime+.1+lead,pos,countIn);
  timer=setInterval(()=>{if(ctx.currentTime>endT-1.5){if($("loop").checked)endT=schedule(endT,0,false);else if(ctx.currentTime>endT){stop();pos=0;mark()}}},50);
  let last=null;(function draw(){const t=ctx.currentTime;while(events.length&&events[0].e<t)events.shift();
   const ev=events.length&&events[0].s<=t?events[0]:null,el=ev?ev.el:null;
-  if(el!==last){last&&last.classList.remove("now");if(el){el.classList.add("now");pos=ev.pos;drawCursor();if(ev.m!==null)lit(ev.m);const r=el.getBoundingClientRect();
-    if(performance.now()-scrolledAt>3000&&(r.top<$("transport").offsetHeight+20||r.bottom>innerHeight-40-$("bottom").offsetHeight))scrollBy({top:r.top-innerHeight/2,behavior:"smooth"})}last=el}
+  if(el!==last){last&&last.classList.remove("now");if(el){el.classList.add("now");pos=ev.pos;drawCursor();if(ev.m!==null)lit(ev.m);if(performance.now()-scrolledAt>3000)inSight(el)}last=el}
   if(playing)raf=requestAnimationFrame(draw)})()}
 function stop(){if(typeof waitStop==="function"&&wm&&wm.done!==undefined)waitStop();playing=false;awake();clearInterval(timer);cancelAnimationFrame(raf);events=[];master&&master.disconnect();
  els.forEach(e=>e.classList.remove("now"));setBtn($("play"),"play")}
@@ -346,7 +355,7 @@ addEventListener("scroll",()=>tip.style.display="none");
 // The lowest note of the piece lands exactly on the chosen lowest note
 let low=false;
 $("low").onclick=()=>{low=true;transpose(Math.max(LO,...Object.keys(COVER).slice(0,1).map(Number))-Math.min(...notes().map(n=>n.midi)))};
-{const v=+store.get("lo");if(v){$("lo").value=v;LO=v}}
+{const v=+store.get("lo");if([...$("lo").options].some(o=>+o.value===v)){$("lo").value=v;LO=v}}
 $("lo").onchange=()=>{LO=+$("lo").value;store.set("lo",LO);low?$("low").onclick():transpose(trans)};
 
 let lastWidth=innerWidth,resizeTimer;

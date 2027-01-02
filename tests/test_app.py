@@ -604,6 +604,17 @@ with sync_playwright() as p:
     check("ties: the accidental holds over the bar line, another pitch is played anew", cu.evaluate("""(()=>{addSongs('X:1\\nT:Ties\\nM:2/4\\nL:1/4\\nK:C\\n|: C ^F- |1 F F- :|2 G E |]\\n');loadSong(SONGS.length-1);
         const at=[...Array(SONGS.length).keys()].find(i=>SONGS[i].title==='Ties');loadSong(at);return JSON.stringify([seq().map(i=>flat[i].midi),seq().map((_,p)=>waitable(p))])})()""")
         == "[[60,66,66,65,60,66,67,64],[true,true,false,true,true,true,true,true]]")
+    r = cu.evaluate("""(()=>{const out=[];for(const b of['C D x2|E F G2|]','C D y E F|G4|]','C D E F|Z|G4|]','C D E F|G4|\\n%%vskip 3\\nC D E F|G4|]','x4|C4|]']){addSongs('X:1\\nT:Odd signs\\nM:4/4\\nL:1/4\\nK:C\\n'+b+'\\n');
+        loadSong(SONGS.findIndex(s=>s.title==='Odd signs'));$('under').checked=true;redraw();$('under').checked=false;redraw();const g=flat.findLast(n=>n.midi!==null);out.push(flat.length>0&&flat.every(n=>n.el)&&g.el.classList.contains('abcjs-note')&&g.el===[...document.querySelectorAll('#score .abcjs-note')].at(-1))}return out})()""")
+    check("invisible rests, spacers, bar rests and %%vskip do not break the sheet", r == [True] * 5)
+    check("the editor keeps a tempo line it cannot show", cu.evaluate("""(()=>{const s=parseSong('X:1\\nT:Fast\\nM:4/4\\nL:1/4\\nQ:"Allegro" 1/4=180\\nK:C\\nC D E F|]\\n');fill(s);const a=editorText().includes('\\nQ:"Allegro" 1/4=180\\n');$('f_tempo').value=100;
+        return[s.tempo,a,editorText().includes('\\nQ:1/4=100\\n')]})()""") == [140, True, True])
+    check("a song without notes does not play, and nothing is undefined", cu.evaluate("""(()=>{const i=songIndex;SONGS.push(parseSong('X:1\\nT:Empty\\nK:C\\n'));loadSong(SONGS.length-1);$('play').click();$('low').click();const r=[playing,$('srange').textContent.includes('undefined')];SONGS.pop();loadSong(i);return r})()""") == [False, False])
+    lay = browser.new_page(viewport={"width": 852, "height": 393})
+    lay.goto(URL)
+    check("the current note stays in sight between the bars, also on a phone held sideways", lay.evaluate("""(async()=>{const wait=()=>new Promise(r=>setTimeout(r,500)),bad=[];$('grips').checked=true;panel();$('vo').checked=true;$('vo').onchange();loadSong(0);wm={};$('waitbar').hidden=false;waitBegin();
+        for(const p of[0,9,18,24]){pos=waitFrom(Math.min(p,seq().length-3));waitShow();await wait();await wait();const q=waitNote().el.getBoundingClientRect();if(q.bottom>innerHeight-$('bottom').offsetHeight+2||q.top<$('transport').getBoundingClientRect().bottom-2)bad.push(p)}return bad})()""") == [])
+    lay.close()
     r = cu.evaluate("""(()=>{addSongs(`X:1\\nT:Two Parts\\nM:4/4\\nL:1/4\\nQ:1/4=120\\nK:C\\n|: C E G c | A F D C | E/E/ D/D/ C2 :| G A B c | d B G E | F A G F | E D C2 |]\\n`);loadSong(SONGS.findIndex(s=>s.title==='Two Parts'));
         store.set(calKey($('oct').value),'{"60":0}');const hz=m=>440*2**((m+ +$('oct').value-69)/12),s=seq(),N=s.map(i=>flat[i].midi),
           play=(ps,len=.4)=>{for(const p of ps){for(let i=0;i<Math.round((N[p]===N[p+1]||flat[s[p]].d<1?.12:len)/.034);i++)waitStep(hz(N[p]),.2,.034);waitStep(null,0,.034,0)}},R=(a,b)=>Array.from({length:b-a},(_,i)=>a+i),

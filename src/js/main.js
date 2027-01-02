@@ -3,7 +3,7 @@ $("vol").oninput=()=>{store.set("volume",$("vol").value);if(outGain)outGain.gain
 $("about").onclick=()=>$("info-dlg").showModal();$("a_close").onclick=()=>$("info-dlg").close();
 // Keep settings across reloads
 for(const id of["oct","loop","cnt","metro","trills","grips","under","names","gsize","dkeys","lyrics","holes"]){const el=$(id),box=el.type==="checkbox",v=store.get("set-"+id);
- if(v!==null&&v!==undefined){if(box)el.checked=v==="1";else el.value=v}
+ if(v!==null&&v!==undefined){if(box)el.checked=v==="1";else if([...el.options].some(o=>o.value===v))el.value=v}
  el.addEventListener("change",()=>store.set("set-"+id,box?(el.checked?"1":"0"):el.value))}
 // Phone: buttons and volume move into the menu to leave more room for the notes
 const phone=matchMedia("(max-width:600px)"),volHome=$("vol").closest("label"),volNext=volHome.nextSibling;
@@ -35,5 +35,7 @@ setHoles();calPanel();
 loadLibrary();seedFavs();
 // The song opened last; on the first visit this one (or the first song, if it is not there)
 const FIRST_SONG="The River Is Flowing";
-{const key=store.get("song"),last=SONGS.findIndex(s=>songKey(s)===key);loadSong(last>=0?last:Math.max(0,SONGS.findIndex(s=>s.title===FIRST_SONG)));startFolder(key)}
+{const key=store.get("song"),last=SONGS.findIndex(s=>songKey(s)===key);const first=Math.max(0,SONGS.findIndex(s=>s.title===FIRST_SONG));
+ // a song that cannot be drawn must not block the start
+ try{loadSong(last>=0?last:first)}catch(e){console.warn(e);loadSong(first)}startFolder(key)}
 if(store.get("vo")){$("vo").checked=true;$("vo").onchange();dkeysState()}

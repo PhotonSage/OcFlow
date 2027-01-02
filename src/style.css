@@ -62,6 +62,7 @@ main h1{margin:0;text-align:center;font-size:28px;font-weight:600}
 #dockkeys button.black{background:var(--chip);font-size:11px}#dockkeys button.cur{background:var(--accent);border-color:var(--accent);color:#fff}
 #chart{display:none;gap:10px;overflow-x:auto;padding:10px;background:var(--panel);border-top:1px solid var(--line);justify-content:safe center}
 .grip{flex:none;text-align:center;font-size:13px;background:var(--paper);border:3px solid var(--chip);border-radius:12px;padding:4px}
+@media(max-height:500px){body:has(#waitbar:not([hidden])) :is(#chart,#dock),#dock:has(~#chart[style*=flex]){display:none!important}#chart{padding:4px;gap:6px}#chart .grip{font-size:11px;padding:2px 4px}#chart .grip>svg:first-of-type{display:none}#chart .grip svg:last-child{width:64px;height:55px}}
 .grip.cur{border-color:var(--accent)}.grip svg{display:block;margin:auto}
 #tip{display:none;position:fixed;pointer-events:none;z-index:5;box-shadow:0 10px 30px #0006;border-radius:12px}
 dialog{color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px}dialog::backdrop{background:#0d1020aa}

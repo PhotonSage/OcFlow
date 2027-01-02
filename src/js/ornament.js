@@ -80,6 +80,9 @@ function versionText(song,abc,kind="ornamented",kindDe="verziert"){const lines=s
 /* By hand: “Add ornaments” is on, a click on a note offers them, always in the same place at the bottom, so that no note is
    covered. */
 let ornOn=false;
+// The version with added ornaments exists only on the sheet until it is kept
+const leaveVersion=()=>!cur.from||confirm(T("Your ornaments are not saved yet (“Keep it” does that). Leave them behind?"));
+addEventListener("beforeunload",e=>{if(cur?.from)e.preventDefault()});
 function ornBar(){$("ornadd").setAttribute("aria-pressed",ornOn);$("ornbox").hidden=!ornOn&&!cur.from;$("ornhint").hidden=$("orndone").hidden=!ornOn;$("ornkeep").hidden=$("ornback").hidden=!cur.from}
 function ornMode(on){ornOn=on;noteBox(null);ornBar();pad()}
 // Shows the song with this notation. Once it is the same as the original again, it is the original.

@@ -13,12 +13,12 @@ let missTimer;
 function unmiss(){clearTimeout(missTimer);document.querySelectorAll("#score .miss").forEach(e=>e.remove());
  document.querySelectorAll("#score .wrong").forEach(e=>e.classList.remove("wrong"))}
 function miss(n,heard){unmiss();n.el.classList.add("wrong");if(heard<48||heard>96||n.step==null)return;
- const bx=head(n.el).getBBox(),{l,oct,acc}=spell(heard-trans),step=l+7*oct,
+ const bx=head(n.el).getBBox(),{l,oct}=spell(heard-trans),step=l+7*oct,
   x=bx.x+bx.width+7,y=bx.y+bx.height/2+(n.step-step)*3.875,g=svgEl("g",{class:"miss"});
  for(let s=0;s>=step;s-=2)g.appendChild(svgEl("line",{x1:x-7,x2:x+7,y1:y+(step-s)*3.875,y2:y+(step-s)*3.875}));   // ledger lines
  for(let s=12;s<=step;s+=2)g.appendChild(svgEl("line",{x1:x-7,x2:x+7,y1:y+(step-s)*3.875,y2:y+(step-s)*3.875}));
  g.appendChild(svgEl("ellipse",{cx:x,cy:y,rx:5,ry:3.6,transform:`rotate(-20 ${x} ${y})`}));
- const t=svgEl("text",{x,y:y-9});t.textContent=(acc>0?"♯":acc<0?"♭":"")+NAMES[heard%12];g.appendChild(t);
+ const t=svgEl("text",{x,y:y-9});t.textContent=NAMES[heard%12];g.appendChild(t);
  n.el.ownerSVGElement.appendChild(g);missTimer=setTimeout(unmiss,1500)}
 /* Note lengths: measured against the player's own tempo, not the BPM setting. One bar grows above the
    note that sounds and fades once it is judged; what was off is listed on the sheet after the run. */
@@ -61,7 +61,7 @@ const durClear=()=>document.querySelectorAll("#score .dur").forEach(e=>e.remove(
 function waitShow(msg,cls){const n=waitNote(),m=n.midi+trans,c=COVER[m];wm.shown=n;if(cls!=="bad")unmiss();
  pos=Math.max(0,pos);drawCursor();lit(m);
  flat.forEach(x=>x.el.classList.remove("now"));n.el.classList.add("now");
- const r=n.el.getBoundingClientRect();if(r.top<$("transport").offsetHeight+20||r.bottom>innerHeight-40-$("bottom").offsetHeight)scrollBy({top:r.top-innerHeight/2,behavior:"smooth"});
+ inSight(n.el);
  $("w_grip").innerHTML=c===undefined?"":`<svg viewBox="0 0 380 330">${ocarina(c)}</svg>`;
  $("w_note").textContent=nname(m);$("waitbar").style.setProperty("--done",Math.round(100*pos/seq().length)+"%");$("w_msg").textContent=msg||(c===undefined?T("Your ocarina has no fingering for this note. Skip it or change the key."):T("Play this note."));$("waitbar").dataset.cls=cls||""}
 function waitArm(){Object.assign(wm,{held:0,wrong:null,wrongFor:0,missed:false,stale:true,strays:0,rep:false,gapAt:null})}

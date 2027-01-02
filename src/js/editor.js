@@ -6,6 +6,8 @@ let tipKey="tip",otherLines=[],edSong=null,unit="1/8",edTimer,edPlaying=false,ed
 const remember=()=>{const v=$("f_body").value;if(past.at(-1)!==v){past.push(v);future=[]}};
 function undo(){const t=$("f_body");while(past.length&&past.at(-1)===t.value)past.pop();if(!past.length)return;future.push(t.value);t.value=past.pop();preview()}
 function redo(){const t=$("f_body");if(!future.length)return;past.push(t.value);t.value=future.pop();preview()}
+// The Q: line of the song stays as it is (with its words, or a tempo beyond the slider) until the tempo is changed
+const tempoLine=bpm=>edSong?.q&&edSong.tempo===bpm?edSong.q:"Q:1/4="+bpm;
 function editorText(){const v=id=>$("f_"+id).value.replace(/\n/g," ").trim(),L=["X:1","T:"+(v("title")||T("Untitled"))];
  if(v("composer"))L.push("C:"+v("composer"));if(v("source"))L.push("S:"+v("source"));
  for(const k of["artist","arranger","year","genre","level"])if(v(k))L.push(`%%oca:${k} ${v(k)}`);
@@ -14,7 +16,7 @@ function editorText(){const v=id=>$("f_"+id).value.replace(/\n/g," ").trim(),L=[
  for(const t of $("f_tips").value.split("\n"))if(t.trim())L.push(`%%oca:${tipKey} ${t.trim()}`);
  for(const t of $("f_notes").value.split("\n"))if(t.trim())L.push("%%oca:note "+t.trim());
  L.push(...otherLines);
- L.push("M:"+v("meter"),"L:"+unit,"Q:1/4="+(v("tempo")||90),"K:"+v("key"),$("f_body").value.replace(/\n\s*\n/g,"\n").trim());
+ L.push("M:"+v("meter"),"L:"+unit,tempoLine(+v("tempo")||90),"K:"+v("key"),$("f_body").value.replace(/\n\s*\n/g,"\n").trim());
  return L.join("\n")+"\n"}
 function fill(s){edSong=s;const src=s?s.text:"";const get=re=>(src.match(re)||[])[1];
  const val={title:s&&s.title,composer:s&&s.composer,artist:s&&s.artist!==s.composer&&s.artist!==T("Unknown")?s.artist:"",arranger:s&&s.arranger,genre:s&&s.genre,level:s&&s.level,year:s&&s.year,source:s&&s.source,
@@ -75,8 +77,7 @@ function beep(note){const k=$("f_key").value,read=readBars(`X:1\nL:1/4\nK:${k}\n
 // Sheet in the editor: select as in the main window, highlight the current note while listening
 let enotes=[],esel=null,edrag=null,eraf;
 function setupPreview(vo,start){
- const drawn=vo.lines.flatMap(l=>(l.staff||[]).slice(0,1).flatMap(s=>s.voices[0].filter(e=>e.el_type==="note")));
- const els=[...document.querySelectorAll("#preview .abcjs-note.abcjs-v0,#preview .abcjs-rest.abcjs-v0")];
+ const drawn=drawnNotes(vo),els=drawn.map(e=>e.g);
  const read=readBars(parseSong(editorText()).abc).bars;
  enotes=read.flatMap((b,bar)=>b.map(n=>(n.bar=bar,n)));
  enotes.forEach((n,i)=>{n.el=els[i];n.from=drawn[i]?drawn[i].startChar-start:-1;n.to=drawn[i]?drawn[i].endChar-start:-1});
@@ -153,6 +154,8 @@ $("editor").addEventListener("cancel",e=>{if(!mayLeave())e.preventDefault()});  
 $("edl").onclick=()=>download(fileName($("f_title").value),withoutNotes(editorText()));
 $("esave").onclick=async()=>{if(!$("f_title").value.trim()){edTab(false);$("emsg").textContent=T("Please enter a title.");$("emsg").className="warn";$("f_title").focus();return}
  const text=editorText();edHalt();
+ // a version with ornaments, or a song with a new title, keeps its key and tempo
+ if(edSong){const was=songKey(edSong),now=songKey(parseSong(text));if(was!==now)for(const k of["tr-","bpm-"]){const v=edSong===cur&&cur.from?(k==="tr-"?trans||"":+$("bpm").value===cur.tempo?"":$("bpm").value):store.get(k+was);if(v)store.set(k+now,v)}}
  if(folder.dir){$("esave").disabled=true;const why=await saveToFolder(text,edSong);$("esave").disabled=false;
   if(why){edTab(false);$("emsg").className="warn";$("emsg").textContent=why}else $("editor").close();return}
  if(addSongs(text))$("editor").close();else{$("emsg").className="warn";$("emsg").textContent=T("Not saved: the song has no notes yet, or your browser does not allow saving.")}};

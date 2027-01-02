@@ -39,5 +39,5 @@ const icon=n=>`<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentCo
 setBtnLang();
 function setBtnLang(){const b=document.getElementById("lang");b.dataset.ic="globe";b.innerHTML=`<span>${LANG.toUpperCase()}</span>`}
 // label always comes from the app itself, never from songs
-const setBtn=(el,name,label)=>{el.innerHTML=icon(name)+(label?`<span>${label}</span>`:"")};
+const setBtn=(el,name,label)=>{if(!label&&(name==="play"||name==="pause")){el.title=name==="play"?T("Play"):T("Pause");el.setAttribute("aria-label",el.title)}el.innerHTML=icon(name)+(label?`<span>${label}</span>`:"")};
 for(const el of document.querySelectorAll("[data-ic]"))el.insertAdjacentHTML("afterbegin",icon(el.dataset.ic));
