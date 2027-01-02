@@ -40,7 +40,6 @@ Roles: inventor writes cases, testers run them, lead reproduces, fixes, adds per
 - Sweep numbers (sweep.py, 17 ways of playing times 12 songs): all but one of 204 runs reach the end, 4 notes lost (Star of the County Down, 5 wrong notes in a row); before the night about 600 lost.
 - Repeats: who pauses in the second pass and plays the part again is taken to the first pass (the place is the same music; needs 3 notes after the repeat).
 - Grace notes that are not written and last .12 s or more can move the app on.
-- Player who pauses more than 5 s after every single note: one left-out note is not caught up.
 
 ## Performance (measured, phone emulation on this PC)
 - Playback: computing time per second of music, Theme Vannetaise: soft 191 ms -> about 21, clear 97 -> about 5 (sounds are made 12 s ahead instead of all at once). Estimated from a 24-note part, not measured on a real phone.
