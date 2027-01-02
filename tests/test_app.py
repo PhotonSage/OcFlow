@@ -637,6 +637,10 @@ with sync_playwright() as p:
     r = cu.evaluate("""(async()=>{const out=[],real=ctx;audio();const keep=ctx;for(const k of['clear','soft','wide']){$('sound').value=k;const off=new OfflineAudioContext(2,48000*3,48000);ctx=off;master=off.createGain();master.connect(off.destination);breath([part(flat.find(n=>n.midi),m=>440*2**((m-57)/12),1,false)],.1);
           const d=(await off.startRendering()).getChannelData(0),rms=(a,b)=>Math.sqrt(d.slice(a*48000,b*48000).reduce((s,x)=>s+x*x,0)/((b-a)*48000));out.push([rms(.4,.9),rms(1.3,1.6)])}ctx=keep;master=null;$('sound').value='soft';return out})()""")
     check("sound: clear, soft and wide all sound; only clear has no room, wide has the most", all(x[0] > .05 for x in r) and r[0][1] == 0 < r[1][1] < r[2][1])
+    check("tempo and meter may change inside a piece: playback, metronome, bar check", cu.evaluate("""(()=>{addSongs('X:1\\nT:Changes\\nM:4/4\\nL:1/4\\nQ:1/4=120\\nK:C\\nCDEF|\\nQ:1/4=60\\nGABc|[M:3/4][Q:1/4=120]cBA|GFE|]\\n');loadSong(SONGS.findIndex(s=>s.title==='Changes'));
+        const was=tone,on=$('metro').checked,len=()=>{audio();master=ctx.createGain();events=[];due=[];const high=[];tone=(f,t)=>{if(f===1800)high.push(Math.round((t-9)*100)/100)};const e=schedule(9,0,false);makeDue(Infinity);tone=was;const s=events.map(x=>Math.round((x.s-9)*100)/100);events=[];due=[];master=null;return[s,high,Math.round((e-9)*100)/100]};
+        $('metro').checked=true;$('bpm').value=120;const r=[...len(),wrongBars(bars,cur.meter).length];$('metro').checked=on;loadSong(0);return r})()""")
+          == [[0, .5, 1, 1.5, 2, 3, 4, 5, 6, 6.5, 7, 7.5, 8, 8.5], [0, 2, 6, 7.5], 9, 0])
     check("playback makes its sounds shortly before they are due", cu.evaluate("(()=>{loadSong(0);$('cnt').checked=false;$('bpm').value=40;$('play').click();const a=due.length,last=Math.max(...due.map(x=>x[0]));makeDue(Infinity);const b=due.length;$('play').click();return a>0&&last>ctx.currentTime+12&&b===0})()"))
     fo = browser.new_page(viewport={"width": 375, "height": 812}, has_touch=True)
     fo.goto(URL)

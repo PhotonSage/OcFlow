@@ -19,13 +19,13 @@ function parseSong(text){
    if(m=line.match(/^T:\s*(.*)/)){s.title=s.title||m[1].trim();continue}
    if(m=line.match(/^C:\s*(.*)/)){s.composer=m[1].trim();continue}
    if(m=line.match(/^S:\s*(.*)/)){s.source=m[1].trim();continue}
-   if(m=line.match(/^Q:\s*(?:"[^"]*"\s*)?(?:(\d+)\/(\d+)\s*=\s*)?(\d+)/)){s.q=line;s.tempo=Math.max(40,Math.min(140,Math.round(m[3]*(m[1]?4*m[1]/m[2]:1))));continue}
+   if(m=line.match(/^Q:\s*(?:"[^"]*"\s*)?(?:(\d+)\/(\d+)\s*=\s*)?(\d+)/)){s.q=line;s.written=Math.round(m[3]*(m[1]?4*m[1]/m[2]:1));s.tempo=Math.max(40,Math.min(140,s.written));continue}
    if(/^Q:\s*"/.test(line)){s.q=line;continue}   // only words: kept as they are
    if(line.startsWith("X:")||line.startsWith("%"))continue;
    if(line.startsWith("M:"))M=line.slice(2).trim();
    if(line.startsWith("L:"))L=true;
    head.push(line);if(line.startsWith("K:"))inBody=true;
-  }else body.push(line.replace(/^%%vskip/,"% vskip"))}   // the library cannot break lines around it
+  }else body.push(line.replace(/^%%vskip/,"% vskip").replace(/^Q:\s*([^%]*?)\s*(%.*)?$/,"[Q:$1]"))}   // the library cannot break lines around it
  if(!inBody)throw new Error(T("The K: (key) line is missing."));
  s.title=s.title||T("Untitled");s.artist=s.artist||s.composer||T("Unknown");
  // Without L: the ABC standard says 1/16 for meters below 3/4, otherwise 1/8
@@ -43,22 +43,27 @@ function readBars(abc){
  const tune=ABCJS.parseOnly(abc)[0],bars=[];
  const SEMI=[0,2,4,5,7,9,11],ACC={sharp:1,flat:-1,natural:0,dblsharp:2,dblflat:-2};
  const mod=(x,n)=>((x%n)+n)%n;
- let key={},acc={},tied=null,cur=[],depth=0,fac=1,repeat=false,ending=0;
+ let key={},acc={},tied=null,cur=[],depth=0,fac=1,repeat=false,ending=0,mt={},tq=null;
+ // meter and tempo may change on the way
+ const meterOf=m=>{const v=m.type==="common_time"?{num:4,den:4}:m.type==="cut_time"?{num:2,den:2}:m.value?.[0];if(v?.den)mt={sig:v.num+"/"+v.den,meter:v.num*4/v.den}};
  const keyOf=k=>{const o={};for(const a of k.accidentals||[])o["cdefgab".indexOf(a.note.toLowerCase())]=ACC[a.acc];return o};
  const midi=(step,a)=>60+12*Math.floor(step/7)+SEMI[mod(step,7)]+a;
  const close=(endRepeat)=>{if(cur.length){cur.startRepeat=repeat;cur.endRepeat=endRepeat;cur.ending=ending;bars.push(cur);cur=[];repeat=false}
   else if(endRepeat&&bars.length)bars[bars.length-1].endRepeat=true};
  for(const line of tune.lines)for(const st of (line.staff||[]).slice(0,1)){
   if(st.key)key=keyOf(st.key);
+  if(st.meter)meterOf(st.meter);
   for(const e of st.voices[0]){
    if(e.el_type=="key"){key=keyOf(e);continue}
+   if(e.el_type=="meter"){meterOf(e);continue}
+   if(e.el_type=="tempo"){if(e.bpm&&e.duration)tq=e.duration[0]*4*e.bpm;continue}
    if(e.el_type=="bar"){const right=e.type=="bar_right_repeat"||e.type=="bar_dbl_repeat";close(right);acc={};
     if(e.type=="bar_left_repeat"||e.type=="bar_dbl_repeat")repeat=true;
     if(e.startEnding)ending=endings(e.startEnding);else if(e.endEnding||right)ending=0;continue}
    if(e.el_type!="note"||e.rest?.type=="spacer")continue;
    if(e.startTriplet)fac=e.tripletMultiplier;
    const p=e.pitches&&e.pitches.reduce((a,b)=>b.pitch>a.pitch?b:a);   // in a chord the top note counts, in whatever order it is written
-   const n={d:e.duration*4*fac,midi:null,up:null,lo:null,tie:false,slur:false,trill:(e.decoration||[]).some(d=>d=="trill"||d=="trillh")};
+   const n={...mt,q:tq,d:e.duration*4*fac,midi:null,up:null,lo:null,tie:false,slur:false,trill:(e.decoration||[]).some(d=>d=="trill"||d=="trillh")};
    // Further ornaments: mordent (down), upper mordent (up), turn, slide, vibrato, staccato, fermata, grace note
    const deco=e.decoration||[],has=(...x)=>x.some(y=>deco.includes(y));
    n.orn=has("mordent","lowermordent")?"mordent":has("uppermordent","pralltriller")?"prall":has("turn")?"turn":null;
@@ -82,9 +87,9 @@ function readBars(abc){
  return{bars,warnings:(tune.warnings||[]).map(w=>w.replace(/<[^>]+>/g,""))}}
 
 // Indexes of bars with a wrong length (pickup and last bar excluded). A bar split by a repeat sign is fine.
-function wrongBars(bars,meter){const len=b=>b.reduce((s,n)=>s+n.d,0),full=x=>Math.abs(x-meter)<.01;
- const split=i=>i>=0&&i+1<bars.length&&bars[i].endRepeat&&full(len(bars[i])+len(bars[i+1]));
- return bars.map((b,i)=>i).filter(i=>i>0&&i<bars.length-1&&!full(len(bars[i]))&&!split(i)&&!split(i-1))}
+function wrongBars(bars,meter){const len=b=>b.reduce((s,n)=>s+n.d,0),full=(x,i)=>Math.abs(x-(bars[i][0].meter||meter))<.01;
+ const split=i=>i>=0&&i+1<bars.length&&bars[i].endRepeat&&full(len(bars[i])+len(bars[i+1]),i);
+ return bars.map((b,i)=>i).filter(i=>i>0&&i<bars.length-1&&!full(len(bars[i]),i)&&!split(i)&&!split(i-1))}
 // Numbers of the bars as on printed music: a pickup does not count (with first = 1 it is 0), a bar split by a repeat sign counts once
 const barSum=b=>b.reduce((s,n)=>s+n.d,0);
 const splitBar=(bars,i,meter)=>i>0&&!!(bars[i-1].endRepeat||bars[i].startRepeat)&&barSum(bars[i-1])<meter-.01&&Math.abs(barSum(bars[i-1])+barSum(bars[i])-meter)<.01;

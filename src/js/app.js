@@ -252,14 +252,15 @@ const leadsOn=(list,j)=>!!(list[j].slur&&list[j+1]&&list[j+1].midi!==null);
 const holdOf=n=>n.fermata?n.d*.75:0;
 const swing=p=>{const beat=60/+$("bpm").value;if(!cur.swing)return p*beat;const w=Math.floor(p),f=p-w;return(w+(f<=.5?f*4/3:2/3+(f-.5)*2/3))*beat};
 // Does a short bar lead into the next one? The pickup of the piece or of a part does, the last bar of a part does not
-const leadsIn=(k,len)=>!cur.free&&len<cur.meter-.01&&(k===0?bars.length>1:splitBar(bars,k,cur.meter)||len<=cur.meter/2&&!bars[k].endRepeat&&!!bars[k+1]&&!bars[k+1].startRepeat);
+const leadsIn=(k,len,m=meterAt(bars[k][0]))=>!cur.free&&len<m-.01&&(k===0?bars.length>1:splitBar(bars,k,m)||len<=m/2&&!bars[k].endRepeat&&!!bars[k+1]&&!bars[k+1].startRepeat);
 // Beat of a note within its bar (a pickup counts from the end)
-const offset=i=>{const n=flat[i],b=bars[n.bar];const len=barLen(b);return (leadsIn(n.bar,len)?cur.meter-len:0)+b.slice(0,b.indexOf(n)).reduce((s,x)=>s+x.d,0)};
+const offset=i=>{const n=flat[i],b=bars[n.bar];const len=barLen(b);return (leadsIn(n.bar,len)?meterAt(n)-len:0)+b.slice(0,b.indexOf(n)).reduce((s,x)=>s+x.d,0)};
 /* Every sound that exists costs computing power, also one that is not due yet: a long piece would keep a phone busy
    with hundreds of them. So they are made shortly before; all at once only when the page goes to the background,
    where timers may stop. */
 // What the metronome clicks, in quarter notes: three eighths in 6/8, 9/8 and 12/8, single eighths in 3/8, 5/8 and 7/8
-const clickUnit=()=>{const m=/^(\d+)\/(\d+)/.exec(cur.sig||"");if(!m||m[2]<8)return 1;const u=4/m[2];return m[1]%3===0&&m[1]>3?3*u:cur.meter%1?u:1};
+const meterAt=n=>n?.meter||cur.meter,stretch=n=>n?.q?(cur.written||cur.tempo)/n.q:1;
+const clickUnit=n=>{const m=/^(\d+)\/(\d+)/.exec((n?.meter?n.sig:cur.sig)||"");if(!m||m[2]<8)return 1;const u=4/m[2];return m[1]%3===0&&m[1]>3?3*u:meterAt(n)%1?u:1};
 let due=[];const SOON=12;
 function makeDue(until=ctx.currentTime+SOON){if(!due.length)return;const now=due.filter(x=>x[0]<until);if(!now.length)return;due=due.filter(x=>x[0]>=until);for(const x of now)x[1]()}
 document.addEventListener("visibilitychange",()=>{if(document.hidden&&playing){makeDue(Infinity);nextRound()}});
@@ -268,15 +269,15 @@ function nextRound(){if($("loop").checked&&ctx.currentTime>endT-(document.hidden
 function schedule(t0,from,countIn){
  const click=(...a)=>due.push([a[1],()=>tone(...a)]);
  const beat=60/+$("bpm").value,metro=$("metro").checked,mult=2**((+$("oct").value-12+trans)/12);
- const list=seq().slice(from),off=offset(list[0]);let p=countIn?cur.meter+off:off%1;const origin=t0-swing(p);
- const unit=clickUnit(),per=cur.free?1e9:Math.round(cur.meter/unit)||1;   // clicks in a bar
- if(countIn)for(let i=0;i*unit<p-1e-6;i++)click(i%per?1200:1800,origin+i*unit*beat,.04,.25);
+ const list=seq().slice(from),off=offset(list[0]),n0=flat[list[0]],r0=stretch(n0);let p=countIn?meterAt(n0)+off:off%1;const origin=t0-swing(p);
+ const beats=n=>{const unit=clickUnit(n);return[unit,cur.free?1e9:Math.round(meterAt(n)/unit)||1]};   // beat and clicks in a bar
+ if(countIn){const[unit,per]=beats(n0);for(let i=0;i*unit<p-1e-6;i++)click(i%per?1200:1800,t0-(swing(p)-swing(i*unit))*r0,.04,.25)}
  const ns=list.map(i=>flat[i]),sing=singer(x=>440*2**((x+12-69)/12)*mult,$("trills").checked,(parts,t)=>due.push([t,()=>breath(parts,t)]));let shift=0;   // time gained by fermatas
- for(let i=0;i<ns.length;i++){const n=ns[i];const s=origin+shift+swing(p),e=origin+shift+swing(p+n.d)+holdOf(n)*beat;events.push({el:n.el,s,e,pos:from+i,m:n.midi===null?null:n.midi+trans});
-  if(metro&&n.d<=256){const o=offset(list[i]);for(let k=Math.ceil(o/unit-1e-6);k*unit<o+n.d-1e-6;k++)click(k%per?1200:1800,origin+shift+swing(p+k*unit-o),.04,.18)}
+ for(let i=0;i<ns.length;i++){const n=ns[i],r=stretch(n);const s=origin+shift+swing(p),e=s+(swing(p+n.d)-swing(p)+holdOf(n)*beat)*r;events.push({el:n.el,s,e,pos:from+i,m:n.midi===null?null:n.midi+trans});
+  if(metro&&n.d<=256){const o=offset(list[i]),[unit,per]=beats(n);for(let k=Math.ceil(o/unit-1e-6);k*unit<o+n.d-1e-6;k++)click(k%per?1200:1800,s+(swing(p+k*unit-o)-swing(p))*r,.04,.18)}
   if(n.midi!==null&&!tiedTo(ns[i-1],n)){let d=n.d,h=holdOf(n),j=i;while(tiedTo(ns[j],ns[j+1])){d+=ns[++j].d;h+=holdOf(ns[j])}
-   const on=leadsOn(ns,j);sing(n,s,swing(p+d)-swing(p)+h*beat-(on?0:.02),on)}
-  shift+=holdOf(n)*beat;p+=n.d}
+   const on=leadsOn(ns,j);sing(n,s,(swing(p+d)-swing(p)+h*beat)*r-(on?0:.02),on)}
+  shift+=(swing(p+n.d)-swing(p))*(r-1)+holdOf(n)*beat*r;p+=n.d}
  makeDue(document.hidden?Infinity:undefined);
  return origin+shift+swing(p)}
 // Keep a note in sight: in the middle of what the bars at the top and bottom leave free
@@ -285,7 +286,7 @@ function inSight(el){const top=Math.max(0,$("transport").getBoundingClientRect()
  if(r.top<top+20||end>low-(grip?4:Math.min(40,(low-top)/6)))scrollBy({top:end-r.top>low-top-24?r.top-top-12:(r.top+end-top-low)/2,behavior:calm()})}
 function start(countIn=$("cnt").checked){if(!flat.length)return;if(wm)waitStop();stop();noteBox(null);audio();
  master=ctx.createGain();master.connect(output());playing=true;awake();setBtn($("play"),"pause");
- const lead=countIn?swing(cur.meter+offset(curNote())):0;
+ const n0=flat[curNote()],lead=countIn?swing(meterAt(n0)+offset(curNote()))*stretch(n0):0;
  endT=schedule(ctx.currentTime+.1+lead,pos,countIn);
  timer=setInterval(()=>{makeDue();nextRound();if(!$("loop").checked&&ctx.currentTime>endT){const room=master;master=null;stop();setTimeout(()=>room.disconnect(),1500);pos=0;mark()}},50);
  let last=null;(function draw(){const t=ctx.currentTime;while(events.length&&events[0].e<t)events.shift();

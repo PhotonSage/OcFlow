@@ -47,6 +47,7 @@ The version number lives in `VERSION`.
 - Editor: a whole tune pasted into the notes fills title, key and meter, and “Undo” brings everything back
 - Songs without a meter (chant, free rhythm): no wrong bars, no beat accents, note lengths are not judged; “free” can be chosen in the editor
 - Backup: songs that come with OcFlow no longer come back as older copies of your own; damaged browser storage gives back every song that is still whole
+- Tempo and meter changes inside a piece count for playback, metronome and the bar check in the editor, and the tempo stands above the bar where it changes
 - Metronome: even clicks in 3/8, 5/8, 7/8 and 9/8, the accent is on every bar line, also after a long pickup
 - Bar numbers as in printed music: the pickup is not counted, so “bar 13” in a practice tip is bar 13 on the sheet
 - Play in: note lengths follow your own tempo, a new line every four bars, an open bar is continued, the cursor stays where you write
