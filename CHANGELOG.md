@@ -47,6 +47,13 @@ The version number lives in `VERSION`.
 - Chords: the top note counts in whatever order the chord is written
 - Ornaments are added to the right note in tunes with spacers; opening a song folder or saving another song asks before ornaments you have not kept are lost
 - Editor: a tempo typed there counts, not the one the slider was left at; a tempo in words stays
+- Follow mode: works in rooms with a long echo, is not moved on by soft music or a second player in the background, finds you sooner after missed notes, and says so when the microphone delivers no sound
+- Follow mode: the space bar no longer ends it by mistake; very high ocarinas are no longer heard an octave too low
+- Printing with Ctrl+P: the sheet starts on the first page, no staff is cut at a page break, marks of a run stay off the paper
+- Phone: two fingers zoom the sheet; held sideways, the library shows more than one row of songs
+- Long titles break instead of widening the page; browser shortcuts such as Alt+arrow work again; switches are visible in high contrast mode; less movement if your system asks for it
+- Editor: a whole tune pasted into the notes fills title, key and meter; songs without a meter are no longer reported as wrong
+- 8-hole ocarina: tells you when a fingering set by hand is another note
 - Backup: songs that come with OcFlow no longer come back as older copies of your own; damaged browser storage gives back every song that is still whole
 - Metronome: even clicks in 3/8, 5/8, 7/8 and 9/8, the accent is on every bar line, also after a long pickup
 - Bar numbers as in printed music: the pickup is not counted, so “bar 13” in a practice tip is bar 13 on the sheet

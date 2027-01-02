@@ -54,7 +54,7 @@ function ownValid(e){const grip=c=>typeof c==="string"&&/^a?b?c?d?e?f?s?t?$/.tes
   Object.entries(e.pick).every(([m,c])=>note(m)&&grip(c))&&!!Object.assign(e,{oct:ownOct(e.meas),cal:ownCal(e.meas,e.pick)})}   // always derived, never read
 // Always with decimals, so that it differs from the fixed instruments
 const ownOct=meas=>tuning(meas).toFixed(2);
-const ownCal=(meas,pick)=>Object.fromEntries(Object.entries(ownGrips(meas,pick)).filter(([,r])=>r.sure).map(([m,r])=>[m,Math.round(r.off*100)/100]));
+const ownCal=(meas,pick)=>Object.fromEntries(Object.entries(ownGrips(meas,pick)).filter(([,r])=>r.sure&&!(r.own&&Math.abs(r.off)>.6)).map(([m,r])=>[m,Math.round(r.off*100)/100]));   // a fingering set by hand that is another note says nothing about this one
 function ownText(e){const r=Object.values(ownCover(e)),k=r.filter(c=>c.includes("?")).length,low=e.meas[FULL8];
  return T(k?"{a} to {b}: {n} notes, {k} of them only calculated (?).":"{a} to {b}: {n} notes.",{a:soundName(low),b:soundName(+e.oct+Math.max(...Object.keys(ownCover(e)))),n:r.length,k})}
 
@@ -132,7 +132,8 @@ function msResult(){tm.result=true;tm.ask=ms.ask;tm.why="";const rows=ownGrips(m
   if(m>60)for(const h of d.querySelectorAll("circle"))h.addEventListener("click",()=>msPick(m,toggled(c,h.dataset.h)));
   return d}));
  calInfo()}
-function msPick(m,c){ms.note="";if(c===undefined)delete ms.pick[m];else ms.pick[m]=c;if(!ms.ask)msSave(false);msResult()}
+function msPick(m,c){ms.note="";if(c===undefined)delete ms.pick[m];else{ms.pick[m]=c;
+  const x=ms.meas[c]===undefined?m:ms.meas[c]-tuning(ms.meas);if(Math.abs(x-m)>.6)ms.note=T("With these holes {a} sounds like {b}.",{a:nname(+m),b:nname(Math.round(x))})}if(!ms.ask)msSave(false);msResult()}
 function msStart(plan){msPlan=plan;tunerStart()}
 function msDecide(fresh){msSave(fresh);msResult()}
 $("t_more").onclick=()=>msStart({round:"notes",queue:[],total:Object.values(ownGrips(ms.meas,ms.pick)).filter(r=>!r.sure).length});

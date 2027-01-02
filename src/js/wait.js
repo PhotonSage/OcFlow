@@ -75,7 +75,7 @@ function waitShow(msg,cls){const n=waitNote(),m=n.midi+trans,c=COVER[m];wm.shown
  $("w_note").textContent=nname(m);$("waitbar").style.setProperty("--done",Math.round(100*pos/seq().length)+"%");$("w_msg").textContent=msg||(c===undefined?T("Your ocarina has no fingering for this note. Skip it or change the key."):T("Play this note."));$("waitbar").dataset.cls=cls||""}
 function waitArm(){Object.assign(wm,{held:0,wrong:null,wrongFor:0,missed:false,stale:true,strays:0,rep:false,gapAt:null})}
 function waitBegin(){const p=waitFrom(pos);pos=p<0?waitFrom(0):p;if(pos<0){pos=0;return waitStop()}
- wm={close:wm?.close,grace:0,on:false,quiet:0,paused:false,t:0,done:0,first:0,joined:0,hard:{},heard:[],devs:[],counted:false,tone:null,toneFor:0,toneN:0,strays:0,prev:null,again:false,level:0,last:null,peak:0,gap:null,mute:0,cur:null,beats:[],rated:0,inTime:0,off:new Map()};durClear();$("w_tempo").textContent="";waitArm();waitShow()}
+ wm={close:wm?.close,grace:0,on:false,quiet:0,paused:false,t:0,done:0,first:0,joined:0,hard:{},heard:[],louds:[],loudAt:0,sound:false,told:false,devs:[],counted:false,tone:null,toneFor:0,toneN:0,strays:0,prev:null,again:false,level:0,last:null,peak:0,gap:null,mute:0,cur:null,beats:[],rated:0,inTime:0,off:new Map()};durClear();$("w_tempo").textContent="";waitArm();waitShow()}
 function waitAdvance(skipped,msg){const n=waitNote(),i=seq()[pos],onset=wm.t-wm.held;
  if(skipped){wm.cur?.g.remove();wm.cur=wm.last=null;wm.grace=0}
  else{durClose(onset,!wm.missed&&wm.cur?.next===i);
@@ -85,7 +85,7 @@ function waitAdvance(skipped,msg){const n=waitNote(),i=seq()[pos],onset=wm.t-wm.
   // A new attack is measured against this note alone: the break before it, or a louder note before it, must not
   // make a soft note pass as two (the end of a part and its repeat often share the same note)
   wm.gap=null;wm.peak=wm.level;
-  const s=seq();{const q=waitFrom(pos+1);c.next=s[q<0&&$("loop").checked?waitFrom(0):q]}wm.done++;if(!wm.missed)wm.first++}
+  const s=seq();{const q=waitFrom(pos+1);c.next=s[q<0&&$("loop").checked?waitFrom(0):q]}wm.done++;wm.louds=[...wm.louds,wm.peak].slice(-8);wm.loudAt=wm.t;if(!wm.missed)wm.first++}
  if(!skipped&&wm.paused&&++wm.since>6)wm.paused=false;   // back in the flow
  wm.prev=n.midi+trans;
  let next=waitFrom(pos+1);
@@ -130,7 +130,8 @@ function wentBack(){const n=wm.after;if(wm.pausedAt<0||n<4||n>HEARD-1)return fal
  if(a===undefined)return false;
  if(top){Object.assign(wm,{done:n-1,first:n-1,hard:{},joined:0,rated:0,inTime:0});wm.off.clear()}
  unmiss();wm.pausedAt=-1;pos=all[a+n-1].p;waitAdvance(true,T("Going back with you."));return true}
-function waitTrack(x,dt){x-=drift();
+function waitTrack(x,dt){x-=drift();if(x<55.5||x>HI+2)return;   // two notes ringing together in a church give tones no ocarina has
+
  if(wm.tone===null||Math.abs(x-wm.tone)>.5)Object.assign(wm,{tone:x,toneFor:0,toneN:0,counted:false});
  wm.toneFor+=dt;wm.toneN++;if(ornTone(x))return;wm.tone+=(x-wm.tone)/Math.min(wm.toneN,8);const m=wm.tone,due=waitNote().midi+trans;
  // The same note is due again, but the next one sounds already: its attack was missed, or it was too short
@@ -141,8 +142,9 @@ function waitTrack(x,dt){x-=drift();
  if(wm.heard.length&&Math.abs(wm.heard.at(-1)-m)<=NEAR){wm.heard[wm.heard.length-1]=m;if(wm.counted)return;wm.after||=1}
  else{wm.heard=[...wm.heard,m].slice(-HEARD);wm.after++;if(wm.strays||wm.prev===null||Math.abs(m-wm.prev)>NEAR)wm.strays++}
  wm.counted=true;if(wm.paused&&wentBack())return;if(wm.strays<2||Math.abs(m-due)<=NEAR)return;
- const notes=merged(pos-AHEAD,pos+AHEAD),here=notes.findLastIndex(x=>x.p<=pos),s=seq(),lastNote=$("loop").checked?-1:merged(pos,s.length).at(-1).p;let best=null;
- const ahead=()=>{best=null;for(let k=here+1;k<notes.length;k++){const{score,tail}=align(notes,k),more=Math.floor((k-here)/4),end=notes[k].p===lastNote;   // in the last bar no third tone may follow
+ const lost=Math.max(0,wm.strays-3),notes=merged(pos-AHEAD,pos+AHEAD+lost),here=notes.findLastIndex(x=>x.p<=pos),s=seq(),lastNote=$("loop").checked?-1:merged(pos,s.length).at(-1).p;let best=null;
+ // (the longer the player has been lost, the further on they may be: the jump counts from there)
+ const ahead=()=>{best=null;for(let k=here+1;k<notes.length;k++){const{score,tail}=align(notes,k),more=Math.floor(Math.max(0,k-here-lost)/4),end=notes[k].p===lastNote;   // in the last bar no third tone may follow
   if((tail>=3+more||tail>=2&&(end||k-here<=2&&score>=4+more))&&score>(best?.score||0))best={p:notes[k].p,score,tail}}};
  ahead();
  // After a pause the player may have gone back: unless the tones go on across it, only those after it count
@@ -155,7 +157,13 @@ function waitTrack(x,dt){x-=drift();
   for(let k=0;k<all.length;k++){const tail=tailAt(all,k);if(k<=now)behind=Math.max(behind,tail);else if(tail>=FAR&&tail>behind){best={p:all[k].p,score:tail};break}}}
  if(best){unmiss();if(best.p>=s.length)durSummary();pos=best.p%s.length;waitAdvance(true,T("Caught up with you."))}}
 // f = detected frequency or null, level = loudness of the window, dt = seconds, dip = quietest moment since the last call
-function waitStep(f,level,dt,dip=level){if(!wm)return;const run=wm,x=f?fingered(f,+$("oct").value):null;
+function waitStep(f,level,dt,dip=level){if(!wm)return;
+ // the microphone delivers nothing at all: say so, as the tuner does. Once there was a sound, silence is only a rest
+ if(!wm.sound){wm.sound=level>.003;if(wm.sound){if(wm.told)waitShow()}else if(wm.t>4&&!wm.told){wm.told=true;$("w_msg").textContent=T("Hardly any sound is arriving. Check the microphone and its input volume.")}}
+ // Much softer than the notes counted so far: somebody else, or the television. After a while without a note that
+ // counts softer ones are heard again, in case the player has moved away from the microphone
+ if(f&&wm.louds.length>2&&level<.07*median(wm.louds)*2**((wm.loudAt-wm.t)/6))f=null;
+ const run=wm,x=f?fingered(f,+$("oct").value):null;
  // moved to another note while blowing: that tone belongs to the old place until it ends
  if(wm.ring!=null){if(f&&Math.abs(x-wm.ring)<.6){wm.t+=dt;wm.ringPeak=Math.max(level,wm.ringPeak*.98);
    if(dip<wm.ringPeak*.45)wm.ringEnd??=wm.t;if(level<wm.ringPeak*.6)wm.ringLow=true;

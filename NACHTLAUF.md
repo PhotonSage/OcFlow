@@ -16,12 +16,17 @@ Roles: inventor writes cases, testers run them, lead reproduces, fixes, adds per
 - Songs without notes, damaged settings, wrong-note label with double sign, name of the play button.
 - Round 1 A: trill/turn ahead, loop seam, rests-only selection, second pass tap, redraw loses summary, key change/jump/double-click/Esc keep follow mode, starting follow mode cancelled by stop(), quiz freeze, typing ends "Play in", 8-hole judged by its own pitch.
 
+- Round 2 C/D and round 3 F/G/H: breath pauses, going back after a pause, trills held long, ringing tone after a jump; metronome accents, bar numbers, chords, spacers, damaged storage, backup marks, old encodings, duplicate titles, playing in (tempo, long breaks); reverb, soft background music, silent microphone, octave error above 3400 Hz; Ctrl+P, phone sideways, pinch zoom, long titles, keyboard shortcuts, high contrast, pasted tunes, no meter.
+
 ## Ideas / taste (for Benni)
-- Follow mode could follow back to the start when the player starts over (today: button).
+- Backup file without favourites, tempo and key: include them, or say so?
+- Library "Nothing found": a button that clears the filters. Tempo slider ends at 140 (Swallowtail is written faster).
+- "Back to the original" (ornaments) returns to the old key and tempo. Colours below the contrast rule (white on orange 2.4, white on blue in dark mode 3.2).
+- PageUp/PageDown for page-turning pedals; a left-handed view of the fingerings; selecting a passage by keyboard.
 
 - Renaming a browser song leaves the old copy: wanted?
 - Small tap targets on the phone (24 to 30 px), landscape phone: note keys of the editor and "Start microphone" in calibration below the edge, white on orange only 2.4:1, search placeholder cut off.
-- Starting over from the top while in the middle: wait (today) or go back?
+- New behaviour to judge: after a pause of more than 5 s follow mode goes back with the player who starts an earlier phrase again.
 
 ## Open
 - Known limit: very strong waver (dips under 40 %) on long notes counts as a new attack (A7).
@@ -38,6 +43,4 @@ Roles: inventor writes cases, testers run them, lead reproduces, fixes, adds per
 Sound switchable (Instrument: clear, soft, wide), performance.
 
 ## Next
-Running since 01:27: tester-c and tester-d (cases-2.md), they append to dist/night/result-c.md and result-d.md. Fixed already from reading: holes change asks for calibration (C1), room of the last note not cut off (C2), paused flag resets (C3).
-From 4:00 (Benni's wish): helpers on Sonnet for playing test cases, layout and phone checks, song checks, simple fixes; Opus for pitch detection, follow mode logic, writing cases and independent checks of findings.
-Then fix findings, tests (dist/night/ptest.py), commit; round 3 with other roles. Before 7:00 the morning overview (found, fixed, open, what Benni must test, PowerShell start command).
+Round 4: cases-4.md (bundles I follow mode, J user journeys). Then the morning overview.

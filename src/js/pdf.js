@@ -141,3 +141,13 @@ function sheetPdf(){const[lines,width]=withPaperSheet(svg=>[pdfLines(svg),svg.vi
  if(pdf.pages.length>1)for(const fit of[.95,.9,.85]){const p=pdfPages(lines,width,fit);if(p.pages.length<pdf.pages.length){pdf=p;break}}
  return pdf.blob($("title").textContent)}
 $("pdf").onclick=async()=>{const name=fileName($("title").textContent).replace(/abc$/,"pdf");download(name,await sheetPdf())};
+
+/* Ctrl+P: the same paper sheet, every staff line as a picture of its own, so that no page break cuts through one and the
+   marks of a run are not printed. */
+addEventListener("beforeprint",()=>{document.getElementById("printsheet")?.remove();const box=document.createElement("div");box.id="printsheet";
+ try{withPaperSheet(svg=>{const lines=pdfLines(svg),w=svg.viewBox.baseVal.width,all=svgEl("g",{id:"printed"}),store=svgEl("svg",{width:0,height:0,class:svg.getAttribute("class")||""});
+   svg.querySelectorAll("#cursor,.hit").forEach(e=>e.remove());all.append(...svg.childNodes);store.appendChild(all);box.appendChild(store);
+   for(const l of lines){const h=l.bottom-l.top+8,s=svgEl("svg",{viewBox:`0 ${l.top-4} ${w} ${h}`,width:"100%"});s.appendChild(svgEl("use",{href:"#printed"}));box.appendChild(s)}})}
+ catch(e){return console.warn(e)}
+ $("score").after(box);document.body.classList.add("printing")});
+addEventListener("afterprint",()=>{document.getElementById("printsheet")?.remove();document.body.classList.remove("printing")});

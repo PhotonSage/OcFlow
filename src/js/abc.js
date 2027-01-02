@@ -32,7 +32,8 @@ function parseSong(text){
  const q=M.match(/^(\d+)\/(\d+)/);if(!L)head.unshift(q&&q[1]/q[2]<.75?"L:1/16":"L:1/8");
  s.abc=["X:1",...head,...body].join("\n").trimEnd()+"\n";
  const f=M=="C"?[4,4]:M=="C|"?[2,2]:(M.match(/^(\d+)\/(\d+)/)||[0,4,4]).slice(1).map(Number);
- s.meter=f[0]*4/f[1];s.sig=f[1]==4?null:M;s.meterText=M=="C"?"4/4":M;
+ s.meter=f[0]*4/f[1];s.sig=f[1]==4?null:M;s.free=!/\d\/\d|^C/.test(M);   // no meter: chant, free rhythm
+ s.meterText=M=="C"?"4/4":M;
  return s}
 
 // Does note b only go on with note a? Judged in playing order: a tie may lead into a second ending, and to another pitch it is none

@@ -687,6 +687,23 @@ with sync_playwright() as p:
         unit='1/8';const o=[1,1.06,.94].map(f=>{const r=len(transcribe(play(.5*f,d.map(x=>x*2)),{tempo:60,meter:4,key:'C'})),out=[];for(let i=0;i<r.length;i++){if(r[i].midi===null)continue;let x=r[i].d;while(r[i].tie)x+=r[++i].d;out.push(x*2)}return out.slice(0,-1).join()===d.map(x=>x*2).slice(0,-1).join()});
         rec={notes:play(2/3,[1,1,1]),base:'C2 D2 E2 F2 | G2 A2'};openEditor(null);const x=recText();rec.base='C2 D2 E2 F2';const y=recText();rec=null;$('editor').close();return[...o,x,y]}""")
     check("playing in: note lengths follow the player's tempo, an open bar is continued", r[:3] == [True] * 3 and "G2 A2 C2 ^C2 |" in r[3] and "F2 |\n" in r[4])
+    r = n2.evaluate("""()=>{const o=[];const go=(body,rt)=>{S(body,'4/4',90);follow();hold(null,.3)};
+        go('C D E F | G A B c |]');for(const m of[60,62,64,65])pipe(m,.5);const at=pos;for(const m of[67,69,71])for(let t=0;t<.5;t+=.034)waitStep(440*2**((m-57)/12),t<.44?.004:0,.034,.004);o.push(pos===at);pipe(67,.5);o.push(pos===at+1);waitStop();
+        go('C D E F | G A B c |]');hold(null,5);o.push(/^Hardly/.test($('w_msg').textContent));pipe(60,.5);hold(null,.1);o.push(!/^Hardly/.test($('w_msg').textContent));hold(null,6);o.push(!/^Hardly/.test($('w_msg').textContent));waitStop();
+        const x=Float32Array.from({length:4096},(_,i)=>.2*Math.sin(2*Math.PI*3839*i/48000));o.push(Math.abs(detectPitch(x,48000)-3839)<20);return o}""")
+    check("follow mode: somebody else's soft melody does not move it, a silent microphone is named, very high notes", r == [True] * 6)
+    r = n2.evaluate("""()=>{const o=[];S('C D E F G A|c d e|c B A G F E D C|]','none');const t=cur.abc;o.push([nr(0),nr(1),nr(2)].join(),problems(cur,readBars(t)).length);
+        addSongs('X:1\\nT:'+'Donau'.repeat(24)+'\\nM:4/4\\nL:1/4\\nK:C\\nCDEF|]\\n');loadSong(SONGS.length-1);o.push(document.documentElement.scrollWidth<=innerWidth);
+        openEditor(null);$('f_title').value='My jig';$('f_body').value='X:1\\nT:Other\\nM:6/8\\nL:1/8\\nK:G\\nGAB cBA|]\\n\\nX:2\\nT:Two\\nK:C\\nC|]\\n';preview();
+        o.push($('f_title').value,$('f_body').value.trim(),$('f_key').value,/2 tunes/.test($('emsg').textContent));clean=editorText();$('editor').close();return o}""")
+    check("no meter: bars as written; long titles break; a pasted tune fills the fields", r == ["1,2,3", 0, True, "My jig", "GAB cBA|]", "G", True])
+    r = n2.evaluate("""()=>{S(Array(24).fill('C D E F').join('|')+'|]');follow();hold(61,.5);const lines=document.querySelectorAll('#score .abcjs-staff-wrapper').length;dispatchEvent(new Event('beforeprint'));const box=$('printsheet'),n=box.querySelectorAll('svg[viewBox]').length;
+        const o=[n>1,n>=lines/2,box.querySelector('.now,.wrong,.miss,.dur,.hit,#cursor')===null,!!wm];dispatchEvent(new Event('afterprint'));o.push(!$('printsheet'),$('score').querySelector('svg')!==null);return o}""")
+    check("Ctrl+P: one picture per staff line, without the marks of the run, which goes on", r == [True] * 6)
+    n2.evaluate("document.activeElement.blur()"); n2.keyboard.press("Space"); r = [n2.evaluate("[!!wm,playing]")]; n2.evaluate("waitStop();jump(3)"); n2.keyboard.press("Alt+ArrowLeft"); r.append(n2.evaluate("pos"))
+    check("keys: Space does not end follow mode, Alt+arrow is left to the browser", r == [[True, False], 3])
+    r = n2.evaluate("""()=>{const meas={[FULL8]:60,bcdefst:62,cdefst:64};const a=ownCal(meas,{}),b=ownCal(meas,{69:FULL8});return['69'in b,Object.keys(a).every(k=>a[k]===b[k])]}""")
+    check("8 holes: a fingering set to another note leaves the calibration alone", r == [False, True])
     r = n2.evaluate("""()=>{const o=[];S('C D E F | G2 A2 | c d e c | G4 |]');follow();hold(null,.2);for(const m of[60,62,64,65,67])pipe(m,.5);hold(null,2);for(const m of[60,62,64,65])pipe(m,.5);o.push(pos);
         for(const m of[67,69])pipe(m,1);o.push(pos);hold(72,.2);$('w_back').onclick();hold(72,.4);o.push(pos,wm.missed);waitStop();
         S('C D E F | C D E F | G A B c |]');follow();hold(null,.2);for(const m of[60,62,64,65])pipe(m,.5);hold(null,2);for(const m of[60,62,64,65])pipe(m,.5);o.push(pos);hold(67,.3);waitStop();

@@ -14,7 +14,7 @@ CHECK = r"""text=>{const out=[];
  for(const tune of splitTunes(text)){const s=parseSong(tune),r=readBars(s.abc),say=m=>out.push(s.title+": "+m);
   r.warnings.forEach(w=>say("ABC warning: "+w));
   if(!r.bars.some(b=>b.some(n=>n.midi!==null))){say("no notes");continue}
-  wrongBars(r.bars,s.meter).forEach(i=>say("wrong length in bar "+barNumbers(r.bars,s.meter,s.firstBar)[i]));
+  (s.free?[]:wrongBars(r.bars,s.meter)).forEach(i=>say("wrong length in bar "+barNumbers(r.bars,s.meter,s.firstBar)[i]));
   const high=r.bars.flat().filter(n=>n.midi!==null&&(n.midi<57||n.midi>79)).length;
   if(high)say(high+" notes outside the 12-hole ocarina (low A to high G)");
   // lyrics: a w: line must not have more syllables than the music line above it has notes

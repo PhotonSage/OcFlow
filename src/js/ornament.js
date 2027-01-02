@@ -104,7 +104,7 @@ function noteBox(i){const box=$("notebox");if(i===null||!flat[i]||flat[i].midi==
  const name=document.createElement("b"),text=document.createElement("p");name.textContent=nname(n.midi+trans);text.textContent=has.map(k=>howTo(k,n)).join(" ");box.replaceChildren(name,...row,text);
  box.hidden=false;
  // the chosen note stays in sight
- const under=(n.el.closest(".abcjs-staff-wrapper")||n.el).getBoundingClientRect().bottom+12-box.getBoundingClientRect().top;if(under>0)scrollBy({top:under,behavior:"smooth"})}
+ const under=(n.el.closest(".abcjs-staff-wrapper")||n.el).getBoundingClientRect().bottom+12-box.getBoundingClientRect().top;if(under>0)scrollBy({top:under,behavior:calm()})}
 addEventListener("pointerdown",e=>{if(!e.target.closest("#notebox,#score"))noteBox(null)});
 addEventListener("keydown",e=>{if(e.key==="Escape")noteBox(null)});
 $("ornadd").onclick=()=>ornMode(!ornOn);$("orndone").onclick=()=>ornMode(false);

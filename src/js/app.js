@@ -70,7 +70,7 @@ const audioMode=type=>{if(navigator.audioSession)navigator.audioSession.type=typ
 // Call from a tap or click: creates the audio context and wakes it up (iOS also has "interrupted")
 function audio(){audioMode(mics?"play-and-record":"playback");ctx=ctx||new(window.AudioContext||window.webkitAudioContext)();if(ctx.state!=="running")ctx.resume()}
 function output(){if(!outGain){outGain=ctx.createGain();outGain.gain.value=volume();outGain.connect(ctx.destination)}return outGain}
-const nr=i=>!i&&bars.length>1&&barLen(bars[0])<cur.meter-.01?T("pickup"):barNumbers(bars,cur.meter,cur.firstBar)[i];
+const nr=i=>cur.free?i+cur.firstBar:!i&&bars.length>1&&barLen(bars[0])<cur.meter-.01?T("pickup"):barNumbers(bars,cur.meter,cur.firstBar)[i];
 let flat=[],pos=0;
 const barLen=barSum;
 const seq=()=>sel?range(sel[0],sel[1]):order.flatMap(b=>{const s=flat.indexOf(bars[b][0]);return range(s,s+bars[b].length-1)});
@@ -174,13 +174,16 @@ $("fit").onclick=()=>{low=false;let best=0;for(let s=-12;s<=12;s++)if(cost(s)<co
 function mark(){noteBox(null);rects.forEach((r,i)=>r.classList.toggle("sel",!!sel&&i>=sel[0]&&i<=sel[1]));drawCursor()}
 let drag=null;
 const at=e=>{const h=document.elementsFromPoint(e.clientX,e.clientY).find(x=>x.classList.contains("hit"));return h?+h.dataset.i:null};
-$("score").addEventListener("pointerdown",e=>{const knob=e.target.classList.contains("knob"),i=knob?curNote():at(e);if(i===null)return;
+$("score").addEventListener("pointerdown",e=>{if(!e.isPrimary){drag=null;return}   // second finger: zooming
+ const knob=e.target.classList.contains("knob"),i=knob?curNote():at(e);if(i===null)return;
  // A finger may only want to scroll: act once it is clear that it is a tap or a sideways drag
  if(e.pointerType==="touch"&&!knob){drag={mode:"note",from:i,moved:false,was:false,touch:{x:e.clientX,y:e.clientY}};return}
  const was=playing;if(was)stop();
  if(e.shiftKey&&!knob){setSel(curNote(),i);drag={mode:"done",was};return}
  drag={mode:knob?"cursor":"note",from:i,moved:false,was};e.preventDefault()});
-addEventListener("pointermove",e=>{if(!drag||drag.mode=="done")return;const i=at(e);if(i===null)return;
+addEventListener("pointermove",e=>{if(!drag||drag.mode=="done"||!e.isPrimary)return;let i=at(e);
+ // the knob sits above the notes
+ if(drag.mode==="cursor")for(let dy=10;i===null&&dy<=50;dy+=10)i=at({clientX:e.clientX,clientY:e.clientY+dy});if(i===null)return;
  const t=drag.touch;
  if(t){const dx=Math.abs(e.clientX-t.x);if(dx<20||dx<Math.abs(e.clientY-t.y))return;drag.touch=null;drag.was=playing;if(playing)stop()}
  if(drag.mode=="cursor")setCursor(i);else if(i!==drag.from||drag.moved){drag.moved=true;setSel(drag.from,i)}});
@@ -189,7 +192,10 @@ addEventListener("pointerup",()=>{if(!drag)return;if(drag.touch){drag.was=playin
 // The browser took over (scrolling): leave playback alone, or resume it
 addEventListener("pointercancel",()=>{const was=drag&&drag.was;drag=null;if(was)start(false)});
 // While the user scrolls, playback does not pull the page back
-let scrolledAt=-1e9;for(const type of["touchmove","wheel"])addEventListener(type,()=>scrolledAt=performance.now(),{passive:true});
+let scrolledAt=-1e9;
+// Nothing glides for people who asked their system for less movement
+const calm=()=>matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth";
+for(const type of["touchmove","wheel"])addEventListener(type,()=>scrolledAt=performance.now(),{passive:true});
 $("score").addEventListener("dblclick",e=>{const i=at(e);if(i===null)return;const b=flat[i].bar,a=flat.indexOf(bars[b][0]);const was=playing;if(!waitLive())stop();setSel(a,a+bars[b].length-1);pos=0;mark();waitMoved(true);if(was)start(false)});
 function tone(f,t,dur,vol,type){const o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=f;o.type=type||"sine";
  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.02);g.gain.setValueAtTime(vol,t+Math.max(.025,dur-.05));g.gain.linearRampToValueAtTime(0,t+dur);
@@ -246,7 +252,7 @@ const leadsOn=(list,j)=>!!(list[j].slur&&list[j+1]&&list[j+1].midi!==null);
 const holdOf=n=>n.fermata?n.d*.75:0;
 const swing=p=>{const beat=60/+$("bpm").value;if(!cur.swing)return p*beat;const w=Math.floor(p),f=p-w;return(w+(f<=.5?f*4/3:2/3+(f-.5)*2/3))*beat};
 // Does a short bar lead into the next one? The pickup of the piece or of a part does, the last bar of a part does not
-const leadsIn=(k,len)=>len<cur.meter-.01&&(k===0?bars.length>1:splitBar(bars,k,cur.meter)||len<=cur.meter/2&&!bars[k].endRepeat&&!!bars[k+1]&&!bars[k+1].startRepeat);
+const leadsIn=(k,len)=>!cur.free&&len<cur.meter-.01&&(k===0?bars.length>1:splitBar(bars,k,cur.meter)||len<=cur.meter/2&&!bars[k].endRepeat&&!!bars[k+1]&&!bars[k+1].startRepeat);
 // Beat of a note within its bar (a pickup counts from the end)
 const offset=i=>{const n=flat[i],b=bars[n.bar];const len=barLen(b);return (leadsIn(n.bar,len)?cur.meter-len:0)+b.slice(0,b.indexOf(n)).reduce((s,x)=>s+x.d,0)};
 /* Every sound that exists costs computing power, also one that is not due yet: a long piece would keep a phone busy
@@ -267,7 +273,7 @@ function schedule(t0,from,countIn){
  if(countIn)for(let i=0;i*unit<p-1e-6;i++)click(i%per?1200:1800,origin+i*unit*beat,.04,.25);
  const ns=list.map(i=>flat[i]),sing=singer(x=>440*2**((x+12-69)/12)*mult,$("trills").checked,(parts,t)=>due.push([t,()=>breath(parts,t)]));let shift=0;   // time gained by fermatas
  for(let i=0;i<ns.length;i++){const n=ns[i];const s=origin+shift+swing(p),e=origin+shift+swing(p+n.d)+holdOf(n)*beat;events.push({el:n.el,s,e,pos:from+i,m:n.midi===null?null:n.midi+trans});
-  if(metro){const o=offset(list[i]);for(let k=Math.ceil(o/unit-1e-6);k*unit<o+n.d-1e-6;k++)click(k%per?1200:1800,origin+shift+swing(p+k*unit-o),.04,.18)}
+  if(metro&&n.d<=256){const o=offset(list[i]);for(let k=Math.ceil(o/unit-1e-6);k*unit<o+n.d-1e-6;k++)click(k%per?1200:1800,origin+shift+swing(p+k*unit-o),.04,.18)}
   if(n.midi!==null&&!tiedTo(ns[i-1],n)){let d=n.d,h=holdOf(n),j=i;while(tiedTo(ns[j],ns[j+1])){d+=ns[++j].d;h+=holdOf(ns[j])}
    const on=leadsOn(ns,j);sing(n,s,swing(p+d)-swing(p)+h*beat-(on?0:.02),on)}
   shift+=holdOf(n)*beat;p+=n.d}
@@ -275,7 +281,7 @@ function schedule(t0,from,countIn){
  return origin+shift+swing(p)}
 // Keep a note in sight: in the middle of what the bars at the top and bottom leave free
 function inSight(el){const r=el.getBoundingClientRect(),top=$("transport").getBoundingClientRect().bottom,low=innerHeight-$("bottom").offsetHeight;
- if(r.top<top+20||r.bottom>low-Math.min(40,(low-top)/6))scrollBy({top:(r.top+r.bottom-Math.max(0,top)-low)/2,behavior:"smooth"})}
+ if(r.top<top+20||r.bottom>low-Math.min(40,(low-top)/6))scrollBy({top:(r.top+r.bottom-Math.max(0,top)-low)/2,behavior:calm()})}
 function start(countIn=$("cnt").checked){if(!flat.length)return;if(wm)waitStop();stop();noteBox(null);audio();
  master=ctx.createGain();master.connect(output());playing=true;awake();setBtn($("play"),"pause");
  const lead=countIn?swing(cur.meter+offset(curNote())):0;
@@ -304,12 +310,13 @@ for(const id of["bv","pbv"]){const el=$(id);
   tempoLabel()})}
 $("bpm").onchange=$("oct").onchange=$("sound").onchange=$("trills").onchange=$("metro").onchange=()=>playing&&start();
 addEventListener("keydown",e=>{// Open dialogs and input fields keep their keys
+ if(e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;   // those belong to the browser
  if(document.querySelector("dialog[open]")||e.target.tagName==="TEXTAREA"||(e.target.tagName==="INPUT"&&!["range","checkbox"].includes(e.target.type)))return;
  if(e.target.type==="range"&&e.code!="Space")return;   // a slider keeps its arrow keys
  if(e.target.tagName==="SELECT"&&e.code!="Space")return;
  // If a button has keyboard focus, the space bar triggers that button
  if(e.code==="Space"&&e.target.matches("button:focus-visible,summary:focus-visible,[type=checkbox]:focus-visible"))return;
- if(e.code=="Space"){e.preventDefault();$("play").click()}
+ if(e.code=="Space"){e.preventDefault();if(!waitLive())$("play").click()}   // by mistake or from a pedal it must not end follow mode
  else if(e.code=="ArrowRight"){e.preventDefault();jump(pos+1)}else if(e.code=="ArrowLeft"){e.preventDefault();jump(pos-1)}
  else if(e.code=="Home"){e.preventDefault();jump(0)}else if(e.code=="Escape")$("all").click()});
 function header(){const own=songTips(cur);$("mynotes").hidden=!cur.notes.length;$("mynotes").querySelector("ul").innerHTML=cur.notes.map(x=>`<li>${tipHtml(x)}</li>`).join("");
@@ -367,7 +374,7 @@ function panel(){const on=$("grips").checked&&!unmeasured();$("chart").style.dis
  $("chart").innerHTML=on?[...new Map(notes().map(n=>[n.midi+trans,n.step])).entries()].sort((a,b)=>a[0]-b[0]).map(([m,s])=>diagram(m,s)).join(""):"";pad()}
 // Room for what is fixed at the bottom; the buttons for ornaments stand above it
 const pad=()=>document.body.style.paddingBottom=$("bottom").offsetHeight+(ornOn?110:0)+"px";
-function lit(m){showNote(m);document.querySelectorAll("#chart .grip").forEach(g=>{const on=+g.dataset.m===m;g.classList.toggle("cur",on);if(on){const c=$("chart");c.scrollTo({left:g.offsetLeft-c.clientWidth/2+g.offsetWidth/2,behavior:"smooth"})}})}
+function lit(m){showNote(m);document.querySelectorAll("#chart .grip").forEach(g=>{const on=+g.dataset.m===m;g.classList.toggle("cur",on);if(on){const c=$("chart");c.scrollTo({left:g.offsetLeft-c.clientWidth/2+g.offsetWidth/2,behavior:calm()})}})}
 $("grips").onchange=panel;
 $("under").onchange=$("names").onchange=$("gsize").onchange=()=>redraw();
 $("score").addEventListener("pointermove",e=>{const n=notes().find(n=>{const r=head(n.el).getBoundingClientRect();

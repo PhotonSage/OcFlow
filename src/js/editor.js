@@ -20,7 +20,7 @@ function editorText(){const v=id=>$("f_"+id).value.replace(/\n/g," ").trim(),L=[
  return L.join("\n")+"\n"}
 function fill(s){edSong=s;const src=s?s.text:"";const get=re=>(src.match(re)||[])[1];
  const val={title:s&&s.title,composer:s&&s.composer,artist:s&&s.artist!==s.composer&&s.artist!==T("Unknown")?s.artist:"",arranger:s&&s.arranger,genre:s&&s.genre,level:s&&s.level,year:s&&s.year,source:s&&s.source,
-  tempo:s?s.tempo:90,meter:get(/^M:\s*(.*)$/m)||"4/4",key:(get(/^K:\s*(.*)$/m)||"C").trim(),firstbar:s?s.firstBar:1,order:s&&s.order};
+  tempo:s?s.tempo:90,meter:get(/^M:\s*(.*)$/m)||"4/4",key:(get(/^K:[ \t]*(.*)$/m)||"C").trim(),firstbar:s?s.firstBar:1,order:s&&s.order};
  if(val.meter==="C")val.meter="4/4";
  unit=src?parseSong(src).abc.match(/^L:\s*(\S+)/m)[1]:"1/8";
  for(const k of FIELDS){const el=$("f_"+k);if(el.tagName==="SELECT"&&![...el.options].some(o=>o.value===val[k]))el.add(new Option(val[k]));el.value=val[k]??""}
@@ -38,20 +38,25 @@ function fill(s){edSong=s;const src=s?s.text:"";const get=re=>(src.match(re)||[]
  $("egrip").innerHTML=""}
 // Typical mistakes made while typing a song in
 function problems(song,read){const out=[...read.warnings.slice(0,3)],bars=read.bars;
- const wrong=wrongBars(bars,song.meter).map(i=>barNumbers(bars,song.meter,song.firstBar)[i]);
+ const wrong=(song.free?[]:wrongBars(bars,song.meter)).map(i=>barNumbers(bars,song.meter,song.firstBar)[i]);
  if(wrong.length)out.push(T("Wrong bar length in bar {n}.",{n:wrong.slice(0,8).join(", ")}));
  const bad=unmeasured()?0:bars.flat().filter(n=>n.midi!==null&&(n.midi<57||n.midi>HI||COVER[n.midi]===undefined)).length;
  if(bad)out.push(T("{n} notes cannot be played on the selected ocarina.",{n:bad}));
- if(/\[[=^_]?[A-Ga-g]/.test($("f_body").value)||/^V:/m.test($("f_body").value))out.push(T("One voice only: the top note of a chord counts, other voices are ignored."));
+ if(/\[[=^_]?[A-Ga-g]/.test($("f_body").value)||/^V:|\[V:|&/m.test($("f_body").value.replace(/"[^"\n]*"|^[a-zA-Z]:.*|%.*/gm,x=>x.startsWith("V:")?x:"")))out.push(T("One voice only: the top note of a chord counts, other voices are ignored."));
  return out}
-function preview(){const text=editorText(),msg=$("emsg");
+// A whole tune pasted into the notes: its header goes into the fields. A title typed before stays
+function adopt(){const t=$("f_body"),text=t.value;if(rec||!/^\s*(?:%.*\n)*(?:X|T):.*\n(?:(?:[A-Za-z]:|%).*\n)*K:/.test(text))return"";
+ const tunes=splitTunes(text);let s;try{s=parseSong(tunes[0])}catch(e){return""}
+ const was=edSong,title=$("f_title").value.trim();fill(s);edSong=was||s;if(title)$("f_title").value=title;
+ return tunes.length>1?T("Only the first of the {n} tunes was taken. A whole file goes in with “Import”.",{n:tunes.length}):""}
+function preview(){const more=adopt(),text=editorText(),msg=$("emsg");
  if(edPlaying)edHalt();enotes=[];esel=null;
  try{const s=parseSong(text),head=s.abc.indexOf("\n",s.abc.search(/^K:/m))+1;
   const w=Math.max(300,$("preview").clientWidth-24);
   const vo=ABCJS.renderAbc("preview",s.abc,{add_classes:true,responsive:"resize",staffwidth:w,selectTypes:false,wrap:{minSpacing:1.5,maxSpacing:2.7,preferredMeasuresPerLine:w>600?4:2}})[0];
   setupPreview(vo,head);
-  const read=readBars(s.abc),p=problems(s,read);
-  const wrong=new Set(wrongBars(read.bars,s.meter));for(const n of enotes)n.el.classList.toggle("badbar",wrong.has(n.bar));msg.className=p.length?"warn":"";msg.textContent=p.length?p.join(" "):T("✓ No problems found.")}
+  const read=readBars(s.abc),p=[more,...problems(s,read)].filter(Boolean);
+  const wrong=new Set(s.free?[]:wrongBars(read.bars,s.meter));for(const n of enotes)n.el.classList.toggle("badbar",wrong.has(n.bar));msg.className=p.length?"warn":"";msg.textContent=p.length?p.join(" "):T("✓ No problems found.")}
  catch(e){msg.className="warn";msg.textContent=e.message}}
 const later=()=>{clearTimeout(edTimer);edTimer=setTimeout(preview,250)};
 let clean="";   // State when opened, to detect unsaved changes
@@ -154,7 +159,7 @@ $("eclose").onclick=()=>{if(mayLeave())$("editor").close()};
 $("editor").addEventListener("cancel",e=>{if(!mayLeave())e.preventDefault()});   // Esc key
 $("edl").onclick=()=>download(fileName($("f_title").value),withoutNotes(editorText()));
 $("esave").onclick=async()=>{if(!$("f_title").value.trim()){edTab(false);$("emsg").textContent=T("Please enter a title.");$("emsg").className="warn";$("f_title").focus();return}
- if(edSong!==cur&&!leaveVersion())return;
+ adopt();if(edSong!==cur&&!leaveVersion())return;
  const text=editorText();edHalt();
  // a version with ornaments, or a song with a new title, keeps its key and tempo
  if(edSong){const was=songKey(edSong),now=songKey(parseSong(text));if(was!==now)for(const k of["tr-","bpm-"]){const v=edSong===cur&&cur.from?(k==="tr-"?trans||"":+$("bpm").value===cur.tempo?"":$("bpm").value):store.get(k+was);if(v)store.set(k+now,v)}
