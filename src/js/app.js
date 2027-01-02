@@ -151,10 +151,10 @@ function keyGrid(){const box=$("keygrid"),n=notes();box.innerHTML="";if(!tonic()
    .sort((a,b)=>bad(a).length-bad(b).length||Math.abs(a)-Math.abs(b))[0];list.push(best)}
  list.sort((a,b)=>(tonic().pc+a+24)%12-(tonic().pc+b+24)%12);
  for(const s of list){const out=bad(s).length,l=estimate(n,cur.tempo,s),b=document.createElement("button");
-  b.type="button";b.dataset.s=s;b.className=((s-trans)%12===0?"cur ":"")+(out?"out":"fits");
+  b.type="button";b.dataset.s=s;b.setAttribute("aria-pressed",(s-trans)%12===0);b.className=((s-trans)%12===0?"cur ":"")+(out?"out":"fits");
   b.title=(trans===s?"":(s>0?"+":"")+s+" · ")+LEVELS[l];
-  b.innerHTML=`<b>${esc(keyName(s))}</b><i class="l${l+1}">${"●".repeat(l+1)}</i><small>${out?esc(T("{n} outside",{n:out})):esc(T("fits"))}</small>`;
-  b.onclick=()=>{low=false;transpose(s)};box.appendChild(b)}}
+  b.innerHTML=`<b>${esc(keyName(s))}</b><i class="l${l+1}" role="img" aria-label="${LEVELS[l]}">${"●".repeat(l+1)}</i><small>${out?esc(T("{n} outside",{n:out})):esc(T("fits"))}</small>`;
+  b.onclick=()=>keepFocus(box,()=>{low=false;transpose(s)});box.appendChild(b)}}
 // The most important facts about what is on the sheet right now
 function facts(){const m=notes().map(n=>n.midi+trans);
  $("facts").textContent=m.length?[LEVELS[/^[123]$/.test(cur.level)?cur.level-1:estimate(notes(),cur.tempo,trans)],keyName(trans),

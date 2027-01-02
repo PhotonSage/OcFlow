@@ -107,7 +107,7 @@ function noteBox(i){const box=$("notebox");if(i===null||!flat[i]||flat[i].midi==
  const under=(n.el.closest(".abcjs-staff-wrapper")||n.el).getBoundingClientRect().bottom+12-box.getBoundingClientRect().top;if(under>0)scrollBy({top:under,behavior:calm()})}
 addEventListener("pointerdown",e=>{if(!e.target.closest("#notebox,#score"))noteBox(null)});
 addEventListener("keydown",e=>{if(e.key==="Escape")noteBox(null)});
-$("ornadd").onclick=()=>ornMode(!ornOn);$("orndone").onclick=()=>ornMode(false);
+$("ornadd").onclick=()=>ornMode(!ornOn);$("orndone").onclick=()=>{ornMode(false);$("ornadd").focus({preventScroll:true})};
 $("ornback").onclick=()=>{const y=scrollY;loadSong(songIndex);scrollTo(0,y)};
 $("ornkeep").onclick=async()=>{const key=songKey(cur),set={tr:trans||"",bpm:+$("bpm").value===cur.tempo?"":$("bpm").value};
  for(const k in set)store.set(k+"-"+key,set[k]);

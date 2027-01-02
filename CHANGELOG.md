@@ -53,7 +53,9 @@ The version number lives in `VERSION`.
 - Song files in old encodings (Latin-1) keep their umlauts; several versions of one tune in a file are all imported; the backup holds songs without a number too
 - Tune & train: the microphone is off as soon as the report is shown; “End” in the middle shows the result so far; an interrupted 8-hole measurement can be continued
 - Best times and earlier intonation runs are kept apart for 12, 6 and 8 holes
-- Library: the keyboard stays on the heart or filter just used
+- Library: the keyboard stays on the heart or filter just used; on phones the search has its own line and the on-screen keyboard no longer covers the list right away
+- Keyboard and screen reader: the focus returns to where you were after a dialog, a key or “Done”; Escape closes the menu; difficulty and messages are read out
+- Play in: the sheet follows the notes you play
 - A melody written on one endless line is broken into several
 - Playback of long pieces needs only a fraction of the computing power: sounds are made shortly before they are due
 - PDF button: saves the sheet straight as a PDF file (A4) instead of opening the print dialog; page breaks fall between the staff lines. Printing still works with Ctrl+P

@@ -626,6 +626,12 @@ with sync_playwright() as p:
           const d=(await off.startRendering()).getChannelData(0),rms=(a,b)=>Math.sqrt(d.slice(a*48000,b*48000).reduce((s,x)=>s+x*x,0)/((b-a)*48000));out.push([rms(.4,.9),rms(1.3,1.6)])}ctx=keep;master=null;$('sound').value='soft';return out})()""")
     check("sound: clear, soft and wide all sound; only clear has no room, wide has the most", all(x[0] > .05 for x in r) and r[0][1] == 0 < r[1][1] < r[2][1])
     check("playback makes its sounds shortly before they are due", cu.evaluate("(()=>{loadSong(0);$('cnt').checked=false;$('bpm').value=40;$('play').click();const a=due.length,last=Math.max(...due.map(x=>x[0]));makeDue(Infinity);const b=due.length;$('play').click();return a>0&&last>ctx.currentTime+12&&b===0})()"))
+    fo = browser.new_page(viewport={"width": 375, "height": 812}, has_touch=True)
+    fo.goto(URL)
+    check("phone: library opens without the keyboard, focus returns to the menu button, a chosen key keeps it", fo.evaluate("""(async()=>{const wait=()=>new Promise(r=>setTimeout(r,60)),out=[];$('pick').click();out.push(document.activeElement.id);$('libclose').click();
+        $('more').click();$('test').focus();$('test').click();$('tuner').close();await wait();out.push(document.activeElement.id);if($('keygrid').offsetParent===null)document.querySelector('[data-p=key]')?.click();
+        const b=$('keygrid').querySelectorAll('button')[3];b.focus();const on=document.activeElement===b;b.click();out.push(!on||$('keygrid').contains(document.activeElement));return out})()""") == ["lib", "more", True])
+    fo.close()
     lay = browser.new_page(viewport={"width": 852, "height": 393})
     lay.goto(URL)
     check("the current note stays in sight between the bars, also on a phone held sideways", lay.evaluate("""(async()=>{const wait=()=>new Promise(r=>setTimeout(r,500)),bad=[];$('grips').checked=true;panel();$('vo').checked=true;$('vo').onchange();loadSong(0);wm={};$('waitbar').hidden=false;waitBegin();

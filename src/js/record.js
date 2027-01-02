@@ -60,7 +60,7 @@ function recText(){const s=parseSong(editorText());
  return!add?rec.base:!base?add:music+(open?" |":"")+words+(from?" ":"\n")+add}
 // Setting the text moves the cursor to the end: keep it where somebody is writing
 function recWrite(){const t=$("f_body"),a=t.selectionStart,b=t.selectionEnd,end=a>=t.value.trimEnd().length,x=recText();if(t.value!==x)t.value=x;if(!end)t.setSelectionRange(a,b)}
-function recShow(){recWrite();preview();
+function recShow(){recWrite();preview();enotes.at(-1)?.el.scrollIntoView({block:"nearest"});
  const last=rec.notes.slice(-6).map(n=>nname(n.m)).join(" ");$("emsg").textContent=T("Recording: {x}",{x:last||"…"});$("emsg").className=""}
 function recStop(){if(!rec)return;const r=rec;r.tracker?.end();r.mic?.close();clearInterval(r.pulse);
  if(r.tracker){recWrite();preview();if(!r.notes.length){$("emsg").textContent=T("Nothing was heard.");$("emsg").className="warn"}}

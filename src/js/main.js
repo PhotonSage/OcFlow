@@ -11,6 +11,9 @@ function placeVolume(){if(phone.matches)document.querySelector("header .right").
 const menu=open=>{document.querySelector("header").classList.toggle("menu",open);$("more").setAttribute("aria-expanded",open)};
 $("more").onclick=()=>menu($("more").getAttribute("aria-expanded")!=="true");
 document.querySelector("header .right").addEventListener("click",e=>{if(e.target.closest("button")&&!["theme","lang"].includes(e.target.id))menu(false)});
+document.querySelector("header").addEventListener("keydown",e=>{if(e.key==="Escape"&&$("more").getAttribute("aria-expanded")==="true"){menu(false);$("more").focus()}});
+// On a phone the button that opened a dialog is hidden in the closed menu: the focus goes to the menu button instead
+for(const d of document.querySelectorAll("dialog"))d.addEventListener("close",()=>setTimeout(()=>{if(document.activeElement===document.body&&phone.matches&&!document.querySelector("dialog[open]"))$("more").focus({preventScroll:true})}));
 phone.addEventListener("change",placeVolume);placeVolume();
 // Virtual ocarina: by default only the current note; the key pad is optional
 const dockKeys=()=>{$("dock").classList.toggle("solo",!$("dkeys").checked);pad()};

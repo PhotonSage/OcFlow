@@ -221,8 +221,8 @@ async function waitStart(){if((!isCal($("oct").value)||calUneven($("oct").value)
  wm.close=mic.close;waitBegin()}
 $("wait").onclick=()=>wm||!$("w_ask").hidden?waitStop():waitStart();
 $("w_cal").onclick=()=>{waitStop();calStart(true)};
-$("w_nocal").onclick=()=>{calSkipped=true;waitStart()};
-$("w_stop").onclick=waitStop;
+$("w_nocal").onclick=()=>{calSkipped=true;waitStart();$("wait").focus({preventScroll:true})};
+$("w_stop").onclick=()=>{waitStop();$("wait").focus({preventScroll:true})};
 $("w_back").onclick=()=>{if(wm&&wm.done!==undefined){const{x,level}=wm;pos=0;waitBegin();if(wm)Object.assign(wm,{ring:x,ringPeak:level})}};
 // Note lengths can be switched off; they are still measured, just not shown
 const showLengths=on=>{$("w_len").setAttribute("aria-pressed",on);document.body.classList.toggle("nolen",!on)};

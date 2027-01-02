@@ -70,6 +70,8 @@ dialog{color:var(--text);background:var(--panel);border:1px solid var(--line);bo
 /* The song list takes all the height that is left */
 #lib{width:min(1020px,96vw);height:min(92dvh,900px);max-height:92dvh}#lib[open]{display:flex;flex-direction:column;gap:14px}#lib>*{flex:none}
 #search{flex:1;max-width:380px;min-width:0;font:inherit;color:var(--text);background:var(--btn);border:1px solid var(--line);border-radius:99px;padding:8px 14px}
+dialog:focus-visible{outline:none}
+@media(max-width:600px){.libhead{flex-wrap:wrap}.libhead h2{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}#libclose{flex:none}#search{order:1;flex:1 1 100%;max-width:none}}
 #f-genre{display:flex;flex-wrap:wrap;gap:8px}
 .tile{justify-content:flex-start;gap:9px;padding:8px 14px 8px 10px;border-radius:12px;border-color:transparent;font-size:14px;font-weight:700;text-align:left;line-height:1.2;color:hsl(var(--h) 45% 28%);background:hsl(var(--h) 55% 92%)}
 .tile:hover{background:hsl(var(--h) 55% 87%);border-color:hsl(var(--h) 35% 60%)}.tile small{margin-left:7px;font-weight:400;opacity:.8}

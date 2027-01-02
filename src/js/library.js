@@ -84,7 +84,8 @@ function addSongs(text){const known=new Set(BUILTIN.flatMap(keysOf)),good=[],see
  const builtin=new Set(BUILTIN.flatMap(splitTunes).map(plainTune)),own=good.filter(t=>!builtin.has(plainTune(t)));
  if(!saveTexts([...userTexts().filter(t=>!keysOf(t).some(k=>added.has(k))),...own]))return null;   // the browser has said why
  loadLibrary();loadSong(Math.max(0,SONGS.findIndex(s=>added.has(songKey(s)))));return good.length+same}
-$("pick").onclick=()=>{stop();$("search").value="";list();$("lib").showModal()};$("search").oninput=cards;$("favonly").onchange=cards;$("libclose").onclick=()=>$("lib").close();
+$("pick").onclick=()=>{stop();$("search").value="";list();$("lib").showModal();if(!matchMedia("(pointer:fine)").matches)$("lib").focus()};   // no keyboard over the list on a phone
+$("search").oninput=cards;$("favonly").onchange=cards;$("libclose").onclick=()=>$("lib").close();
 $("import").onclick=()=>{if(leaveVersion())$("file").click()};
 // Own songs that an import would replace with a different version
 function replacedBy(texts){const incoming=new Map;
