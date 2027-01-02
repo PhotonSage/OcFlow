@@ -10,7 +10,8 @@ const withoutNotes=text=>text.replace(/^%%oca:note(?!\w).*\n?/gm,"");
 
 function parseSong(text){
  const s={title:"",artist:"",composer:"",arranger:"",year:"",genre:"",source:"",tips:[],tips_de:[],notes:[],title_de:"",tempo:90,swing:false,firstBar:1,order:null,text};
- const head=[],body=[];let inBody=false,L=false,M="4/4";
+ const head=[],body=[];let inBody=false,L=false,M="none";   // without M: no meter, as the ABC standard says
+
  for(const line of text.split("\n")){let m;
   if(m=line.match(/^%%oca:(\w+)\s*(.*)$/)){const[,k,v]=m;
    if(k=="tip")s.tips.push(v);else if(k=="tip_de")s.tips_de.push(v);else if(k=="note")s.notes.push(v);else if(k=="swing")s.swing=v!="0";else if(k=="firstbar")s.firstBar=+v||0;
@@ -33,7 +34,7 @@ function parseSong(text){
  s.abc=["X:1",...head,...body].join("\n").trimEnd()+"\n";
  const f=M=="C"?[4,4]:M=="C|"?[2,2]:(M.match(/^(\d+)\/(\d+)/)||[0,4,4]).slice(1).map(Number);
  s.meter=f[0]*4/f[1];s.sig=f[1]==4?null:M;s.free=!/\d\/\d|^C/.test(M);   // no meter: chant, free rhythm
- s.meterText=M=="C"?"4/4":M;
+ s.meterText=M=="C"?"4/4":s.free?T("free rhythm"):M;
  return s}
 
 // Does note b only go on with note a? Judged in playing order: a tie may lead into a second ending, and to another pitch it is none

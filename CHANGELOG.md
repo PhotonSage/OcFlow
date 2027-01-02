@@ -55,7 +55,9 @@ The version number lives in `VERSION`.
 - Printing with Ctrl+P: the sheet starts on the first page, no staff is cut at a page break, marks of a run stay off the paper
 - Phone: two fingers zoom the sheet; held sideways, the library shows more than one row of songs
 - Long titles break instead of widening the page; browser shortcuts such as Alt+arrow work again; switches are visible in high contrast mode; less movement if your system asks for it
-- Editor: a whole tune pasted into the notes fills title, key and meter; songs without a meter are no longer reported as wrong
+- Editor: a whole tune pasted into the notes fills title, key and meter, and “Undo” brings everything back
+- Songs without a meter (chant, free rhythm): no wrong bars, no beat accents, note lengths are not judged; “free” can be chosen in the editor
+- Follow mode: the fingering under the current note stays in sight too, also with large fingerings; says so when you suddenly play so softly that it might be somebody else
 - 8-hole ocarina: tells you when a fingering set by hand is another note
 - Backup: songs that come with OcFlow no longer come back as older copies of your own; damaged browser storage gives back every song that is still whole
 - Metronome: even clicks in 3/8, 5/8, 7/8 and 9/8, the accent is on every bar line, also after a long pickup

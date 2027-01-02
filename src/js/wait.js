@@ -52,7 +52,7 @@ function pitchClose(c){if(!c||!isCal($("oct").value)||c.cents.length<5)return;
 // The next note starts at time t: judge the one before. clean = reached without mistakes in between
 // (the last note of a round sounds into the next one: the words about the round come after it)
 function durClose(t,clean){const c=wm.cur;durJudge(t,clean);if(c?.seam)durSummary()}
-function durJudge(t,clean){const c=wm.cur;wm.cur=null;if(!c)return;pitchClose(c);if(!clean||c.fermata)return c.g.remove();
+function durJudge(t,clean){const c=wm.cur;wm.cur=null;if(!c)return;pitchClose(c);if(!clean||c.fermata||cur.free)return c.g.remove();
  // Tempo: a pause for breath or for reading the next note must not count as note length, so take the
  // shorter of "until the next note" and "as long as it sounded" (plus the tongue gap)
  const spb=ownSpb();wm.beats=[...wm.beats,Math.min((t-c.t0)/c.full,1.1*c.sound/c.note)].slice(-8);if(!spb)return c.g.remove();
@@ -75,7 +75,7 @@ function waitShow(msg,cls){const n=waitNote(),m=n.midi+trans,c=COVER[m];wm.shown
  $("w_note").textContent=nname(m);$("waitbar").style.setProperty("--done",Math.round(100*pos/seq().length)+"%");$("w_msg").textContent=msg||(c===undefined?T("Your ocarina has no fingering for this note. Skip it or change the key."):T("Play this note."));$("waitbar").dataset.cls=cls||""}
 function waitArm(){Object.assign(wm,{held:0,got:[],wrong:null,wrongFor:0,missed:false,stale:true,strays:0,rep:false,gapAt:null})}
 function waitBegin(){const p=waitFrom(pos);pos=p<0?waitFrom(0):p;if(pos<0){pos=0;return waitStop()}
- wm={close:wm?.close,grace:0,on:false,quiet:0,paused:false,t:0,done:0,first:0,joined:0,hard:{},heard:[],points:null,trail:[],from:null,louds:[],loudAt:0,sound:!!wm?.sound,told:false,devs:[],counted:false,tone:null,toneFor:0,toneN:0,strays:0,prev:null,again:false,level:0,last:null,peak:0,gap:null,mute:0,cur:null,beats:[],rated:0,inTime:0,off:new Map()};durClear();$("w_tempo").textContent="";waitArm();waitShow()}
+ wm={close:wm?.close,grace:0,on:false,quiet:0,paused:false,t:0,done:0,first:0,joined:0,hard:{},heard:[],points:null,trail:[],from:null,louds:[],loudAt:0,soft:0,sound:!!wm?.sound,told:false,devs:[],counted:false,tone:null,toneFor:0,toneN:0,strays:0,prev:null,again:false,level:0,last:null,peak:0,gap:null,mute:0,cur:null,beats:[],rated:0,inTime:0,off:new Map()};durClear();$("w_tempo").textContent="";waitArm();waitShow()}
 function waitAdvance(skipped,msg){const n=waitNote(),i=seq()[pos],onset=wm.t-wm.held;
  if(skipped){wm.cur?.g.remove();wm.cur=wm.last=null;wm.grace=0}
  else{durClose(onset,!wm.missed&&wm.cur?.next===i);
@@ -85,7 +85,7 @@ function waitAdvance(skipped,msg){const n=waitNote(),i=seq()[pos],onset=wm.t-wm.
   // A new attack is measured against this note alone: the break before it, or a louder note before it, must not
   // make a soft note pass as two (the end of a part and its repeat often share the same note)
   wm.gap=null;wm.peak=wm.level;
-  const s=seq();{const q=waitFrom(pos+1);c.next=s[q<0&&$("loop").checked?waitFrom(0):q]}wm.done++;wm.louds=[...wm.louds,wm.peak].slice(-8);wm.loudAt=wm.t;if(!wm.missed)wm.first++}
+  const s=seq();{const q=waitFrom(pos+1);c.next=s[q<0&&$("loop").checked?waitFrom(0):q]}wm.done++;wm.louds=[...wm.louds,wm.peak].slice(-8);wm.loudAt=wm.t;wm.soft=0;if(!wm.missed)wm.first++}
  if(wm.from&&wm.done>wm.from.until)wm.from=null;
  if(!skipped&&wm.paused&&++wm.since>6)wm.paused=false;   // back in the flow
  wm.prev=n.midi+trans;
@@ -93,7 +93,7 @@ function waitAdvance(skipped,msg){const n=waitNote(),i=seq()[pos],onset=wm.t-wm.
  if(next<0){if(!$("loop").checked)return waitFinish();next=waitFrom(0);if(wm.cur)wm.cur.seam=true;else durSummary()}
  pos=next;wm.again=waitNote().midi+trans===wm.prev&&(!skipped||wm.on);   // same note again: needs a new attack first
  waitArm();wm.rep=wm.again;waitShow(wm.again?T("Same note: tongue it again."):msg,skipped?"":"ok")}
-function waitFinish(){const hard=Object.entries(wm.hard).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([m,k])=>`${nname(+m)} (${k}×)`).join(", ");
+function waitFinish(){const hard=Object.entries(wm.hard).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([m,k])=>`${nname(+m+trans)} (${k}×)`).join(", ");
  const text=T("Done: {n} notes in {s} s, {f} of them first time.",{n:wm.done,s:Math.round(wm.t),f:wm.first})+(hard?" "+T("Trickiest: {x}.",{x:hard}):"")+(wm.joined?" "+T("Repeated notes that sounded like one long note: {n}. Tongue them more clearly.",{n:wm.joined}):"")+(wm.rated&&!document.body.classList.contains("nolen")?" "+T("Note lengths: {a} of {b} fit.",{a:wm.inTime,b:wm.rated}):"");
  pitchClose(wm.cur);wm.cur=null;durSummary();
  waitClose();$("w_msg").textContent=text;$("w_note").textContent="🎉";$("w_grip").innerHTML="";$("waitbar").dataset.cls="ok";
@@ -158,7 +158,8 @@ function waitStep(f,level,dt,dip=level){if(!wm)return;
  if(!wm.sound){wm.sound=level>.003;if(wm.sound){if(wm.told)waitShow()}else if(wm.t>4&&!wm.told){wm.told=true;$("w_msg").textContent=T("Hardly any sound is arriving. Check the microphone and its input volume.")}}
  // Much softer than the notes counted so far: somebody else, or the television. After a while without a note that
  // counts softer ones are heard again, in case the player has moved away from the microphone
- if(f&&wm.louds.length>2&&level<.07*median(wm.louds)*2**((wm.loudAt-wm.t)/6))f=null;
+ if(f&&wm.louds.length>2&&level<.07*median(wm.louds)*2**((wm.loudAt-wm.t)/6)){f=null;
+  wm.soft+=dt;if(wm.soft>1.5&&wm.soft-dt<=1.5)waitShow(T("Much softer than before. Is that you? Then play a little louder."))}
  const run=wm,x=f?fingered(f,+$("oct").value):null;
  // moved to another note while blowing: that tone belongs to the old place until it ends
  if(wm.ring!=null){if(f&&Math.abs(x-wm.ring)<.6){wm.t+=dt;wm.ringPeak=Math.max(level,wm.ringPeak*.98);
@@ -202,7 +203,7 @@ function waitHear(f,level,dt,dip){wm.t+=dt;wm.level=level;wm.on=!!f;
  wm.held=Math.max(0,wm.held-dt);if(ornTone(x))return;const heard=Math.round(x-drift());
  if(heard===wm.prev&&(wm.stale||wm.t<wm.grace)||wm.stale&&wm.prev!==null&&Math.abs(x-wm.prev)<=WTOL){wm.wrongFor=0;return}   // the previous note is still sounding
  wm.wrongFor=heard===wm.wrong?wm.wrongFor+dt:0;wm.wrong=heard;
- if(wm.wrongFor>=.35){if(!wm.missed){wm.missed=true;wm.hard[m]=(wm.hard[m]||0)+1}
+ if(wm.wrongFor>=.35){if(!wm.missed){wm.missed=true;wm.hard[n.midi]=(wm.hard[n.midi]||0)+1}
   waitShow(heard>=57&&heard<=HI?T("Heard: {x}. {d}",{x:nname(heard),d:x>m?T("Too high."):T("Too low.")}):x>m?T("Too high."):T("Too low."),"bad");miss(n,heard)}}
 function waitClose(){unmiss();wm?.close?.();wm=null;$("wait").setAttribute("aria-pressed",false)}
 function waitStop(){durClear();if(!wm&&$("waitbar").hidden)return;waitAskOff();waitClose();$("waitbar").hidden=true;flat.forEach(x=>x.el?.classList.remove("now"))}

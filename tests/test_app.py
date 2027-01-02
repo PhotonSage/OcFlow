@@ -96,7 +96,7 @@ with sync_playwright() as p:
     check("scoring: good, flat, wrong fingering", res == {"r": [[60, 3, False], [62, -30, False], [64, 300, True]], "done": True})
     page.evaluate("$('tuner').close()")
     page.click("#play")
-    page.wait_for_timeout(600)
+    page.wait_for_selector("#score .now", state="attached")
     check("playback highlights a note", page.evaluate("document.querySelectorAll('#score .now').length") == 1)
     page.click("#play")
     page.set_viewport_size({"width": 390, "height": 844})
@@ -671,7 +671,7 @@ with sync_playwright() as p:
     check("metronome: even clicks, the accent on every bar line, in 3/8, 7/8, 9/8 and with a long pickup", all(r.values()))
     r = n2.evaluate("""()=>{const o=[];for(const b of['G | C D E F | G A B |]','C D E F | G4 |]','G | C D E F | G A B :| c | c B A G | C3 |]']){S(b);o.push(bars.map((_,i)=>nr(i)).join())}return o}""")
     check("bars: a pickup is not counted, a bar split by a repeat sign counts once", r == ["pickup,1,2", "1,2", "pickup,1,2,2,3,4"])
-    r = n2.evaluate("""async()=>{S('C D E F |]','4/4',240,true);let n=0;const was=breath;breath=(...a)=>{n++;was(...a)};start(false);await new Promise(r=>setTimeout(r,300));$('loop').checked=false;await new Promise(r=>setTimeout(r,2200));breath=was;return[n,playing]}""")
+    r = n2.evaluate("""async()=>{S('C D E F |]','4/4',240,true);let n=0;const was=breath;breath=(...a)=>{n++;was(...a)};start(false);await new Promise(r=>setTimeout(r,300));$('loop').checked=false;for(let i=0;i<80&&playing;i++)await new Promise(r=>setTimeout(r,100));breath=was;return[n,playing]}""")
     check("loop switched off during the last round: no further round", r == [4, False])
     r = n2.evaluate("""()=>{const o=[];S('C D E F | G G |]','4/4',90,true);follow();hold(null,.2);for(const m of[60,62,64,65])pipe(m,.5);hold(67,1.1);for(const m of[60,62,64]){pipe(m,.5);o.push(pos)}waitStop();
         S('!trill!D2 E2 | G4 |]','4/4',60);follow();hold(null,.3);for(let i=0;i<20;i++){hold(62,.12);hold(64,.12)}o.push(pos);hold(62,.3);hold(64,.6);o.push(pos);waitStop();return o}""")
@@ -705,6 +705,12 @@ with sync_playwright() as p:
         openEditor(null);$('f_title').value='My jig';$('f_body').value='X:1\\nT:Other\\nM:6/8\\nL:1/8\\nK:G\\nGAB cBA|]\\n\\nX:2\\nT:Two\\nK:C\\nC|]\\n';preview();
         o.push($('f_title').value,$('f_body').value.trim(),$('f_key').value,/2 tunes/.test($('emsg').textContent));clean=editorText();$('editor').close();return o}""")
     check("no meter: bars as written; long titles break; a pasted tune fills the fields", r == ["1,2,3", 0, True, "My jig", "GAB cBA|]", "G", True])
+    r = n2.evaluate("""()=>{const o=[];addSongs('X:1\\nT:Mine\\nC:Me\\n%%oca:tip one\\n%%oca:note secret\\nM:3/4\\nL:1/4\\nQ:1/4=80\\nK:F\\nFGA|Bcd|]\\n');const s=SONGS.find(s=>s.title==='Mine');openEditor(s);const a=editorText(),put=t=>{remember();$('f_body').value=t;preview()};
+        put('X:1\\nT:Jig\\nC:Trad\\nM:6/8\\nL:1/8\\nK:G\\nGAB c2B|]');const b=editorText();undo();o.push(b!==a,editorText()===a);redo();o.push(editorText()===b);undo();
+        put('T:Typed\\nK:D\\n'+$('f_body').value);o.push(editorText()===a.replace('K:F','K:D'));undo();put('FGA|\\nX:9\\nT:In\\nGAB|]');o.push(splitTunes(editorText()).length===1);undo();
+        const n=$('f_level').options.length;openEditor(null);openEditor(s);o.push($('f_level').options.length===n);clean=editorText();$('editor').close();
+        addSongs('X:1\\nT:Chant\\nL:1/4\\nK:C\\nCDEFG|AGFEDC|C4|]\\n');loadSong(SONGS.findIndex(s=>s.title==='Chant'));o.push(cur.free&&!problems(cur,readBars(cur.abc)).length);openEditor(cur);o.push(/M:none/.test(editorText()));clean=editorText();$('editor').close();return o}""")
+    check("editor: undo brings back what a pasted tune changed; typed lines change only what they name; no meter stays", r == [True] * 8)
     r = n2.evaluate("""()=>{S(Array(24).fill('C D E F').join('|')+'|]');follow();hold(61,.5);const lines=document.querySelectorAll('#score .abcjs-staff-wrapper').length;dispatchEvent(new Event('beforeprint'));const box=$('printsheet'),n=box.querySelectorAll('svg[viewBox]').length;
         const o=[n>1,n>=lines/2,box.querySelector('.now,.wrong,.miss,.dur,.hit,#cursor')===null,!!wm];dispatchEvent(new Event('afterprint'));o.push(!$('printsheet'),$('score').querySelector('svg')!==null);return o}""")
     check("Ctrl+P: one picture per staff line, without the marks of the run, which goes on", r == [True] * 6)

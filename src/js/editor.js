@@ -1,11 +1,17 @@
 /* Song editor: form + ABC notes with live preview */
 const FIELDS=["title","composer","artist","arranger","genre","level","year","source","tempo","meter","key","firstbar","order"];
 const KEYNOTES=[["A,","↓A"],["B,",LANG==="de"?"↓H":"↓B"],["C","C"],["D","D"],["E","E"],["F","F"],["G","G"],["A","A"],["B",LANG==="de"?"H":"B"],["c","C′"],["d","D′"],["e","E′"],["f","F′"],["g","G′"]];
+// Key names in German: Bb is B, B is H
+const keyLabel=k=>LANG!=="de"?k:k.replace(/^([A-G])([#b]?)/,(_,l,a)=>l==="B"?a==="b"?"B":"H":a==="#"?l+"is":a?/[AE]/.test(l)?l+"s":l+"es":l);
+for(const o of $("f_key").options){const v=o.value;o.textContent=keyLabel(v);o.value=v}
 let tipKey="tip",otherLines=[],edSong=null,unit="1/8",edTimer,edPlaying=false,edStop,past=[],future=[];
 // Own undo history, because inserting with the buttons bypasses the browser's
 const remember=()=>{const v=$("f_body").value;if(past.at(-1)!==v){past.push(v);future=[]}};
-function undo(){const t=$("f_body");while(past.length&&past.at(-1)===t.value)past.pop();if(!past.length)return;future.push(t.value);t.value=past.pop();preview()}
-function redo(){const t=$("f_body");if(!future.length)return;past.push(t.value);t.value=future.pop();preview()}
+// An entry is the text of the notes, or the whole form where a pasted tune changed all of it
+const formState=body=>({body,song:edSong,tipKey,otherLines,unit,swing:$("f_swing").checked,fields:Object.fromEntries([...FIELDS,"tips","notes"].map(k=>[k,$("f_"+k).value]))});
+function formBack(x){if(typeof x==="string")return void($("f_body").value=x);({song:edSong,tipKey,otherLines,unit}=x);$("f_swing").checked=x.swing;for(const k in x.fields)$("f_"+k).value=x.fields[k];$("f_body").value=x.body}
+function step(from,to){const now=$("f_body").value;while(from.length&&from.at(-1)===now)from.pop();if(!from.length)return;const x=from.pop();to.push(typeof x==="string"?now:formState(now));formBack(x);preview()}
+const undo=()=>step(past,future),redo=()=>step(future,past);
 // The Q: line of the song stays as it is (with its words, or a tempo beyond the slider) until the tempo is changed
 const tempoLine=bpm=>edSong?.q&&edSong.tempo===bpm?edSong.q:"Q:1/4="+bpm;
 function editorText(){const v=id=>$("f_"+id).value.replace(/\n/g," ").trim(),L=["X:1","T:"+(v("title")||T("Untitled"))];
@@ -16,14 +22,14 @@ function editorText(){const v=id=>$("f_"+id).value.replace(/\n/g," ").trim(),L=[
  for(const t of $("f_tips").value.split("\n"))if(t.trim())L.push(`%%oca:${tipKey} ${t.trim()}`);
  for(const t of $("f_notes").value.split("\n"))if(t.trim())L.push("%%oca:note "+t.trim());
  L.push(...otherLines);
- L.push("M:"+v("meter"),"L:"+unit,tempoLine(+v("tempo")||90),"K:"+v("key"),$("f_body").value.replace(/\n\s*\n/g,"\n").trim());
+ L.push("M:"+v("meter"),"L:"+unit,tempoLine(+v("tempo")||90),"K:"+v("key"),$("f_body").value.replace(/\n\s*\n/g,"\n").replace(/^X:.*\n?/gm,"").trim());   // an X: in the middle would make two songs of it
  return L.join("\n")+"\n"}
 function fill(s){edSong=s;const src=s?s.text:"";const get=re=>(src.match(re)||[])[1];
  const val={title:s&&s.title,composer:s&&s.composer,artist:s&&s.artist!==s.composer&&s.artist!==T("Unknown")?s.artist:"",arranger:s&&s.arranger,genre:s&&s.genre,level:s&&s.level,year:s&&s.year,source:s&&s.source,
-  tempo:s?s.tempo:90,meter:get(/^M:\s*(.*)$/m)||"4/4",key:(get(/^K:[ \t]*(.*)$/m)||"C").trim(),firstbar:s?s.firstBar:1,order:s&&s.order};
+  tempo:s?s.tempo:90,meter:get(/^M:[ \t]*(.*)$/m)||(s?"none":"4/4"),key:(get(/^K:[ \t]*(.*)$/m)||"C").trim(),firstbar:s?s.firstBar:1,order:s&&s.order};
  if(val.meter==="C")val.meter="4/4";
  unit=src?parseSong(src).abc.match(/^L:\s*(\S+)/m)[1]:"1/8";
- for(const k of FIELDS){const el=$("f_"+k);if(el.tagName==="SELECT"&&![...el.options].some(o=>o.value===val[k]))el.add(new Option(val[k]));el.value=val[k]??""}
+ for(const k of FIELDS){const el=$("f_"+k),v=String(val[k]??"");if(el.tagName==="SELECT"&&![...el.options].some(o=>o.value===v))el.add(new Option(k==="key"?keyLabel(v):k==="meter"&&v==="none"?T("free"):v,v));el.value=v}
  $("f_swing").checked=!!(s&&s.swing);// The tips of the displayed language are edited; the others and the German title are kept
  tipKey=s&&songTips(s)===s.tips_de&&s.tips_de.length||!s&&LANG==="de"?"tip_de":"tip";
  otherLines=s?[...(tipKey==="tip"?s.tips_de.map(t=>"%%oca:tip_de "+t):s.tips.map(t=>"%%oca:tip "+t)),...(s.title_de?["%%oca:title_de "+s.title_de]:[])]:[];
@@ -47,8 +53,13 @@ function problems(song,read){const out=[...read.warnings.slice(0,3)],bars=read.b
 // A whole tune pasted into the notes: its header goes into the fields. A title typed before stays
 function adopt(){const t=$("f_body"),text=t.value;if(rec||!/^\s*(?:%.*\n)*(?:X|T):.*\n(?:(?:[A-Za-z]:|%).*\n)*K:/.test(text))return"";
  const tunes=splitTunes(text);let s;try{s=parseSong(tunes[0])}catch(e){return""}
- const was=edSong,title=$("f_title").value.trim();fill(s);edSong=was||s;if(title)$("f_title").value=title;
- return tunes.length>1?T("Only the first of the {n} tunes was taken. A whole file goes in with “Import”.",{n:tunes.length}):""}
+ const was=edSong,title=$("f_title").value.trim(),old=formState(typeof past.at(-1)==="string"?past.pop():"");
+ // a few lines typed by hand change only what they name
+ if(!/^X:/m.test(tunes[0])){const has=k=>new RegExp("^"+k+":","m").test(tunes[0]);s.text=s.text.replace(/^K:/m,(has("M")?"":"M:"+old.fields.meter+"\n")+(has("L")?"":"L:"+unit+"\n")+"K:");fill(s);
+  for(const k in old.fields)if(!["key","meter"].includes(k)&&!(k==="tempo"?has("Q"):$("f_"+k).value))$("f_"+k).value=old.fields[k];tipKey=old.tipKey;otherLines=[...new Set([...old.otherLines,...otherLines])]}
+ else fill(s);
+ past.push(old);edSong=was||s;if(title)$("f_title").value=title;
+ return tunes.length>1?T("Only the first of the {n} tunes was taken. A whole file goes in with “Import”.",{n:tunes.length}):was?T("Title aside, the details come from the pasted tune too. Undo brings the old ones back."):""}
 function preview(){const more=adopt(),text=editorText(),msg=$("emsg");
  if(edPlaying)edHalt();enotes=[];esel=null;
  try{const s=parseSong(text),head=s.abc.indexOf("\n",s.abc.search(/^K:/m))+1;

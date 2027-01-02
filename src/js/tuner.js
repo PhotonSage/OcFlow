@@ -177,4 +177,4 @@ for(const b of $("t_modes").children)b.onclick=()=>{tunerStop();tm={mode:b.datas
  if(tm.mode==="long"){tm.target=+$("t_long").value;tm.pts=[];longShow(T("Hold this note as long and steady as you can."))}
  else if(tm.mode==="cal"&&eight())msOpen();
  else if(tm.mode==="cal"){tm.i=0;calShow(T("Start the microphone, then play low C."))}
- else show_(null,null,{free:T("Tuner: play any note."),quiz:T("Eight random fingerings in a row."),measure:T("The scale from C to high F, note by note.")}[tm.mode]);tunerUi()};
+ else show_(null,null,{free:T("Tuner: play any note."),quiz:T("Eight random fingerings in a row."),measure:T("The scale from C to {x}, note by note.",{x:nname(Math.max(...NATURALS.filter(m=>COVER[m]!==undefined)))})}[tm.mode]);tunerUi()};

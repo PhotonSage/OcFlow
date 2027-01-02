@@ -269,7 +269,7 @@ function schedule(t0,from,countIn){
  const click=(...a)=>due.push([a[1],()=>tone(...a)]);
  const beat=60/+$("bpm").value,metro=$("metro").checked,mult=2**((+$("oct").value-12+trans)/12);
  const list=seq().slice(from),off=offset(list[0]);let p=countIn?cur.meter+off:off%1;const origin=t0-swing(p);
- const unit=clickUnit(),per=Math.round(cur.meter/unit)||1;   // clicks in a bar
+ const unit=clickUnit(),per=cur.free?1e9:Math.round(cur.meter/unit)||1;   // clicks in a bar
  if(countIn)for(let i=0;i*unit<p-1e-6;i++)click(i%per?1200:1800,origin+i*unit*beat,.04,.25);
  const ns=list.map(i=>flat[i]),sing=singer(x=>440*2**((x+12-69)/12)*mult,$("trills").checked,(parts,t)=>due.push([t,()=>breath(parts,t)]));let shift=0;   // time gained by fermatas
  for(let i=0;i<ns.length;i++){const n=ns[i];const s=origin+shift+swing(p),e=origin+shift+swing(p+n.d)+holdOf(n)*beat;events.push({el:n.el,s,e,pos:from+i,m:n.midi===null?null:n.midi+trans});
@@ -280,8 +280,9 @@ function schedule(t0,from,countIn){
  makeDue(document.hidden?Infinity:undefined);
  return origin+shift+swing(p)}
 // Keep a note in sight: in the middle of what the bars at the top and bottom leave free
-function inSight(el){const r=el.getBoundingClientRect(),top=$("transport").getBoundingClientRect().bottom,low=innerHeight-$("bottom").offsetHeight;
- if(r.top<top+20||r.bottom>low-Math.min(40,(low-top)/6))scrollBy({top:(r.top+r.bottom-Math.max(0,top)-low)/2,behavior:calm()})}
+function inSight(el){const top=Math.max(0,$("transport").getBoundingClientRect().bottom),low=innerHeight-$("bottom").offsetHeight,grip=document.querySelector(`#score .ug[data-i="${flat.findIndex(n=>n.el===el)}"]`);
+ const r=el.getBoundingClientRect(),end=Math.max(r.bottom,grip?grip.getBoundingClientRect().bottom:0);   // with its fingering
+ if(r.top<top+20||end>low-(grip?4:Math.min(40,(low-top)/6)))scrollBy({top:end-r.top>low-top-24?r.top-top-12:(r.top+end-top-low)/2,behavior:calm()})}
 function start(countIn=$("cnt").checked){if(!flat.length)return;if(wm)waitStop();stop();noteBox(null);audio();
  master=ctx.createGain();master.connect(output());playing=true;awake();setBtn($("play"),"pause");
  const lead=countIn?swing(cur.meter+offset(curNote())):0;

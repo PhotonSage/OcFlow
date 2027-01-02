@@ -18,6 +18,8 @@ Roles: inventor writes cases, testers run them, lead reproduces, fixes, adds per
 
 - Round 2 C/D and round 3 F/G/H: breath pauses, going back after a pause, trills held long, ringing tone after a jump; metronome accents, bar numbers, chords, spacers, damaged storage, backup marks, old encodings, duplicate titles, playing in (tempo, long breaks); reverb, soft background music, silent microphone, octave error above 3400 Hz; Ctrl+P, phone sideways, pinch zoom, long titles, keyboard shortcuts, high contrast, pasted tunes, no meter.
 
+- Round 4: follow mode now tracks the place over the whole piece (`locate` in wait.js: points per note). Fuzz (480 runs, 8 % slips, dist/night/fuzz.py): ahead by more than 4 notes 19 to 48 -> 0 runs; stuck for more than 15 right notes about 5 % -> 3 % (almost all in the four-note pattern of Carol of the Bells). User journeys: undo after pasting a tune, songs without M:, difficulty menu growing, fingering out of sight at 200 %, German key names, third endings.
+
 ## Ideas / taste (for Benni)
 - Backup file without favourites, tempo and key: include them, or say so?
 - Library "Nothing found": a button that clears the filters. Tempo slider ends at 140 (Swallowtail is written faster).
@@ -26,7 +28,9 @@ Roles: inventor writes cases, testers run them, lead reproduces, fixes, adds per
 
 - Renaming a browser song leaves the old copy: wanted?
 - Small tap targets on the phone (24 to 30 px), landscape phone: note keys of the editor and "Start microphone" in calibration below the edge, white on orange only 2.4:1, search placeholder cut off.
-- New behaviour to judge: after a pause of more than 5 s follow mode goes back with the player who starts an earlier phrase again.
+- Library: say on the card when a song does not fit the chosen ocarina ("Easy" songs that a 6-hole pendant cannot play).
+- Bar numbers on sheet, PDF and paper (a tip may speak of "bar 5"). Key per ocarina instead of per song. One typo in the search finds nothing.
+- New behaviour to judge: after about 5 right notes follow mode goes back with a player who practises a passage once more. After a pause of more than 5 s follow mode goes back with the player who starts an earlier phrase again.
 
 ## Open
 - Known limit: very strong waver (dips under 40 %) on long notes counts as a new attack (A7).
@@ -43,4 +47,4 @@ Roles: inventor writes cases, testers run them, lead reproduces, fixes, adds per
 Sound switchable (Instrument: clear, soft, wide), performance.
 
 ## Next
-Round 4: cases-4.md (bundles I follow mode, J user journeys). Then the morning overview.
+Round 5: tester-i (tracking in wait.js, result-i.md) and reviewer-5 (whole diff, result-r.md). Fix, test (ptest.py, sweep.py, fuzz.py, vid.py), commit, then the morning overview.
