@@ -41,29 +41,39 @@ function note_(c,key,value){const e=wm.off.get(c.i)||{};if(value)e[key]=value;el
 const words=e=>[e.verdict&&(e.verdict==="short"?T("short"):T("long")),e.pitch&&(e.pitch==="low"?"↓ "+T("flat"):"↑ "+T("sharp"))].filter(Boolean).join(" · ");
 function wordAt(el,text,cls){const bx=head(el).getBBox(),t=svgEl("text",{x:bx.x+bx.width/2,y:aboveNote(el)-(cls==="now"?8:0),class:"dur word "+cls});
  t.textContent=text;return el.ownerSVGElement.appendChild(t)}
-// Intonation of a finished note: median after the attack, against concert pitch. The calibration
-// only helps to recognise notes: blown unevenly it would move the mark. It is still required, and
-// whole semitones are taken from it (an ocarina in another key).
-const PTOL=.3;
+// Intonation of a finished note: median after the attack, against the notes around it. An ocarina that sounds
+// lower as a whole, or a gentle breath, is in tune with itself; how far all of it is from concert pitch is said
+// once at the end. One note alone has no neighbours: there concert pitch counts. The calibration only helps to
+// recognise notes: blown unevenly it would move the mark. It is still required, and whole semitones are taken
+// from it (an ocarina in another key).
+const PTOL=.3,AROUND=6;
+const pitchWord=v=>v<-PTOL?"low":v>PTOL?"high":null;
+// own level around entry k of wm.tuned; too few notes say nothing yet
+function ownLevel(k){if(seq().length===1)return 0;const a=wm.tuned.slice(Math.max(0,k-AROUND),k+AROUND+1);return a.length<4?null:median(a.map(x=>x.v))}
 function pitchClose(c){if(!c||!isCal($("oct").value)||c.cents.length<5)return;
  const cal=calLoad($("oct").value),
   // with 8 holes every note was played in by itself, and nobody can change how it sounds: there its own pitch is right
-  v=median(c.cents.slice(2))-(eight()?calOffset(cal,c.m):Math.round(calOffset(cal,60))),pitch=v<-PTOL?"low":v>PTOL?"high":null;note_(c,"pitch",pitch);c.el.pitchMark?.remove();
+  v=median(c.cents.slice(2))-(eight()?calOffset(cal,c.m):Math.round(calOffset(cal,60)));
+ wm.tuned.push({i:c.i,v});const own=ownLevel(wm.tuned.length-1),pitch=own===null?null:pitchWord(v-own);note_(c,"pitch",pitch);c.el.pitchMark?.remove();
  if(pitch){const t=c.el.pitchMark=wordAt(c.el,words({pitch}),"now");t.addEventListener("animationend",()=>t.remove())}}
 // The next note starts at time t: judge the one before. clean = reached without mistakes in between
 // (the last note of a round sounds into the next one: the words about the round come after it)
 function durClose(t,clean){const c=wm.cur;durJudge(t,clean);if(c?.seam)durSummary()}
-function durJudge(t,clean){const c=wm.cur;wm.cur=null;if(!c)return;pitchClose(c);if(!clean||c.fermata||cur.free)return c.g.remove();
+// last: the last note of the piece. It may be held as long as one likes, and says nothing about the tempo
+function durJudge(t,clean,last){const c=wm.cur;wm.cur=null;if(!c)return;pitchClose(c);if(!clean||c.fermata||cur.free)return c.g.remove();
  // Tempo: a pause for breath or for reading the next note must not count as note length, so take the
  // shorter of "until the next note" and "as long as it sounded" (plus the tongue gap)
- const spb=ownSpb();wm.beats=[...wm.beats,Math.min((t-c.t0)/c.full,1.1*c.sound/c.note)].slice(-8);if(!spb)return c.g.remove();
+ const spb=ownSpb();if(!last)wm.beats=[...wm.beats,Math.min((t-c.t0)/c.full,1.1*c.sound/c.note)].slice(-8);if(!spb)return c.g.remove();
  // Judged by how long the note sounded, not by when the next one started
- const r=c.sound/(c.note*spb),verdict=r>1.4?"long":r<.65?"short":"ok";
+ const r=c.sound/(c.note*spb),verdict=r>1.4?last?"ok":"long":r<.65?"short":"ok";
  document.querySelectorAll("#score g.dur").forEach(g=>g!==c.g&&g.remove());c.g.classList.add(verdict);wm.rated++;if(verdict==="ok")wm.inTime++;note_(c,"verdict",verdict==="ok"?null:verdict);
  $("w_tempo").textContent=T("your tempo: {n} BPM",{n:Math.round(60/ownSpb())})}
 // After a run: a word above every note that was off
 let lastRun=[];   // stays until the next run, so that the sheet can be drawn again
-function durSummary(){durClear();lastRun=[...wm.off];wm.off.clear();durWords()}
+function durSummary(){durClear();
+ // now the notes after each one are known too
+ wm.tuned.forEach((x,k)=>{if(k<wm.round)return;const own=ownLevel(k);note_(x,"pitch",own===null?null:pitchWord(x.v-own))});wm.round=wm.tuned.length;
+ lastRun=[...wm.off];wm.off.clear();durWords()}
 function durWords(){for(const[i,e]of lastRun){const el=flat[i]?.el;if(el)el[e.verdict?"durMark":"pitchMark"]=wordAt(el,words(e),"sum")}}
 // The sheet was drawn again: put the words and the bar of the sounding note back
 function waitRedrawn(){durWords();const c=wm?.cur;if(c){c.el=flat[c.i].el;durBar(c);durGrow()}}
@@ -74,9 +84,9 @@ function waitShow(msg,cls){const n=waitNote(),m=n.midi+trans,c=COVER[m];wm.shown
  inSight(n.el);
  $("w_grip").innerHTML=c===undefined?"":`<svg viewBox="0 0 380 330">${ocarina(c)}</svg>`;
  $("w_note").textContent=nname(m);$("waitbar").style.setProperty("--done",Math.round(100*pos/seq().length)+"%");$("w_msg").textContent=msg||(c===undefined?T("Your ocarina has no fingering for this note. Skip it or change the key."):T("Play this note."));$("waitbar").dataset.cls=cls||""}
-function waitArm(){Object.assign(wm,{held:0,got:[],wrong:null,wrongFor:0,missed:false,stale:true,strays:0,rep:false,gapAt:null,endAt:null})}
+function waitArm(){Object.assign(wm,{held:0,got:[],wrong:null,wrongFor:0,missed:false,stale:true,strays:0,rep:false,gapAt:null,endAt:null,ending:null})}
 function waitBegin(){const p=waitFrom(pos);pos=p<0?waitFrom(0):p;if(pos<0){pos=0;return waitStop()}
- wm={close:wm?.close,grace:0,on:false,quiet:0,paused:false,t:0,done:0,first:0,joined:0,hard:{},heard:[],lens:[],points:null,trail:[],from:null,louds:[],loudAt:0,soft:0,sound:!!wm?.sound,told:false,devs:[],counted:false,tone:null,toneFor:0,toneN:0,strays:0,prev:null,again:false,level:0,last:null,peak:0,gap:null,mute:0,cur:null,beats:[],rated:0,inTime:0,off:new Map()};durClear();$("w_tempo").textContent="";waitArm();waitShow()}
+ wm={close:wm?.close,grace:0,on:false,quiet:0,paused:false,t:0,done:0,first:0,joined:0,hard:{},heard:[],lens:[],points:null,trail:[],from:null,louds:[],loudAt:0,soft:0,sound:!!wm?.sound,told:false,devs:[],counted:false,tone:null,toneFor:0,toneN:0,strays:0,prev:null,again:false,level:0,last:null,peak:0,gap:null,mute:0,cur:null,beats:[],rated:0,inTime:0,off:new Map(),tuned:[],round:0};durClear();$("w_tempo").textContent="";waitArm();waitShow()}
 function waitAdvance(skipped,msg){const n=waitNote(),i=seq()[pos],onset=wm.t-wm.held;
  if(skipped){wm.cur?.g.remove();wm.cur=wm.last=null;wm.grace=0}
  else{durClose(onset,!wm.missed&&wm.cur?.next===i);
@@ -91,11 +101,21 @@ function waitAdvance(skipped,msg){const n=waitNote(),i=seq()[pos],onset=wm.t-wm.
  if(!skipped&&wm.paused&&++wm.since>6)wm.paused=false;   // back in the flow
  wm.prev=n.midi+trans;wm.slip=!skipped&&(wm.missed||wm.strays>1);   // a wrong tone came before this note
  let next=waitFrom(pos+1);
- if(next<0){if(!$("loop").checked)return waitFinish();next=waitFrom(0);if(wm.cur)wm.cur.seam=true;else durSummary()}
+ if(next<0){if(!$("loop").checked)return skipped||!wm.on?waitFinish():waitLast();next=waitFrom(0);if(wm.cur)wm.cur.seam=true;else durSummary()}
  pos=next;wm.again=waitNote().midi+trans===wm.prev&&(!skipped||wm.on);   // same note again: needs a new attack first
  waitArm();wm.rep=wm.again;waitShow(wm.again?T("Same note: tongue it again."):msg,skipped?"":"ok")}
+// How the whole run was tuned: said once, not at every note
+function pitchText(){if(wm.tuned.length<4||seq().length===1||document.body.classList.contains("nolen"))return"";const v=median(wm.tuned.map(x=>x.v)),n=Math.round(Math.abs(v)*100);
+ return Math.abs(v)<=PTOL?"":" "+(v<0?T("All in all about {n} cents lower than concert pitch. That only matters when you play with others.",{n}):T("All in all about {n} cents higher than concert pitch. That only matters when you play with others.",{n}))}
+// The last note has begun: it is shown and measured like all others, the run ends when it does
+function waitLast(){wm.ending={quiet:0,other:0};$("waitbar").style.setProperty("--done","100%");$("waitbar").dataset.cls="ok";$("w_msg").textContent=T("Last note: hold it.")}
+function waitLastStep(f,dt){const e=wm.ending,c=wm.cur,off=f?fingered(f,+$("oct").value)-c.m:null;wm.t+=dt;
+ if(f&&(Math.abs(off)<=WTOL||c.orn.some(m=>Math.abs(off+c.m-m)<=WTOL))){e.quiet=e.other=0;c.sound=wm.t-c.t0;if(Math.abs(off)<=WTOL)c.cents.push(rawFingered(f,+$("oct").value)-c.m);durGrow();return}
+ if(f)e.other+=dt;else e.quiet+=dt;
+ if(e.quiet<.3&&e.other<.2)return;
+ const clean=!wm.missed;wm.t=c.t0+c.sound;wm.cur=c;durJudge(wm.t,clean,true);waitFinish()}
 function waitFinish(){const hard=Object.entries(wm.hard).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([m,k])=>`${nname(+m+trans)} (${k}×)`).join(", ");
- const text=T("Done: {n} notes in {s} s, {f} of them first time.",{n:wm.done,s:Math.round(wm.t),f:wm.first})+(hard?" "+T("Trickiest: {x}.",{x:hard}):"")+(wm.joined?" "+T("Repeated notes that sounded like one long note: {n}. Tongue them more clearly.",{n:wm.joined}):"")+(wm.rated&&!document.body.classList.contains("nolen")?" "+T("Note lengths: {a} of {b} fit.",{a:wm.inTime,b:wm.rated}):"");
+ const text=T("Done: {n} notes in {s} s, {f} of them first time.",{n:wm.done,s:Math.round(wm.t),f:wm.first})+(hard?" "+T("Trickiest: {x}.",{x:hard}):"")+(wm.joined?" "+T("Repeated notes that sounded like one long note: {n}. Tongue them more clearly.",{n:wm.joined}):"")+(wm.rated&&!document.body.classList.contains("nolen")?" "+T("Note lengths: {a} of {b} fit.",{a:wm.inTime,b:wm.rated}):"")+pitchText();
  pitchClose(wm.cur);wm.cur=null;durSummary();
  waitClose();$("w_msg").textContent=text;$("w_note").textContent="🎉";$("w_grip").innerHTML="";$("waitbar").dataset.cls="ok";
  flat.forEach(x=>x.el.classList.remove("now"));pos=0}
@@ -165,6 +185,7 @@ function waitStep(f,level,dt,dip=level){if(!wm)return;
  // counts softer ones are heard again, in case the player has moved away from the microphone
  if(f&&wm.louds.length>2&&level<.07*median(wm.louds)*2**((wm.loudAt-wm.t)/6)){f=null;
   wm.soft+=dt;if(wm.soft>1.5&&wm.soft-dt<=1.5)waitShow(T("Much softer than before. Is that you? Then play a little louder."))}
+ if(wm.ending)return waitLastStep(f,dt);
  const run=wm,x=f?fingered(f,+$("oct").value):null;
  // moved to another note while blowing: that tone belongs to the old place until it ends
  if(wm.ring!=null){if(f&&Math.abs(x-wm.ring)<.6){wm.t+=dt;wm.ringPeak=Math.max(level,wm.ringPeak*.98);
@@ -172,7 +193,7 @@ function waitStep(f,level,dt,dip=level){if(!wm)return;
    if(wm.ringEnd===undefined||wm.t-wm.ringEnd<.15&&!(wm.ringLow&&level>wm.ringPeak*.7))return}   // dying away, not blown anew
   wm.ring=null}
  wm.x=x;waitHear(f,level,dt,dip);
- if(wm!==run)return;if(!f){wm.tone=null;return}
+ if(wm!==run||wm.ending)return;if(!f){wm.tone=null;return}
  waitTrack(x,dt)}
 /* The end of the piece. The last note may also be one in the middle, for a player who went back or was lost: if what was
    heard leaves a doubt, the piece ends only when silence follows (wm.endAt). */

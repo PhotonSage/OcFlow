@@ -10,6 +10,8 @@ The version number lives in `VERSION`.
 - Follow mode works in rooms with a long echo and is not moved on by soft music or a second player in the background. It says so when the microphone delivers no sound, or when you suddenly play much softer
 - Follow mode: blowing a little sharp, vibrato, trills, grace notes and a wavering breath no longer turn right notes red or run ahead; fast repeated notes are kept apart, and after a run it tells you which ones sounded like one long note
 - Follow mode: loops start again cleanly even if the last note was missed; changing the key, jumping or the space bar no longer end it; another number of holes asks for the calibration; very high ocarinas are no longer heard an octave too low
+- Follow mode: the last note is shown and measured until you stop, instead of ending the run as soon as it begins
+- Follow mode: “flat” and “sharp” compare a note with the notes around it. An ocarina that sounds lower as a whole no longer gets “flat” over every note; it is said once at the end
 - Calibration starts listening right away, shows how long to hold, repeats only the note that does not fit and ends with a “Done” button; it says so when the browser cannot save it. A wrong low C no longer leads into a dead end
 - Song folder (Chrome and Edge): open a folder with `.abc` files; the editor saves straight into the file, also under a new title
 - Library: genres as coloured tiles instead of a long list of checkboxes, sorting by title, difficulty or artist, number of songs found, and the list uses the whole window

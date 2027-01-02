@@ -571,7 +571,7 @@ with sync_playwright() as p:
     ph.on("pageerror", lambda e: errors.append(str(e)))
     ph.goto(URL)
     r = ph.evaluate("""(()=>{const go=cal=>{store.set('cal-'+$('oct').value,cal);pos=0;wm={close(){}};waitBegin();const ys=[];
-        for(const o of[0,-.45,.45,0]){const m=waitNote().midi+trans,f=440*2**((m+o+ +$('oct').value-69)/12);
+        for(const o of[0,0,0,0,-.45,.45,0]){const m=waitNote().midi+trans,f=440*2**((m+o+ +$('oct').value-69)/12);
           for(let i=0;i<12;i++)waitStep(f,.2,.04);for(let i=0;i<2;i++)waitStep(null,0,.04)}
         const found=[...wm.off.values()].map(e=>e.pitch).filter(Boolean);durSummary();
         const gaps=[...document.querySelectorAll('#score .dur.word.sum')].map(t=>{const w=document.querySelector('#score .abcjs-top-line').getBBox().y;return w-t.getAttribute('y')});
@@ -588,7 +588,7 @@ with sync_playwright() as p:
         const due=waitNote().midi+trans,flags=[...wm.off.values()].map(e=>e.pitch).filter(Boolean);
         for(let i=0;i<10;i++){waitStep(g,.05,.04,.01);waitStep(g,.2,.04)}const msg=$('waitbar').dataset.cls;
         waitStop();return [flags,due!==n,msg]})()""")
-    check("follow mode: intonation is measured against concert pitch, not the calibration", r[0] == [])
+    check("follow mode: the calibration does not move the intonation marks", r[0] == [])
     check("follow mode: a note that rings on is not called wrong", r[1] and r[2] != "bad")
     ph.close()
 
@@ -630,7 +630,12 @@ with sync_playwright() as p:
     check("follow mode: selecting only rests goes on with the next note", cu.evaluate("(async()=>{S('C D z2 | E4 |]');setSel(2,2);dispatchEvent(new PointerEvent('pointerup'));await new Promise(r=>setTimeout(r,50));return[sel,pos]})()") == [None, 3])
     check("follow mode: changing the key, jumping and a tap in the second pass keep it running", cu.evaluate("""(async()=>{S('|: C D E F | G A B c :|]');P([60,62,64,65,67,69,71,72,60,62]);setCursor(seq()[pos]);waitMoved(true);const a=pos;$('up').click();const b=[pos,!!wm&&waitNote().midi+trans];
         P([65]);const c=pos;jump(pos+1);const d=[pos,waitLive()];loadSong(0);return[a,b,c,d,!!wm,$('waitbar').hidden]})()""") == [10, [10, 65], 11, [12, True], False, True])
-    check("follow mode: what was off stays on the sheet when it is drawn again", cu.evaluate("(()=>{S('C D E F | G A B c |]');P([60.5,62.5,64]);redraw();P([65,67,69,71,72]);const n=document.querySelectorAll('#score .dur.sum').length;redraw();return[n>1,n===document.querySelectorAll('#score .dur.sum').length]})()") == [True, True])
+    check("follow mode: what was off stays on the sheet when it is drawn again", cu.evaluate("(()=>{S('C D E F | G A B c |]');P([60.5,62.5,64]);redraw();P([65,67,69,71,72]);H(0,.4);const n=document.querySelectorAll('#score .dur.sum').length;redraw();return[n>1,n===document.querySelectorAll('#score .dur.sum').length]})()") == [True, True])
+    r = cu.evaluate("""(()=>{const low=[60,62,64,65,67,69,71,72].map(m=>m-.5);S('C D E F | G A B c | C4 |]');P(low);H(59.5,1.5);const mid=[!!wm,pos,wm.cur.sound>1.4,+[...document.querySelectorAll('#score g.dur .fill')].at(-1).getAttribute('width')>10];H(0,.5);
+        const done=[!wm,lastRun.filter(([,e])=>e.pitch).length,/about 50 cents lower/.test($('w_msg').textContent)];
+        S('C D E F | G A B c | C4 |]');P(low.map((m,k)=>k===4?m+.5:m));H(59.5,1);H(0,.5);return[mid,done,lastRun.filter(([,e])=>e.pitch).map(([i,e])=>[i,e.pitch])]})()""")
+    check("follow mode: the last note is shown and measured until it ends", r[0] == [True, 8, True, True] and r[1][0])
+    check("follow mode: an ocarina that is low as a whole is said once, only the note that stands out is marked", r[1][1:] == [0, True] and r[2] == [[4, "high"]])
     check("follow mode: one looped note is judged too; skipping before the first tone works", cu.evaluate("""(()=>{S('G4 | A4 |]',60,true);setSel(0,0);pos=0;waitMoved(true);H(66.55,3);H(0,.15);H(66.55,1);const a=document.querySelectorAll('#score .dur.word').length>0;S('C C G G |]');H(0,.5);$('w_skip').click();H(0,.5);H(60,.6);const b=pos;loadSong(0);$('loop').checked=false;return[a,b]})()""") == [True, 2])
     check("follow mode: a slip near the end does not keep the piece from ending; small notes that are not written do not lead away", cu.evaluate("""(()=>{S('C D E F | G A B c | A2 G2 | F4 |]');P([60,62,64,65,67,69,71,72,69,64]);H(65,1);H(0,2.5);let a=!wm;S('C D E F | G G |]');P([60,62,64,65,69]);H(67,.6);H(0,3);a=a&&!!wm;H(0,1);a=a&&!wm;S('C D E F | G G |]');P([60,62,64,65,67]);H(0,5);a=a&&!!wm;
         S('C D E F|c B A G|g f e d|c2 C2|]');P([60,62,64,65]);for(const m of[79,77,76])H(m,.12);P([72]);return[a,pos]})()""") == [True, 5])
@@ -844,6 +849,10 @@ with sync_playwright() as p:
     r = ei.evaluate("""(()=>{$('under').checked=true;const was=$('oct').value;holes('8');const a=[document.querySelectorAll('.ug,#score .out').length,$('range').textContent.includes('does not know')];
         calSkipped=true;$('wait').click();a.push(!$('w_ask').hidden,$('w_nocal').hidden);$('wait').click();calSkipped=false;$('test').click();
         a.push(tm.mode,[...$('t_modes').children].filter(b=>!b.disabled).length);return a})()""")
+    # the lowest note blown half a semitone sharp: the row is still the scale C D E F G A Bb B C. Saved by an older version, hand-set fingerings move along
+    scale = ei.evaluate("""(()=>{const p=[77.55,79.4,81.19,82.27,84.01,85.97,86.98,87.73,88.83],meas=Object.fromEntries(ROW8.map((c,n)=>[c,p[n]])),g=ownGrips(meas),e={name:'x',holes:8,oct:'18.00',meas,pick:{62:'abcdefs'}};
+        return[ROW8.map(c=>+Object.keys(g).find(m=>g[m].c===c)),ownValid(e),e.pick,ownValid(e)&&e.pick,ownText(e).startsWith('F5 to F6')]})()""")
+    check("8 holes: opening one hole after the other gives the scale, also with a sharp lowest note", scale == [[60, 62, 64, 65, 67, 69, 70, 71, 72], True, {"63": "abcdefs"}, {"63": "abcdefs"}, True])
     check("8 holes: nothing is claimed before it is played in", r == [0, True, True, True, "cal", 1])
     r = ei.evaluate("""(()=>{begin();const seen=playIn(P),rows=ownGrips(ms.meas,ms.pick),sure=Object.values(rows).filter(r=>r.sure).length,all=Object.keys(rows).length;
         const off=Object.entries(rows).map(([m,r])=>Math.abs(P(r.c)-74.35+60-m));
@@ -866,7 +875,7 @@ with sync_playwright() as p:
     ei.evaluate("""window.hz=p=>440*2**((p-69)/12);window.blow=p=>{for(let i=0;i<45&&!ms.wait;i++)tunerStep(hz(p),.04);for(let i=0;i<12&&tm.running;i++)tunerStep(null,.04)};
         window.P=c=>calActive().meas[c];window.holes=v=>{$('holes').value=v;$('holes').dispatchEvent(new Event('change'))};0""")
     r = ei.evaluate("""(()=>{loadSong(SONGS.findIndex(s=>s.title==='All My Little Ducklings'));transpose(0);setSel(0,5);pos=0;wm={close(){}};$('loop').checked=false;waitBegin();const list=[...new Set(seq())].map(i=>flat[i].midi);
-        for(const m of list){if(!wm)break;for(let i=0;i<8;i++)waitStep(hz(P(COVER[m])),.2,.04);for(let i=0;i<3;i++)waitStep(null,0,.04,0)}
+        for(const m of list){if(!wm)break;for(let i=0;i<8;i++)waitStep(hz(P(COVER[m])),.2,.04);for(let i=0;i<3;i++)waitStep(null,0,.04,0)}for(let i=0;i<8;i++)waitStep(null,0,.04,0);
         const a=[!wm,$('w_msg').textContent.includes(`${list.length} of them first time`)];waitStop();sel=null;transpose(12);a.push(document.querySelectorAll('#score .out').length===bad(12).length&&bad(12).length>0,
           flat.filter(n=>n.midi!==null&&COVER[n.midi+12]===undefined).length===bad(12).length);transpose(0);return a})()""")
     check("8 holes: follow mode knows its notes, unplayable ones are marked", r == [True] * 4)
@@ -1013,7 +1022,7 @@ with sync_playwright() as p:
     check("playback: a slur is one breath, without one every note starts anew", r == [["true,true,true", tune], ["false,false,false", tune], ["false,false,false", tune], ["true,true,true", "60,60,62,0"], ["false,true,false", tune]])
     r = oe("""()=>{addSongs('X:1\\nT:Rep\\nC:t\\nM:4/4\\nL:1/4\\nQ:1/4=90\\nK:C\\nC D D E | F G G A | C4 |]\\n');const out=[];
         for(const how of['held','tongued','short']){pos=0;sel=null;$('loop').checked=false;$('waitbar').hidden=false;wm={};waitBegin();const go=(m,k)=>{for(let i=0;i<k;i++)waitStep(m?440*2**((m+ +$('oct').value-69)/12):null,m?.2:0,.04)};
-         for(const m of[60,62,62,64,65,67,67,69,60]){const second=m===go.last;go.last=m;if(!wm)break;if(how==='held'&&second){go(m,15);go(null,2);continue}if(how==='short'&&second){go(m,1);go(null,2);continue}go(m,15);if(!(how==='held'&&(m===62||m===67)))go(null,2)}
+         for(const m of[60,62,62,64,65,67,67,69,60]){const second=m===go.last;go.last=m;if(!wm)break;if(how==='held'&&second){go(m,15);go(null,2);continue}if(how==='short'&&second){go(m,1);go(null,2);continue}go(m,15);if(!(how==='held'&&(m===62||m===67)))go(null,2)}go(null,8);
          out.push([!wm,/one long note: 2/.test($('w_msg').textContent),/one long/.test($('w_msg').textContent)]);waitStop()}return out}""")
     check("follow mode: names repeated notes that were held, not those tongued or too short", r == [[True, True, True], [True, False, False], [True, False, False]])
     op.set_viewport_size({"width": 375, "height": 740}); op.wait_for_timeout(500); op.click("#ornadd") if op.is_visible("#ornadd") else oe("ornMode(true)")

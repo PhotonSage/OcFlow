@@ -24,10 +24,13 @@ function pitchModel(meas){const low=meas[FULL8],share={},area=c=>2**((meas[c]-lo
  // real ocarinas differ a little from the formula: fingerings already played in correct their neighbours
  const known=Object.entries(meas).map(([c,p])=>[c,p-plain(c)]).filter(x=>!isNaN(x[1]));
  return c=>{if(meas[c]!==undefined)return meas[c];let s=0,w=.02;for(const[g,d]of known){const q=4**-differ(g,c);s+=q*d;w+=q}return plain(c)+s/w}}
-// The pitch of written C minus 60. Not simply the lowest note: the tuning under which the whole basic row fits best
+// The pitch of written C minus 60. Not simply the lowest note: the tuning under which the whole basic row fits best.
+// The lowest note is easily blown half a semitone off, and then two tunings a semitone apart fit equally well. Opening one
+// hole after the other gives the scale C D E F G …, so the tuning that makes the row that scale wins.
+const SCALE8=[0,2,4,5,7,9,10,11];
 function tuning(meas){const low=meas[FULL8],row=ROW8.filter(c=>meas[c]!==undefined).map(c=>meas[c]-low);
- const miss=t=>row.reduce((s,p)=>s+(p-t-Math.round(p-t))**2,0)+.05*t*t;
- return low-60+range(-9,9).map(k=>k/20).sort((a,b)=>miss(a)-miss(b))[0]}
+ const miss=t=>row.reduce((s,p)=>s+(p-t-Math.round(p-t))**2,0)+.05*t*t+.05*row.filter(p=>!SCALE8.includes((Math.round(p-t)+12)%12)).length;
+ return low-60+range(-12,12).map(k=>k/20).sort((a,b)=>miss(a)-miss(b))[0]}
 // One fingering per written note: {c: closed holes, off: semitones off, sure: measured, own: set by hand}
 function ownGrips(meas,pick={}){if(meas?.[FULL8]===undefined)return{};
  const at=pitchModel(meas),base=tuning(meas),pitch={},rows={},row=(c,m)=>({c,off:pitch[c]===undefined?null:pitch[c]-m,sure:meas[c]!==undefined});
@@ -48,15 +51,18 @@ const ownCover=e=>Object.fromEntries(Object.entries(e?ownGrips(e.meas,e.pick):{}
 const soundName=p=>NAMES[Math.round(p)%12]+(Math.floor(Math.round(p)/12)-1);
 // Holes of the basic row whose fingering found no note of its own: it sounds almost like its neighbour
 const crowded=meas=>{const used=Object.values(ownGrips(meas)).map(r=>r.c);return ROW8.flatMap((c,n)=>meas[c]!==undefined&&!used.includes(c)?[n]:[])};
+// Saved when the same measurement still gave another tuning: fingerings set by hand keep their sound, so they move with the names
+function ownMoved(e){const d=e.oct==null||isNaN(+e.oct)?0:Math.round(+e.oct-tuning(e.meas));
+ return d?Object.fromEntries(Object.entries(e.pick).map(([m,c])=>[+m+d,c]).filter(([m])=>m>60&&m<=TOP8)):e.pick}
 // Files are untrusted
 function ownValid(e){const grip=c=>typeof c==="string"&&/^a?b?c?d?e?f?s?t?$/.test(c),num=(v,a,b)=>typeof v==="number"&&v>=a&&v<=b,obj=o=>!!o&&typeof o==="object"&&!Array.isArray(o),note=m=>/^\d\d$/.test(m)&&m>60&&m<=TOP8;
  return !!e&&typeof e==="object"&&typeof e.name==="string"&&obj(e.meas)&&obj(e.pick)&&FULL8 in e.meas&&Object.entries(e.meas).every(([c,p])=>grip(c)&&num(p,36,110))&&
-  Object.entries(e.pick).every(([m,c])=>note(m)&&grip(c))&&!!Object.assign(e,{oct:ownOct(e.meas),cal:ownCal(e.meas,e.pick)})}   // always derived, never read
+  Object.entries(e.pick).every(([m,c])=>note(m)&&grip(c))&&!!Object.assign(e,{pick:ownMoved(e)})&&!!Object.assign(e,{oct:ownOct(e.meas),cal:ownCal(e.meas,e.pick)})}   // always derived, never read
 // Always with decimals, so that it differs from the fixed instruments
 const ownOct=meas=>tuning(meas).toFixed(2);
 const ownCal=(meas,pick)=>Object.fromEntries(Object.entries(ownGrips(meas,pick)).filter(([,r])=>r.sure&&!(r.own&&Math.abs(r.off)>.6)).map(([m,r])=>[m,Math.round(r.off*100)/100]));   // a fingering set by hand that is another note says nothing about this one
-function ownText(e){const r=Object.values(ownCover(e)),k=r.filter(c=>c.includes("?")).length,low=e.meas[FULL8];
- return T(k?"{a} to {b}: {n} notes, {k} of them only calculated (?).":"{a} to {b}: {n} notes.",{a:soundName(low),b:soundName(+e.oct+Math.max(...Object.keys(ownCover(e)))),n:r.length,k})}
+function ownText(e){const r=Object.values(ownCover(e)),k=r.filter(c=>c.includes("?")).length;
+ return T(k?"{a} to {b}: {n} notes, {k} of them only calculated (?).":"{a} to {b}: {n} notes.",{a:soundName(+e.oct+60),b:soundName(+e.oct+Math.max(...Object.keys(ownCover(e)))),n:r.length,k})}
 
 /* Playing in. ms.meas and ms.pick are what is being worked on; ms.ask: another calibration is in use, so ask before replacing it */
 let ms=null,msPlan=null;   // msPlan: what the next start of the microphone measures (null: everything, from the start)
@@ -116,9 +122,9 @@ function msSave(fresh){const list=calList();let e=fresh?null:list.find(x=>x.id==
 function msClose(){if(tm.mode==="cal"&&ms&&!ms.ask&&!ms.saved&&ms.meas[FULL8]!==undefined)msSave(ms.fresh);ms=msPlan=null}
 
 // The result: every note with its fingering, to check and to change
-function msResult(){tm.result=true;tm.ask=ms.ask;tm.why="";const rows=ownGrips(ms.meas,ms.pick),low=ms.meas[FULL8],keys=Object.keys(rows).map(Number),hi=Math.max(...keys),open=keys.filter(m=>!rows[m].sure).length,none=hi-59-keys.length;
+function msResult(){tm.result=true;tm.ask=ms.ask;tm.why="";const rows=ownGrips(ms.meas,ms.pick),keys=Object.keys(rows).map(Number),hi=Math.max(...keys),open=keys.filter(m=>!rows[m].sure).length,none=hi-59-keys.length;
  $("t_live").hidden=true;$("t_report").hidden=true;
- $("t_dhead").textContent=T("Your ocarina plays {a} to {b}",{a:soundName(low),b:soundName(tuning(ms.meas)+hi)});
+ $("t_dhead").textContent=T("Your ocarina plays {a} to {b}",{a:soundName(tuning(ms.meas)+60),b:soundName(tuning(ms.meas)+hi)});
  $("t_dvals").textContent=T("OcFlow writes its lowest note as C, as for other ocarinas.");
  $("t_dmsg").textContent=[ms.note,open?T("Fingerings with “?” are only calculated. Play them in to make sure."):"",T("Tap a hole to change a fingering."),crowded(ms.meas).length?T("Almost the same note as the one next to it, so left out: hole {n}.",{n:crowded(ms.meas).join(", ")}):"",none?T("Notes without a fingering: {n}.",{n:none}):"",
   ms.ask?T("Nothing is saved yet: “{n}” is still in use. What should happen with the new values?",{n:calActive()?.name||""}):T("Saved in this browser.")].filter(Boolean).join(" ");

@@ -44,6 +44,8 @@ function calKeep(oct){const list=calList(),id=calFresh?"":store.get(calKey(oct)+
 for(const hole6 of[false,true])for(const o of $("oct").options){const k=calKey(o.value,hole6?"6":"12");if(store.get(k+"-id"))continue;let cal;try{cal=JSON.parse(store.get(k))}catch(e){}
  const list=calList(),e={id:newId(),name:freeName(o.textContent,list.filter(x=>!!x.six===hole6)),oct:o.value,six:hole6,cal,ok:store.get(k+"-ok")==="1",at:""};
  if(calValid(e)&&store.set("cals",JSON.stringify([...list,e])))store.set(k+"-id",e.id)}
+// The values in use are a copy: take them anew from the measurement, in case an older version named the notes differently
+{const e=calList().find(x=>x.holes===8&&x.id===store.get(calKey("","8")+"-id"));if(e)calUse("",e,"8")}
 function calFile(text){let d;try{d=JSON.parse(text)}catch(e){}
  const got=(d?.ocflow==="calibrations"&&Array.isArray(d.cals)?d.cals:[]).slice(0,100).filter(calValid);if(!got.length)return null;
  const list=calList(),same=(a,b)=>String(a.oct)===String(b.oct)&&kindOf(a)===kindOf(b)&&["cal","meas","pick"].every(k=>JSON.stringify(a[k])===JSON.stringify(b[k])),out=[];
