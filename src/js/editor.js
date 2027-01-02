@@ -40,7 +40,7 @@ function fill(s){edSong=tempoOf=s;const src=s?s.text:"";const get=re=>(src.match
   ...head.filter(l=>/^%/.test(l)&&!/^%%oca:(tip|tip_de|note|swing|firstbar|order|artist|composer|arranger|year|genre|source|title_de|level|builtin)(?!\w)/.test(l)))}
  $("f_notes").value=s?s.notes.join("\n"):"";
  $("f_tips").value=s?s[tipKey==="tip"?"tips":"tips_de"].join("\n"):"";
- $("f_body").value=s?src.slice(src.search(/^K:.*$/m)).replace(/^K:.*\n/,"").replace(/^%%oca:.*\n/gm,"").trim():"";
+ $("f_body").value=s?src.slice(src.search(/^K:.*$/m)).replace(/^K:.*\n/,"").replace(/^%%oca:.*\n/gm,"").trim():"";ownHead=headOf($("f_body").value);
  $("egrip").innerHTML=""}
 // Typical mistakes made while typing a song in
 function problems(song,read){const out=[...read.warnings.slice(0,3)],bars=read.bars;
@@ -51,7 +51,9 @@ function problems(song,read){const out=[...read.warnings.slice(0,3)],bars=read.b
  if(/\[[=^_]?[A-Ga-g]/.test($("f_body").value)||/^V:|\[V:|&/m.test($("f_body").value.replace(/"[^"\n]*"|^[a-zA-Z]:.*|%.*/gm,x=>x.startsWith("V:")?x:"")))out.push(T("One voice only: the top note of a chord counts, other voices are ignored."));
  return out}
 // A whole tune pasted into the notes: its header goes into the fields. A title typed before stays
-function adopt(){const t=$("f_body"),text=t.value;if(rec||!/^\s*(?:%.*\n)*(?:X|T):.*\n(?:(?:[A-Za-z]:|%).*\n)*K:.*\n/.test(text))return"";
+const headOf=text=>/^\s*(?:%.*\n)*(?:X|T):.*\n(?:(?:[A-Za-z]:|%).*\n)*K:.*\n/.exec(text)?.[0];
+let ownHead;   // a song may have a title and a key of its own at the start of the notes: that is not pasted
+function adopt(){const t=$("f_body"),text=t.value,pasted=headOf(text);if(rec||!pasted||pasted===ownHead)return"";
  const tunes=splitTunes(text);let s;try{s=parseSong(tunes[0])}catch(e){return""}
  const was=edSong,title=$("f_title").value.trim(),old=formState(typeof past.at(-1)==="string"?past.pop():"");
  // a few lines typed by hand change only what they name
@@ -94,9 +96,13 @@ function beep(note){const k=$("f_key").value,read=readBars(`X:1\nL:1/4\nK:${k}\n
 let enotes=[],esel=null,edrag=null,eraf;
 function setupPreview(vo,start){
  const drawn=drawnNotes(vo),els=drawn.map(e=>e.g);
- const read=readBars(parseSong(editorText()).abc).bars;
+ const abc=parseSong(editorText()).abc,read=readBars(abc).bars;
+ // where a place in the drawn notation is in the text field: a Q: line is drawn as [Q:], empty lines are left out
+ const mine=[],drawnAt=[];let at=0;for(const l of $("f_body").value.split("\n")){if(l.trim()&&!/^(X:|%%oca:)/.test(l))mine.push([at,l.length]);at+=l.length+1}
+ at=start;for(const l of abc.slice(start).split("\n")){drawnAt.push(at);at+=l.length+1}
+ const back=(i,c)=>{const k=drawnAt.findLastIndex(x=>x<=i);return mine[k]?mine[k][0]+Math.min(c-drawnAt[k],mine[k][1]):c-start};
  enotes=read.flatMap((b,bar)=>b.map(n=>(n.bar=bar,n)));
- enotes.forEach((n,i)=>{n.el=els[i];n.from=drawn[i]?drawn[i].startChar-start:-1;n.to=drawn[i]?drawn[i].endChar-start:-1});
+ enotes.forEach((n,i)=>{n.el=els[i];n.from=drawn[i]?back(drawn[i].startChar,drawn[i].startChar):-1;n.to=drawn[i]?back(drawn[i].startChar,drawn[i].endChar):-1});
  if(enotes.some(n=>!n.el))return void(enotes=[]);
  const bx=enotes.map(n=>head(n.el).getBBox()),sb=enotes.map(n=>staffBox(n.el)),mid=i=>bx[i].x+bx[i].width/2;
  const same=(i,j)=>j>=0&&j<enotes.length&&Math.abs(sb[i].y-sb[j].y)<5;
@@ -123,12 +129,12 @@ function edPlay(){
  const list=!esel?all:esel[0]===esel[1]?all.slice(Math.max(0,all.indexOf(enotes[esel[0]]))):enotes.slice(esel[0],esel[1]+1);
  if(!list.length)return;
  edHalt();audio();master=ctx.createGain();master.connect(output());
- const beat=60/s.tempo,mult=2**((+$("oct").value-12)/12),times=[];let t=ctx.currentTime+.1;
+ const beat=60/s.tempo,secs=n=>(n.d+holdOf(n))*beat*stretch(n,s),mult=2**((+$("oct").value-12)/12),times=[];let t=ctx.currentTime+.1;
  const sing=singer(m=>440*2**((m+12-69)/12)*mult,true);
  for(let i=0;i<list.length;i++){const n=list[i];times.push([t,n.el]);
-  if(n.midi!==null&&!tiedTo(list[i-1],n)){let d=n.d,h=holdOf(n),j=i;while(tiedTo(list[j],list[j+1])){d+=list[++j].d;h+=holdOf(list[j])}
-   const on=leadsOn(list,j);sing(n,t,(d+h)*beat-(on?0:.02),on)}
-  t+=(n.d+holdOf(n))*beat}
+  if(n.midi!==null&&!tiedTo(list[i-1],n)){let len=secs(n),j=i;while(tiedTo(list[j],list[j+1]))len+=secs(list[++j]);
+   const on=leadsOn(list,j);sing(n,t,len-(on?0:.02),on)}
+  t+=secs(n)}
  edPlaying=true;setBtn($("eplay"),"stop",T("Stop"));
  let last;const follow=()=>{if(!edPlaying)return;const el=times.findLast(x=>x[0]<=ctx.currentTime)?.[1];
   if(el!==last){last?.classList.remove("now");el?.classList.add("now");el?.scrollIntoView({block:"nearest"});last=el}
@@ -178,7 +184,7 @@ $("esave").onclick=async()=>{if(!$("f_title").value.trim()){edTab(false);$("emsg
   if(parseSong(text).tempo!==edSong.tempo){store.set("bpm-"+now,"");if(folder.dir)store.set("bpm-"+was,"")}}
  if(folder.dir){$("esave").disabled=true;const why=await saveToFolder(text,edSong);$("esave").disabled=false;
   if(why){edTab(false);$("emsg").className="warn";$("emsg").textContent=why}else $("editor").close();return}
- if(addSongs(text))$("editor").close();else{$("emsg").className="warn";$("emsg").textContent=T("Not saved: the song has no notes yet, or your browser does not allow saving.")}};
+ if(addSongs(text,true))$("editor").close();else{$("emsg").className="warn";$("emsg").textContent=T("Not saved: the song has no notes yet, or your browser does not allow saving.")}};
 $("undo").onclick=undo;$("redo").onclick=redo;
 $("f_body").addEventListener("beforeinput",e=>{if(e.inputType==="historyUndo"||e.inputType==="historyRedo")e.preventDefault();else{if(rec)recStop();remember()}});
 $("editor").addEventListener("keydown",e=>{if(!(e.ctrlKey||e.metaKey))return;const k=e.key.toLowerCase();

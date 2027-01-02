@@ -259,7 +259,7 @@ const offset=i=>{const n=flat[i],b=bars[n.bar];const len=barLen(b);return (leads
    with hundreds of them. So they are made shortly before; all at once only when the page goes to the background,
    where timers may stop. */
 // What the metronome clicks, in quarter notes: three eighths in 6/8, 9/8 and 12/8, single eighths in 3/8, 5/8 and 7/8
-const meterAt=n=>n?.meter||cur.meter,stretch=n=>n?.q?(cur.written||cur.tempo)/n.q:1;
+const meterAt=n=>n?.meter||cur.meter,stretch=(n,s=cur)=>n?.q?(s.written||s.tempo)/n.q:1;
 const clickUnit=n=>{const m=/^(\d+)\/(\d+)/.exec((n?.meter?n.sig:cur.sig)||"");if(!m||m[2]<8)return 1;const u=4/m[2];return m[1]%3===0&&m[1]>3?3*u:meterAt(n)%1?u:1};
 let due=[];const SOON=12;
 function makeDue(until=ctx.currentTime+SOON){if(!due.length)return;const now=due.filter(x=>x[0]<until);if(!now.length)return;due=due.filter(x=>x[0]>=until);for(const x of now)x[1]()}
@@ -275,8 +275,8 @@ function schedule(t0,from,countIn){
  const ns=list.map(i=>flat[i]),sing=singer(x=>440*2**((x+12-69)/12)*mult,$("trills").checked,(parts,t)=>due.push([t,()=>breath(parts,t)]));let shift=0;   // time gained by fermatas
  for(let i=0;i<ns.length;i++){const n=ns[i],r=stretch(n);const s=origin+shift+swing(p),e=s+(swing(p+n.d)-swing(p)+holdOf(n)*beat)*r;events.push({el:n.el,s,e,pos:from+i,m:n.midi===null?null:n.midi+trans});
   if(metro&&n.d<=256){const o=offset(list[i]),[unit,per]=beats(n);for(let k=Math.ceil(o/unit-1e-6);k*unit<o+n.d-1e-6;k++)click(k%per?1200:1800,s+(swing(p+k*unit-o)-swing(p))*r,.04,.18)}
-  if(n.midi!==null&&!tiedTo(ns[i-1],n)){let d=n.d,h=holdOf(n),j=i;while(tiedTo(ns[j],ns[j+1])){d+=ns[++j].d;h+=holdOf(ns[j])}
-   const on=leadsOn(ns,j);sing(n,s,(swing(p+d)-swing(p)+h*beat)*r-(on?0:.02),on)}
+  if(n.midi!==null&&!tiedTo(ns[i-1],n)){let len=e-s,q=p+n.d,j=i;while(tiedTo(ns[j],ns[j+1])){const x=ns[++j];len+=(swing(q+x.d)-swing(q)+holdOf(x)*beat)*stretch(x);q+=x.d}
+   const on=leadsOn(ns,j);sing(n,s,len-(on?0:.02),on)}
   shift+=(swing(p+n.d)-swing(p))*(r-1)+holdOf(n)*beat*r;p+=n.d}
  makeDue(document.hidden?Infinity:undefined);
  return origin+shift+swing(p)}

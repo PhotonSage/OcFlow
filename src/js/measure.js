@@ -103,7 +103,7 @@ function msTake(v){const q=ms.now,low=ms.meas[FULL8],same=ms.doubt!==null&&Math.
  // a fingering set by hand that turns out to be another note does not stay
  for(const[m,c]of Object.entries(ms.pick))if(c===q.c){const x=ms.meas[c]-tuning(ms.meas);if(Math.abs(x-m)>.6){delete ms.pick[m];ms.note=T("The fingering you set for {a} sounds like {b}, so it was not kept.",{a:nname(+m),b:nname(Math.round(x))})}}
  $("t_msg").className="ok";$("t_msg").textContent=T("Got it. Stop blowing.")}
-function msSkip(){if(ms.now.c===FULL8&&ms.meas[FULL8]===undefined)return;ms.skip.add(ms.now.c);ms.doubt=null;tm.why="";msAdvance()}
+function msSkip(){if(ms.now.c===FULL8&&ms.meas[FULL8]===undefined)return;ms.skip.add(ms.now.c);if(ms.round==="row")(ms.gone??=new Set).add(ms.now.c);ms.doubt=null;tm.why="";msAdvance()}
 // Once more: the note just taken; while nothing was taken yet, the one on screen
 function msAgain(){if(ms.wait&&tm.why)return msAdvance();const back=ms.wait?ms.now:ms.last;ms.doubt=null;tm.why="";if(!back)return msAsk();if(!ms.wait)ms.queue.unshift({...ms.now,again:true});ms.now={...back,again:true};ms.last=null;msAsk()}
 function msEnd(){tunerStop();if(ms.meas[FULL8]===undefined){tm.why="";tm.result=false;calInfo();return show_(null,null,T("Stopped. Nothing was changed."))}
@@ -136,7 +136,7 @@ function msPick(m,c){ms.note="";if(c===undefined)delete ms.pick[m];else{ms.pick[
   const x=ms.meas[c]===undefined?m:ms.meas[c]-tuning(ms.meas);if(Math.abs(x-m)>.6)ms.note=T("With these holes {a} sounds like {b}.",{a:nname(+m),b:nname(Math.round(x))})}if(!ms.ask)msSave(false);msResult()}
 function msStart(plan){msPlan=plan;tunerStart()}
 function msDecide(fresh){msSave(fresh);msResult()}
-const msTodo=()=>ROW8.filter(c=>ms.meas[c]===undefined);
+const msTodo=()=>ROW8.filter(c=>ms.meas[c]===undefined&&!ms.gone?.has(c));   // gone: skipped by the player
 $("t_more").onclick=()=>msTodo().length?msStart({round:"row",queue:msTodo().map(c=>({c})),total:msTodo().length}):msStart({round:"notes",queue:[],total:Object.values(ownGrips(ms.meas,ms.pick)).filter(r=>!r.sure).length});
 function msInfo(){calPanel();const cal=tm.mode==="cal",done=isCal(""),over=cal&&!!tm.result,box=$("t_cal");
  box.textContent=T("You do not need to know its notes. Close all holes, then open one after the other. OcFlow calculates the notes between.");

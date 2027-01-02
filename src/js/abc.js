@@ -92,7 +92,7 @@ function wrongBars(bars,meter){const len=b=>b.reduce((s,n)=>s+n.d,0),full=(x,i)=
  return bars.map((b,i)=>i).filter(i=>i>0&&i<bars.length-1&&!full(len(bars[i]),i)&&!split(i)&&!split(i-1))}
 // Numbers of the bars as on printed music: a pickup does not count (with first = 1 it is 0), a bar split by a repeat sign counts once
 const barSum=b=>b.reduce((s,n)=>s+n.d,0);
-const splitBar=(bars,i,meter)=>i>0&&!!(bars[i-1].endRepeat||bars[i].startRepeat)&&barSum(bars[i-1])<meter-.01&&Math.abs(barSum(bars[i-1])+barSum(bars[i])-meter)<.01;
+const splitBar=(bars,i,meter)=>i>0&&!!(bars[i-1].endRepeat||bars[i].startRepeat)&&(meter=bars[i-1][0].meter||meter,true)&&barSum(bars[i-1])<meter-.01&&Math.abs(barSum(bars[i-1])+barSum(bars[i])-meter)<.01;
 function barNumbers(bars,meter,first){const out=[];let n=bars.length>1&&barSum(bars[0])<meter-.01&&first>0?first-1:first;
  bars.forEach((b,i)=>{if(i&&!splitBar(bars,i,meter))n++;out.push(n)});return out}
 // "1", "1,3", "1-3" -> [1,3]

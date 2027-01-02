@@ -20,6 +20,10 @@ Roles: inventor writes cases, testers run them, lead reproduces, fixes, adds per
 
 - Round 4: follow mode now tracks the place over the whole piece (`locate` in wait.js: points per note). Fuzz (480 runs, 8 % slips, dist/night/fuzz.py): ahead by more than 4 notes 19 to 48 -> 0 runs; stuck for more than 8 right notes 54 to 79 -> 23 runs, 21 of them in the four-note pattern of Carol of the Bells, where nobody can know the round; it is right again with the first new tone. User journeys: undo after pasting a tune, songs without M:, difficulty menu growing, fingering out of sight at 200 %, German key names, third endings.
 - Round 5: a reviewer read the whole diff (playing in with lyrics, built-in songs edited from a backup, private notes lost when pasting, bar numbers with a pickup, calibration on full storage); an independent tester attacked the tracking (soft playing after loud, one looped note, long grace notes).
+- Round 6: microphone stayed on after quiz and report; wrong first calibration note; interrupted 8-hole measurement; sheet follows when playing in; library header with large text; focus after dialogs; song folder lost tunes of joined files or saved the wrong one of two alike; build.py with old encodings and odd signs.
+- Round 7: upgrade from 0.3.0 and main (old backups, 6-hole records); all 34 songs in 1224 combinations without an error.
+- Round 8: tempo and meter changes inside a piece (printed in the wrong place, ignored by playback, metronome and bar check).
+- Round 9: review of the night's last hours: tips removed from a built-in song were not saved (made tonight), wrong letter marked in the editor after a Q: line, note lengths judged wrongly after a tempo change. Follow mode ends the piece after a slip near the end; unwritten ornaments no longer lead away.
 
 ## Ideas / taste (for Benni)
 - Backup file without favourites, tempo and key: include them, or say so?
@@ -32,8 +36,13 @@ Roles: inventor writes cases, testers run them, lead reproduces, fixes, adds per
 - Library: say on the card when a song does not fit the chosen ocarina ("Easy" songs that a 6-hole pendant cannot play).
 - Bar numbers on sheet, PDF and paper (a tip may speak of "bar 5"). Key per ocarina instead of per song. One typo in the search finds nothing.
 - New behaviour to judge: after about 5 right notes follow mode goes back with a player who practises a passage once more. After a pause (from 1.2 s) already after 4 notes.
+- 8 holes: a calculated ("?") note that is off by more than .75 semitones never counts in follow mode (simulated: 14 % of them if single holes stray by .2). Wider tolerance for "?" notes? Needs a test with the real ocarina.
+- Repeats: after a pause in the second pass, should the app take the second pass or the first?
+- Text after a tune in a collection ("prose") becomes notes when that tune is edited.
 
 ## Open
+- Songs with [M:] only inside the notes count as free rhythm; playing in after a meter change uses the first meter.
+- Sixteenths at 140 to 160 BPM with slow frames (50 ms) can stall follow mode.
 - Known limit: very strong waver (dips under 40 %) on long notes counts as a new attack (A7).
 - Known limit: a missed note inside a melody that came before in the same form (Star of the County Down) waits until the melodies differ.
 - record.js: four sixteenths are rounded to eighths.
@@ -50,4 +59,4 @@ Roles: inventor writes cases, testers run them, lead reproduces, fixes, adds per
 Sound switchable (Instrument: clear, soft, wide), performance.
 
 ## Next
-Round 5: tester-i (tracking in wait.js, result-i.md) and reviewer-5 (whole diff, result-r.md). Fix, test (ptest.py, sweep.py, fuzz.py, vid.py), commit, then the morning overview.
+Benni tests the branch (real microphone, phone); then merge into main.

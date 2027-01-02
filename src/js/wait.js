@@ -24,8 +24,9 @@ function miss(n,heard){unmiss();n.el.classList.add("wrong");if(heard<48||heard>9
    note that sounds and fades once it is judged; what was off is listed on the sheet after the run. */
 const ownSpb=()=>wm.beats.length>2?median(wm.beats):null;
 // length in beats of the note at position pos: alone (with ties), and up to the next note (with rests)
-function lengths(at){const s=seq(),i=s[at],nth=k=>flat[s[k]];let note=flat[i].d,j=at+1;while(tiedTo(nth(j-1),nth(j)))note+=nth(j++).d;let full=note;while(nth(j)&&nth(j).midi===null)full+=nth(j++).d;
- const p=offset(i),unit=60/+$("bpm").value,sw=b=>(swing(p+b)-swing(p))/unit;return{note:sw(note),full:sw(full),fermata:flat[i].fermata}}
+function lengths(at){const s=seq(),i=s[at],nth=k=>flat[s[k]],unit=60/+$("bpm").value;let p=offset(i),sum=0,j=at+1;
+ const add=n=>{sum+=(swing(p+n.d)-swing(p))/unit*stretch(n);p+=n.d};   // beats of the first tempo, also after a tempo change
+ add(flat[i]);while(tiedTo(nth(j-1),nth(j)))add(nth(j++));const note=sum;while(nth(j)&&nth(j).midi===null)add(nth(j++));return{note,full:sum,fermata:flat[i].fermata}}
 // Free spot right above a note: over its own staff, not at the top of the line's whole box
 function aboveNote(el){const line=(el.closest(".abcjs-staff-wrapper")||el.parentNode).querySelector(".abcjs-top-line");
  return Math.min(line?line.getBBox().y:staffBox(el).y,el.getBBox().y,el.wave?el.wave.getBBox().y:Infinity)-5}

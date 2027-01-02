@@ -643,6 +643,7 @@ with sync_playwright() as p:
         const was=tone,on=$('metro').checked,len=()=>{audio();master=ctx.createGain();events=[];due=[];const high=[];tone=(f,t)=>{if(f===1800)high.push(Math.round((t-9)*100)/100)};const e=schedule(9,0,false);makeDue(Infinity);tone=was;const s=events.map(x=>Math.round((x.s-9)*100)/100);events=[];due=[];master=null;return[s,high,Math.round((e-9)*100)/100]};
         $('metro').checked=true;$('bpm').value=120;const r=[...len(),wrongBars(bars,cur.meter).length];$('metro').checked=on;loadSong(0);return r})()""")
           == [[0, .5, 1, 1.5, 2, 3, 4, 5, 6, 6.5, 7, 7.5, 8, 8.5], [0, 2, 6, 7.5], 9, 0])
+    check("editor: a clicked note marks its own letter, also after a tempo line", cu.evaluate("""(()=>{openEditor(SONGS.find(s=>s.title==='Changes'));const t=$('f_body').value,r=enotes.map(n=>t.slice(n.from,n.to).replace(/[^A-Ga-g]/g,'')).join('');clean=editorText();$('editor').close();return r})()""") == "CDEFGABccBAGFE")
     check("playback makes its sounds shortly before they are due", cu.evaluate("(()=>{loadSong(0);$('cnt').checked=false;$('bpm').value=40;$('play').click();const a=due.length,last=Math.max(...due.map(x=>x[0]));makeDue(Infinity);const b=due.length;$('play').click();return a>0&&last>ctx.currentTime+12&&b===0})()"))
     fo = browser.new_page(viewport={"width": 375, "height": 812}, has_touch=True)
     fo.goto(URL)
@@ -650,9 +651,9 @@ with sync_playwright() as p:
         $('more').click();$('test').focus();$('test').click();$('tuner').close();await wait();out.push(document.activeElement.id);if($('keygrid').offsetParent===null)document.querySelector('[data-p=key]')?.click();
         const b=$('keygrid').querySelectorAll('button')[3];b.focus();const on=document.activeElement===b;b.click();out.push(!on||$('keygrid').contains(document.activeElement));return out})()""") == ["lib", "more", True])
     r = fo.evaluate("""()=>{const mine=()=>SONGS.filter(s=>s.user).length,n=mine(),b=BUILTIN.find(t=>/^w:/m.test(t)||/^%%oca:tip/m.test(t)),old=b.replace(/^(w:|%%oca:tip).*\\n/gm,'');addSongs(old);const a=mine()-n;
-        addSongs(old.replace(/^K:.*$/m,'K:F'));const c=mine()-n;store.set('split','');store.set('set-holes','6');store.set('long-12-60','6.5');store.set('tuneruns','{"12/440/measure":{"60":4}}');return[old!==b,a,c]}""")
+        addSongs(old.replace(/^K:.*$/m,'K:F'));const c=mine()-n;addSongs(old,true);const d=!SONGS.some(s=>!s.user&&plainTune(s.text)===plainTune(b))&&SONGS.some(s=>s.user&&plainTune(s.text)===plainTune(old));store.set('split','');store.set('set-holes','6');store.set('long-12-60','6.5');store.set('tuneruns','{"12/440/measure":{"60":4}}');return[old!==b,a,c,d]}""")
     fo.reload()
-    check("upgrade: old copies of built-in songs stay built-in, changed ones do not; 6-hole records are taken over", r == [True, 0, 1] and fo.evaluate("[store.get('long-6h-12-60'),history_()['6h-12/440/measure'][60]]") == ["6.5", 4])
+    check("upgrade: old copies of built-in songs stay built-in, changed ones do not; 6-hole records are taken over", r == [True, 0, 1, True] and fo.evaluate("[store.get('long-6h-12-60'),history_()['6h-12/440/measure'][60]]") == ["6.5", 4])
     check("a private note with an odd line separator stays out of a shared song", fo.evaluate("withoutNotes('T:A\\n%%oca:note one\\u2028two\\nK:C\\n')") == "T:A\nK:C\n")
     check("vibrato beside another text is known", fo.evaluate("""readBars('X:1\\nL:1/4\\nK:C\\n"^hi""^vib."C D|]').bars[0].map(n=>!!n.vib).join()""") == "true,false")
     fo.close()
