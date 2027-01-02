@@ -46,7 +46,7 @@ function highest(el,x,end){const line=lineOf(el);let top=line.querySelector(".ab
   const n=o.getTotalLength();for(let k=0;k<=24;k++){const p=o.getPointAtLength(n*k/24);if(p.x>=x-4&&p.x<=end+4)top=Math.min(top,p.y)}}
  return top}
 function drawOrnaments(){const marks=[...document.querySelectorAll("#score .abcjs-annotation")].filter(t=>/^vib/i.test(t.textContent.trim()));
- flat.filter(n=>n.vib).forEach((n,k)=>{const t=marks[k];if(!t)return;let i=flat.indexOf(n);while(flat[i].tie&&flat[i+1])i++;
+ flat.filter(n=>n.vib).forEach((n,k)=>{const t=marks[k];if(!t)return;let i=flat.indexOf(n);while(tiedTo(flat[i],flat[i+1]))i++;
   const next=flat[i+1],st=staffBox(n.el),x=head(n.el).getBBox().x,
    end=Math.max(x+30,next&&lineOf(next.el)===lineOf(n.el)?head(next.el).getBBox().x-(next.bar!==flat[i].bar?22:8):st.x+st.width-8);
   let d=`M${x} ${highest(n.el,x,end)-8}`;for(let c=x,up=-1;c+6<=end;c+=6,up=-up)d+=`q3 ${up*7} 6 0`;
@@ -59,15 +59,15 @@ function drawOrnaments(){const marks=[...document.querySelectorAll("#score .abcj
 
 /* Writing into the notation */
 const SIGN={trill:"!trill!",slide:"!slide!",vibrato:'"^vib."'};
-const SIGNS={trill:/^(!trillh?!|T)$/,grace:/^\{/,slide:/^!slide!$/,vibrato:/^"\^vib/i,prall:/^(!(uppermordent|pralltriller)!|P)$/,mordent:/^(!(lower)?mordent!|M)$/,turn:/^!turn!$/};
+const SIGNS={trill:/^(!trillh?!|T)$/,grace:/^\{/,slide:/^(!slide!|J)$/,vibrato:/^"[\^_<>@\d.,-]*vib/i,prall:/^(!(uppermordent|pralltriller)!|P)$/,mordent:/^(!(lower)?mordent!|M)$/,turn:/^!turn!$/};
 // What may stand before the pitch of a note: labels, signs (also as one letter), grace notes, triplet, slur
-const BEFORE=/\s+|"[^"]*"|![^!]*!|\{[^}]*\}|\(\d(?::\d*)*|\(|[.~HLMOPSTuv]/;
+const BEFORE=/\s+|"(?:\\"|[^"])*"|![^!]*!|\{[^}]*\}|\(\d(?::\d*)*|\(|[.~HJLMOPRSTuv]/;
 const abcLetter=step=>{const l="CDEFGAB"[((step%7)+7)%7],o=Math.floor(step/7);return o>0?l.toLowerCase()+"'".repeat(o-1):l+",".repeat(-o)};
 // Puts ornament k (null: none) on note i; the ornaments of the kinds in remove go. Returns the new notation.
-function ornamentAbc(abc,i,k,remove=Object.keys(SIGNS)){const e=ABCJS.parseOnly(abc)[0].lines.flatMap(l=>(l.staff||[]).slice(0,1).flatMap(s=>s.voices[0].filter(e=>e.el_type==="note")))[i];
+function ornamentAbc(abc,i,k,remove=Object.keys(SIGNS)){const e=ABCJS.parseOnly(abc)[0].lines.flatMap(l=>(l.staff||[]).slice(0,1).flatMap(s=>s.voices[0].filter(e=>e.el_type==="note"&&e.rest?.type!=="spacer")))[i];
  const pre=new RegExp(`^(?:${BEFORE.source})*`).exec(abc.slice(e.startChar,e.endChar))[0];
  // the next letter without a sign: the key and the signs in this bar decide, as for any other note
- const sign=!k?"":k==="grace"?`{${abcLetter(e.pitches.at(-1).pitch+1)}}`:SIGN[k];
+ const sign=!k?"":k==="grace"?`{${abcLetter(Math.max(...e.pitches.map(p=>p.pitch))+1)}}`:SIGN[k];
  return abc.slice(0,e.startChar)+(pre.match(new RegExp(BEFORE,"g"))||[]).filter(x=>!remove.some(r=>SIGNS[r].test(x))).join("")+sign+abc.slice(e.startChar+pre.length)}
 // The changed version as a song file. It gets a title of its own, so that the original stays; a version kept before keeps its title.
 const made=s=>/ \((ornamented|plain)( \d+)?\)$/.test(s.title);
@@ -80,6 +80,10 @@ function versionText(song,abc,kind="ornamented",kindDe="verziert"){const lines=s
 /* By hand: “Add ornaments” is on, a click on a note offers them, always in the same place at the bottom, so that no note is
    covered. */
 let ornOn=false;
+// The version with added ornaments exists only on the sheet until it is kept
+const leaveVersion=()=>!cur.from||confirm(T("Your ornaments are not saved yet (“Keep it” does that). Leave them behind?"));
+let leaving=false;   // asked already
+addEventListener("beforeunload",e=>{if(cur?.from&&!leaving)e.preventDefault()});
 function ornBar(){$("ornadd").setAttribute("aria-pressed",ornOn);$("ornbox").hidden=!ornOn&&!cur.from;$("ornhint").hidden=$("orndone").hidden=!ornOn;$("ornkeep").hidden=$("ornback").hidden=!cur.from}
 function ornMode(on){ornOn=on;noteBox(null);ornBar();pad()}
 // Shows the song with this notation. Once it is the same as the original again, it is the original.
@@ -92,7 +96,7 @@ function ornEdit(i,k){ornShow(ornamentAbc(cur.abc,i,k));noteBox(i);if(k)hear(i)}
 function hear(i){const n=flat[i];audio();master=ctx.createGain();master.connect(output());
  singer(m=>440*2**((m-57+trans+ +$("oct").value-12)/12),true)(n,ctx.currentTime+.03,Math.max(1.2,n.d*60/$("bpm").value),false)}
 function noteBox(i){const box=$("notebox");if(i===null||!flat[i]||flat[i].midi===null)return void(box.hidden=true);
- while(i&&flat[i-1].tie)i--;const n=flat[i],has=melodic(n);
+ while(tiedTo(flat[i-1],flat[i]))i--;const n=flat[i],has=melodic(n);
  const button=(text,fn)=>{const b=document.createElement("button");b.textContent=text;b.onclick=fn;return b};
  const row=OFFERED.map(k=>{const to=partner(k,n),b=button(T(ORNAMENTS[k][0]),()=>ornEdit(i,has.includes(k)?null:k));b.dataset.kind=k;b.setAttribute("aria-pressed",has.includes(k));
   b.disabled=to!==null&&!hasGrip(to);b.title=b.disabled?T("The ocarina has no fingering for the neighbouring note."):howTo(k,n);return b});
@@ -100,10 +104,10 @@ function noteBox(i){const box=$("notebox");if(i===null||!flat[i]||flat[i].midi==
  const name=document.createElement("b"),text=document.createElement("p");name.textContent=nname(n.midi+trans);text.textContent=has.map(k=>howTo(k,n)).join(" ");box.replaceChildren(name,...row,text);
  box.hidden=false;
  // the chosen note stays in sight
- const under=(n.el.closest(".abcjs-staff-wrapper")||n.el).getBoundingClientRect().bottom+12-box.getBoundingClientRect().top;if(under>0)scrollBy({top:under,behavior:"smooth"})}
+ const under=(n.el.closest(".abcjs-staff-wrapper")||n.el).getBoundingClientRect().bottom+12-box.getBoundingClientRect().top;if(under>0)scrollBy({top:under,behavior:calm()})}
 addEventListener("pointerdown",e=>{if(!e.target.closest("#notebox,#score"))noteBox(null)});
 addEventListener("keydown",e=>{if(e.key==="Escape")noteBox(null)});
-$("ornadd").onclick=()=>ornMode(!ornOn);$("orndone").onclick=()=>ornMode(false);
+$("ornadd").onclick=()=>ornMode(!ornOn);$("orndone").onclick=()=>{ornMode(false);$("ornadd").focus({preventScroll:true})};
 $("ornback").onclick=()=>{const y=scrollY;loadSong(songIndex);scrollTo(0,y)};
 $("ornkeep").onclick=async()=>{const key=songKey(cur),set={tr:trans||"",bpm:+$("bpm").value===cur.tempo?"":$("bpm").value};
  for(const k in set)store.set(k+"-"+key,set[k]);

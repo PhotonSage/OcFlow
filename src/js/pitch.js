@@ -1,6 +1,6 @@
 /* Pitch detection with YIN (de Cheveigné & Kawahara 2002). Pure function, no DOM. */
 function detectPitch(buf,rate,minRms=.003){
- const W=1024,lo=Math.floor(rate/3200),hi=Math.ceil(rate/150);
+ const W=1024,lo=Math.floor(rate/4600),hi=Math.ceil(rate/150);
  if(buf.length<W+hi+1)return null;
  let e=0;for(let i=0;i<W;i++)e+=buf[i]*buf[i];
  if(Math.sqrt(e/W)<minRms)return null;

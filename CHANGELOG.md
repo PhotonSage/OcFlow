@@ -6,16 +6,24 @@ The version number lives in `VERSION`.
 ## 0.4.0
 
 - 8-hole ocarina (pendant with six holes in front and two for the thumbs): you need not know its notes. Close all holes and open one after the other; OcFlow finds out the notes. Fingerings for the notes between are calculated and marked with “?” until you have played them in. Fingerings can be measured again or changed by tapping the holes
+- Follow mode knows where you are from everything you have played so far, not only from the last notes. It no longer jumps to the wrong one of two similar places, finds you sooner after mistakes, missed notes, a left-out repeat or line, and goes back with you when you practise a passage once more or start again after a pause
+- Follow mode works in rooms with a long echo and is not moved on by soft music or a second player in the background. It says so when the microphone delivers no sound, or when you suddenly play much softer
+- Follow mode: blowing a little sharp, vibrato, trills, grace notes and a wavering breath no longer turn right notes red or run ahead; fast repeated notes are kept apart, and after a run it tells you which ones sounded like one long note
+- Follow mode: loops start again cleanly even if the last note was missed; changing the key, jumping or the space bar no longer end it; another number of holes asks for the calibration; very high ocarinas are no longer heard an octave too low
+- Follow mode: the last note is shown and measured until you stop, instead of ending the run as soon as it begins
+- Follow mode: “flat” and “sharp” compare a note with the notes around it. An ocarina that sounds lower as a whole no longer gets “flat” over every note; it is said once at the end
+- Follow mode: its window is one flat line, beside the playback bar where there is room, and keeps its height whatever it says, so the sheet no longer moves while you play
+- Follow mode: the line being played always stands at the top, with the next one readable below it; it moves up as soon as its first note is due, also for repeats, jumps and the last lines
+- Calibration starts listening right away, shows how long to hold, repeats only the note that does not fit and ends with a “Done” button; it says so when the browser cannot save it. A wrong low C no longer leads into a dead end
 - Song folder (Chrome and Edge): open a folder with `.abc` files; the editor saves straight into the file, also under a new title
 - Library: genres as coloured tiles instead of a long list of checkboxes, sorting by title, difficulty or artist, number of songs found, and the list uses the whole window
 - Library: filter by artist (composer or band); the search takes several words and ignores accents; difficulty is shown as a quarter, eighth or sixteenth note
+- Song folder: joined files and old line ends keep every tune when one of them is saved; of two tunes with the same title the one shown is saved; one unreadable file no longer keeps the folder shut
 - Private notes per song, shown under the practice tips; left out when you save a single song
 - Editor: short help with the most important ABC signs and an example to try
 - “Tune & train” fits on the screen without scrolling: note and pitch curve sit side by side, all exercises are in one row
 - Less scrolling in small windows: editor help in two columns, more sheet in the editor, header and library filters in one row
-- Calibration: starts listening right away, shows how long to hold, repeats only the note that does not fit and ends with a “Done” button
 - Check intonation: uses the calibration to tell a flat note from a wrong fingering, shows deviations beyond 50 cents and what the calibration expects
-- Follow mode: breath wavering right after the attack no longer counts as a second note
 - The editor keeps comments, further titles and unknown settings of a song file
 - Carol of the Bells: written with repeat signs, 17 bars instead of 27, sounds the same as before
 - Lyrics under the notes for 17 songs, further verses below the sheet; Arirang and Sakura also in Latin letters
@@ -23,15 +31,39 @@ The version number lives in `VERSION`.
 - Vibrato is a wavy line over the whole note, slides are one clear stroke up to the note
 - “Practice” lists the ornaments of a song and how to play them, with a button to remove each kind; slide and vibrato also in the editor
 - Playback: notes under a slur now sound in one breath, only the fingers change
-- Playback sounds softer: long notes swell and let go, with a little air in the tone and a little room around it
-- Follow mode: tells you after a run when repeated notes sounded like one long note
-- Fixed: a grace note on the same line as its main note was read with the accidental of the main note
+- Playback sounds softer: long notes swell and let go, with a little air in the tone. Under “Instrument” you can choose clear (least battery), soft, or wide like in a church
+- A grace note on the same line as its main note is no longer read with the accidental of the main note
+- OcFlow asks before ornaments you have not kept are lost
+- Editor: a tempo in words or beyond the slider is kept; a renamed song keeps its key and tempo; playing in goes on before the lyrics, not inside them
 - Lyrics: words on crowded lines no longer touch each other
 - Fingerings under the notes: on wide screens and in the PDF a line holds as many bars as fit, so there is about a quarter less to scroll
 - Fingerings under the notes have a more even size on phones
 - Editor: the ABC text keeps its height when the ornaments are open; the keys for low A and B read ↓A and ↓B
-- Follow mode: a long, soft last note no longer counts as the first note when the piece or a part starts again
-- Follow mode: after a run only the close button is left, the others had no effect there
+- Ties: the accidental holds over the bar line; the note after a tie into a second ending is played when its pitch differs
+- Arrow keys on a slider move the slider, not the piece; the space bar on a focused checkbox switches it
+- Songs with invisible rests, spacers, rests over whole bars or extra space between lines no longer leave the sheet empty
+- The note being played and its fingering stay in sight between the bars at the top and bottom, also on a phone held sideways
+- Chords: the top note counts in whatever order the chord is written
+- Repeats with endings such as “1,3” or a third ending are played in full
+- Printing with Ctrl+P: the sheet starts on the first page, no staff is cut at a page break, marks of a run stay off the paper
+- Phone: two fingers zoom the sheet; held sideways, the library shows more than one row of songs
+- Long titles break instead of widening the page; browser shortcuts such as Alt+arrow work again; switches are visible in high contrast mode; less movement if your system asks for it
+- Editor: a whole tune pasted into the notes fills title, key and meter, and “Undo” brings everything back
+- Songs without a meter (chant, free rhythm): no wrong bars, no beat accents, note lengths are not judged; “free” can be chosen in the editor
+- Backup: songs that come with OcFlow no longer come back as older copies of your own; damaged browser storage gives back every song that is still whole
+- Tempo and meter changes inside a piece count for playback, metronome and the bar check in the editor, and the tempo stands above the bar where it changes
+- Metronome: even clicks in 3/8, 5/8, 7/8 and 9/8, the accent is on every bar line, also after a long pickup
+- Bar numbers as in printed music: the pickup is not counted, so “bar 13” in a practice tip is bar 13 on the sheet
+- Play in: note lengths follow your own tempo, a new line every four bars, an open bar is continued, the cursor stays where you write
+- Loop switched off shortly before the end: no further round; the last note rings out in the editor too
+- Song files in old encodings (Latin-1) keep their umlauts; several versions of one tune in a file are all imported; the backup holds songs without a number too
+- Tune & train: the microphone is off as soon as the report is shown; “End” in the middle shows the result so far; an interrupted 8-hole measurement can be continued
+- Best times and earlier intonation runs are kept apart for 12, 6 and 8 holes
+- Library: the keyboard stays on the heart or filter just used; on phones the search has its own line and the on-screen keyboard no longer covers the list right away
+- Keyboard and screen reader: the focus returns to where you were after a dialog, a key or “Done”; Escape closes the menu; difficulty and messages are read out
+- Play in: the sheet follows the notes you play
+- A melody written on one endless line is broken into several
+- Playback of long pieces needs only a fraction of the computing power: sounds are made shortly before they are due
 - PDF button: saves the sheet straight as a PDF file (A4) instead of opening the print dialog; page breaks fall between the staff lines. Printing still works with Ctrl+P
 
 ## 0.3.0

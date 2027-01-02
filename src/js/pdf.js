@@ -102,6 +102,7 @@ function pdfLines(svg){const toRoot=svg.getScreenCTM().inverse(),own=e=>toRoot.m
     const p=t.getStartPositionOfChar(0),s=t.textContent,x=p.x+t.getComputedTextLength()*align,at={x:m.a*x+m.c*p.y+m.e,y:m.b*x+m.d*p.y+m.f};
     line.items.push({text:s,font,size,align,fill:cs.fill,...at})}
    continue}
+  if(e.tagName==="path"&&/NaN/.test(e.getAttribute("d")))continue;   // abcjs could not place it
   const d=e.tagName==="path"?pdfPath(e.getAttribute("d")):e.tagName==="circle"?pdfEllipse(v("cx"),v("cy"),v("r"),v("r")):e.tagName==="ellipse"?pdfEllipse(v("cx"),v("cy"),v("rx"),v("ry"))
    :e.tagName==="rect"?[v("x"),v("y"),v("width"),v("height")].map(pdfNum).join(" ")+" re ":`${pdfNum(v("x1"))} ${pdfNum(v("y1"))} m ${pdfNum(v("x2"))} ${pdfNum(v("y2"))} l `;
   line.items.push({d,m,fill:e.tagName==="line"?"none":cs.fill,stroke:cs.stroke,width:parseFloat(cs.strokeWidth),dash:cs.strokeDasharray==="none"?"":`[${cs.strokeDasharray.match(/[\d.]+/g).join(" ")}] 0 d `,cap:["butt","round","square"].indexOf(cs.strokeLinecap),join:["miter","round","bevel"].indexOf(cs.strokeLinejoin)})}
@@ -110,10 +111,10 @@ function pdfLines(svg){const toRoot=svg.getScreenCTM().inverse(),own=e=>toRoot.m
   if(i.text)pdf.text(i.text,x+i.x*k-pdf.width(i.text,i.size*k,i.font)*i.align,y+(i.y-l.top)*k,i.size*k,i.font,pdf.color(i.fill)||"0 0 0");
   else pdf.shape(i.d,new DOMMatrix([k,0,0,k,x,y-l.top*k]).multiply(i.m),{...i,fill:pdf.color(i.fill),stroke:i.width?pdf.color(i.stroke):null})}}))}
 
-// Breaks a line of text where it gets too wide; languages without spaces break anywhere
+// Breaks a line of text where it gets too wide; languages without spaces, and words wider than the line, break anywhere
 function pdfWrap(pdf,text,size,font,max){const out=[];
  for(const line of text.split("\n")){let now="";
-  for(const word of line.match(/\s+|[^\s\u3000-\u9fff\uff00-\uffef]+|./gu)||[""]){if(now&&pdf.width((now+word).trimEnd(),size,font)>max){out.push(now.trimEnd());now=word.trimStart()}else now+=word}
+  for(const word of line.match(/\s+|[^\s\u3000-\u9fff\uff00-\uffef]+|./gu)?.flatMap(w=>pdf.width(w,size,font)>max?[...w]:w)||[""]){if(now&&pdf.width((now+word).trimEnd(),size,font)>max){out.push(now.trimEnd());now=word.trimStart()}else now+=word}
   out.push(now.trimEnd())}
  return out}
 
@@ -141,3 +142,13 @@ function sheetPdf(){const[lines,width]=withPaperSheet(svg=>[pdfLines(svg),svg.vi
  if(pdf.pages.length>1)for(const fit of[.95,.9,.85]){const p=pdfPages(lines,width,fit);if(p.pages.length<pdf.pages.length){pdf=p;break}}
  return pdf.blob($("title").textContent)}
 $("pdf").onclick=async()=>{const name=fileName($("title").textContent).replace(/abc$/,"pdf");download(name,await sheetPdf())};
+
+/* Ctrl+P: the same paper sheet, every staff line as a picture of its own, so that no page break cuts through one and the
+   marks of a run are not printed. */
+addEventListener("beforeprint",()=>{document.getElementById("printsheet")?.remove();const box=document.createElement("div");box.id="printsheet";
+ try{withPaperSheet(svg=>{const lines=pdfLines(svg),w=svg.viewBox.baseVal.width,all=svgEl("g",{id:"printed"}),store=svgEl("svg",{width:0,height:0,class:svg.getAttribute("class")||""});
+   svg.querySelectorAll("#cursor,.hit").forEach(e=>e.remove());all.append(...svg.childNodes);store.appendChild(all);box.appendChild(store);
+   for(const l of lines){const h=l.bottom-l.top+8,s=svgEl("svg",{viewBox:`0 ${l.top-4} ${w} ${h}`,width:"100%"});s.appendChild(svgEl("use",{href:"#printed"}));box.appendChild(s)}})}
+ catch(e){return console.warn(e)}
+ $("score").after(box);document.body.classList.add("printing")});
+addEventListener("afterprint",()=>{document.getElementById("printsheet")?.remove();document.body.classList.remove("printing")});

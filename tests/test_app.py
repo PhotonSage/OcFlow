@@ -54,6 +54,9 @@ with sync_playwright() as p:
         const f=x=>{const b=readBars(x.abc).bars;return JSON.stringify([b,playOrder(b,x.order),x.tempo,x.tips])};return f(s)===f(t)})"""))
     check("repeat with 1st/2nd ending", page.evaluate("""(()=>{const b=readBars('X:1\\nM:4/4\\nL:1/4\\nK:G\\n|: CDEF |1 G4 :|2 A4 |]\\n').bars;
         return JSON.stringify([playOrder(b),b[0].map(n=>n.midi)])})()""") == "[[0,1,0,2],[60,62,64,66]]")
+    page.evaluate("pos=2;$('bpm').focus()"); page.keyboard.press("ArrowRight")
+    check("arrow keys on the tempo slider move the slider, not the piece", page.evaluate("pos") == 2)
+    page.evaluate("loadSong(0)")
     evil = "X:1\nT:<img src=x onerror=window.pwned=1>\nC:<b>x</b>\n%%oca:tip <script>window.pwned=1</script>\nM:4/4\nL:1/4\nK:C\nCDEF|\n"
     check("import works", page.evaluate("t=>addSongs(t)", evil) == 1)
     check("song files cannot inject HTML", page.evaluate("!window.pwned && !document.querySelector('main img, #tips img')"))
@@ -93,7 +96,7 @@ with sync_playwright() as p:
     check("scoring: good, flat, wrong fingering", res == {"r": [[60, 3, False], [62, -30, False], [64, 300, True]], "done": True})
     page.evaluate("$('tuner').close()")
     page.click("#play")
-    page.wait_for_timeout(600)
+    page.wait_for_selector("#score .now", state="attached")
     check("playback highlights a note", page.evaluate("document.querySelectorAll('#score .now').length") == 1)
     page.click("#play")
     page.set_viewport_size({"width": 390, "height": 844})
@@ -523,8 +526,16 @@ with sync_playwright() as p:
     check("folder: import does not create a hidden copy", fo.evaluate("userTexts().length") == 0 and len(asked) == 1)
     fo.reload(); opened()
     check("folder: opened again after a reload, with the last song", fo.evaluate("cur.title+cur.file") == "Oneone-2.abc")
+    fo.evaluate(WRITE, ["joined.abc", "X:1\rT:Mac A\rK:C\rCDEF|]\r\rX:2\rT:Mac B\rK:C\rGABc|]\r\n\ufeffX:3\nT:Mac C\nK:C\nc4|]\n"])
+    fo.evaluate(WRITE, ["twins.abc", "X:1\nT:Twin\nK:C\nCDEF|]\n\nX:2\nT:Twin\nK:C\nGABc|]\n"])
+    fo.evaluate("useFolder(folder.dir)"); asked.clear()
+    edit("Mac A", "$('f_body').value='E4|]'"); edit("Twin", "$('f_body').value='D4|]'")
+    got = fo.evaluate(READ)
+    check("folder: no tune gets lost in joined files with old line ends, and the shown one of two alike is saved",
+          all(x in got["joined.abc"] for x in ("E4|]", "GABc|]", "c4|]")) and "CDEF|]" in got["twins.abc"] and "D4|]" in got["twins.abc"] and "GABc" not in got["twins.abc"] and not asked)
+    check("folder: names Windows does not allow", fo.evaluate("newFile('Con')") == "con-song.abc")
     fo.evaluate("$('folder').onclick()")
-    check("folder: closing hides its songs and keeps the files", fo.evaluate("!SONGS.some(s=>s.file)") and len(fo.evaluate(READ)) == 4)
+    check("folder: closing hides its songs and keeps the files", fo.evaluate("!SONGS.some(s=>s.file)") and len(fo.evaluate(READ)) == 6)
     fo.context.close(); profile.cleanup()
     with tempfile.TemporaryDirectory() as tmp:   # the check itself: a note must not get into songs/
         import check_songs
@@ -532,6 +543,10 @@ with sync_playwright() as p:
         (fake / "songs").mkdir(); (fake / "songs" / "a.abc").write_text("X:1\nT:A\n%%oca:note x\nK:C\nCDEF|\n", encoding="utf-8")
         real, check_songs.ROOT = check_songs.ROOT, fake
         found = check_folder(page, fake / "songs"); check_songs.ROOT = real
+        from build import build as make
+        (fake / "b.abc").write_bytes("X:1\nT:Gr\u00fc\u00dfe\n%%oca:tip <!-- <script> /*APP*/ {{NAME}}\nK:C\nCDEF|]\n".encode("cp1252"))
+        make(None, fake / "odd.html", fake); odd = browser.new_page(); odd.goto((fake / "odd.html").as_uri())
+        check("build: an old encoding and odd signs in a song do no harm", odd.evaluate("[cur.title,cur.tips[0]]") == ["Gr\u00fc\u00dfe", "<!-- <script> /*APP*/ {{NAME}}"]); odd.close()
         check("a private note in songs/ is reported", len(found) == 1 and "private note" in found[0])
 
     # --- key picker, facts line, names and size of the fingerings ---
@@ -556,7 +571,7 @@ with sync_playwright() as p:
     ph.on("pageerror", lambda e: errors.append(str(e)))
     ph.goto(URL)
     r = ph.evaluate("""(()=>{const go=cal=>{store.set('cal-'+$('oct').value,cal);pos=0;wm={close(){}};waitBegin();const ys=[];
-        for(const o of[0,-.45,.45,0]){const m=waitNote().midi+trans,f=440*2**((m+o+ +$('oct').value-69)/12);
+        for(const o of[0,0,0,0,-.45,.45,0]){const m=waitNote().midi+trans,f=440*2**((m+o+ +$('oct').value-69)/12);
           for(let i=0;i<12;i++)waitStep(f,.2,.04);for(let i=0;i<2;i++)waitStep(null,0,.04)}
         const found=[...wm.off.values()].map(e=>e.pitch).filter(Boolean);durSummary();
         const gaps=[...document.querySelectorAll('#score .dur.word.sum')].map(t=>{const w=document.querySelector('#score .abcjs-top-line').getBBox().y;return w-t.getAttribute('y')});
@@ -573,7 +588,7 @@ with sync_playwright() as p:
         const due=waitNote().midi+trans,flags=[...wm.off.values()].map(e=>e.pitch).filter(Boolean);
         for(let i=0;i<10;i++){waitStep(g,.05,.04,.01);waitStep(g,.2,.04)}const msg=$('waitbar').dataset.cls;
         waitStop();return [flags,due!==n,msg]})()""")
-    check("follow mode: intonation is measured against concert pitch, not the calibration", r[0] == [])
+    check("follow mode: the calibration does not move the intonation marks", r[0] == [])
     check("follow mode: a note that rings on is not called wrong", r[1] and r[2] != "bad")
     ph.close()
 
@@ -596,10 +611,73 @@ with sync_playwright() as p:
     check("follow mode: catches up after a missed note, not before three tones in a row", r[1:3] == [1, 5])
     check("follow mode: trying out other notes does not move on", r[3] == 1 and r[4] == 2)
     check("follow mode: goes on after a wrong note", r[5] >= 6)
-    check("follow mode: a repeated note played too short does not stop it", r[6] == 6)
+    check("follow mode: a repeated note played too short does not stop it, the next one counts at once", r[6] == 7)
     check("follow mode: breath wavering right after the attack is no second note", r[7] == 5)
+    check("ties: the accidental holds over the bar line, another pitch is played anew", cu.evaluate("""(()=>{addSongs('X:1\\nT:Ties\\nM:2/4\\nL:1/4\\nK:C\\n|: C ^F- |1 F F- :|2 G E |]\\n');loadSong(SONGS.length-1);
+        const at=[...Array(SONGS.length).keys()].find(i=>SONGS[i].title==='Ties');loadSong(at);return JSON.stringify([seq().map(i=>flat[i].midi),seq().map((_,p)=>waitable(p))])})()""")
+        == "[[60,66,66,65,60,66,67,64],[true,true,false,true,true,true,true,true]]")
+    r = cu.evaluate("""(()=>{const out=[];for(const b of['C D x2|E F G2|]','C D y E F|G4|]','C D E F|Z|G4|]','C D E F|G4|\\n%%vskip 3\\nC D E F|G4|]','x4|C4|]']){addSongs('X:1\\nT:Odd signs\\nM:4/4\\nL:1/4\\nK:C\\n'+b+'\\n');
+        loadSong(SONGS.findIndex(s=>s.title==='Odd signs'));$('under').checked=true;redraw();$('under').checked=false;redraw();const g=flat.findLast(n=>n.midi!==null);out.push(flat.length>0&&flat.every(n=>n.el)&&g.el.classList.contains('abcjs-note')&&g.el===[...document.querySelectorAll('#score .abcjs-note')].at(-1))}return out})()""")
+    check("invisible rests, spacers, bar rests and %%vskip do not break the sheet", r == [True] * 5)
+    check("the editor keeps a tempo line it cannot show", cu.evaluate("""(()=>{const s=parseSong('X:1\\nT:Fast\\nM:4/4\\nL:1/4\\nQ:"Allegro" 1/4=180\\nK:C\\nC D E F|]\\n');fill(s);const a=editorText().includes('\\nQ:"Allegro" 1/4=180\\n');$('f_tempo').value=100;
+        return[s.tempo,a,editorText().includes('\\nQ:1/4=100\\n')]})()""") == [140, True, True])
+    check("a song without notes does not play, and nothing is undefined", cu.evaluate("""(()=>{const i=songIndex;SONGS.push(parseSong('X:1\\nT:Empty\\nK:C\\n'));loadSong(SONGS.length-1);$('play').click();$('low').click();const r=[playing,$('srange').textContent.includes('undefined')];SONGS.pop();loadSong(i);return r})()""") == [False, False])
+    cu.evaluate("""()=>{window.H=(m,s,l=.2)=>{for(let t=0;t<s;t+=.034)waitStep(m?440*2**((m-57)/12):null,m?l:0,.034,m?l:0)};
+        window.S=(body,bpm=90,loop=false)=>{if(wm)waitStop();addSongs(`X:1\nT:Case\nM:4/4\nL:1/4\nQ:1/4=${bpm}\nK:C\n${body}\n`);loadSong(SONGS.findIndex(s=>s.title==='Case'));$('oct').value='12';store.set(calKey('12'),'{"60":0,"67":0,"72":0}');$('loop').checked=loop;trans=0;show();sel=null;pos=0;wm={};$('waitbar').hidden=false;waitBegin()};
+        window.P=(l,d=.5)=>{for(const m of l){H(m,d);H(0,.06)}}}""")
+    check("follow mode: a trill does not run ahead", cu.evaluate("(()=>{S('!trill!D4 | E4 | D4 | G4 |]',72);H(0,.3);for(let i=0;i<6;i++){H(64,.14);H(62,.14)}const a=pos;H(0,.06);H(64,1);return[a,pos]})()") == [1, 2])
+    check("follow mode: a missed last note of a round does not stop the next round", cu.evaluate("(()=>{S('C D E F | G A B c |]',90,true);P([60,62,64,65,67,69,71, 60,62,64,65,67]);return pos})()") == 5)
+    check("follow mode: selecting only rests goes on with the next note", cu.evaluate("(async()=>{S('C D z2 | E4 |]');setSel(2,2);dispatchEvent(new PointerEvent('pointerup'));await new Promise(r=>setTimeout(r,50));return[sel,pos]})()") == [None, 3])
+    check("follow mode: changing the key, jumping and a tap in the second pass keep it running", cu.evaluate("""(async()=>{S('|: C D E F | G A B c :|]');P([60,62,64,65,67,69,71,72,60,62]);setCursor(seq()[pos]);waitMoved(true);const a=pos;$('up').click();const b=[pos,!!wm&&waitNote().midi+trans];
+        P([65]);const c=pos;jump(pos+1);const d=[pos,waitLive()];loadSong(0);return[a,b,c,d,!!wm,$('waitbar').hidden]})()""") == [10, [10, 65], 11, [12, True], False, True])
+    check("follow mode: what was off stays on the sheet when it is drawn again", cu.evaluate("(()=>{S('C D E F | G A B c |]');P([60.5,62.5,64]);redraw();P([65,67,69,71,72]);H(0,.4);const n=document.querySelectorAll('#score .dur.sum').length;redraw();return[n>1,n===document.querySelectorAll('#score .dur.sum').length]})()") == [True, True])
+    r = cu.evaluate("""(()=>{const low=[60,62,64,65,67,69,71,72].map(m=>m-.5);S('C D E F | G A B c | C4 |]');P(low);H(59.5,1.5);const mid=[!!wm,pos,wm.cur.sound>1.4,+[...document.querySelectorAll('#score g.dur .fill')].at(-1).getAttribute('width')>10];H(0,.5);
+        const done=[!wm,lastRun.filter(([,e])=>e.pitch).length,/50 cents below/.test($('w_msg').textContent)];
+        S('C D E F | G A B c | C4 |]');P(low.map((m,k)=>k===4?m+.5:m));H(59.5,1);H(0,.5);return[mid,done,lastRun.filter(([,e])=>e.pitch).map(([i,e])=>[i,e.pitch])]})()""")
+    check("follow mode: the last note is shown and measured until it ends", r[0] == [True, 8, True, True] and r[1][0])
+    check("follow mode: an ocarina that is low as a whole is said once, only the note that stands out is marked", r[1][1:] == [0, True] and r[2] == [[4, "high"]])
+    check("follow mode: one looped note is judged too; skipping before the first tone works", cu.evaluate("""(()=>{S('G4 | A4 |]',60,true);setSel(0,0);pos=0;waitMoved(true);H(66.55,3);H(0,.15);H(66.55,1);const a=document.querySelectorAll('#score .dur.word').length>0;S('C C G G |]');H(0,.5);$('w_skip').click();H(0,.5);H(60,.6);const b=pos;loadSong(0);$('loop').checked=false;return[a,b]})()""") == [True, 2])
+    check("follow mode: a slip near the end does not keep the piece from ending; small notes that are not written do not lead away", cu.evaluate("""(()=>{S('C D E F | G A B c | A2 G2 | F4 |]');P([60,62,64,65,67,69,71,72,69,64]);H(65,1);H(0,2.5);let a=!wm;S('C D E F | G G |]');P([60,62,64,65,69]);H(67,.6);H(0,3);a=a&&!!wm;H(0,1);a=a&&!wm;S('C D E F | G G |]');P([60,62,64,65,67]);H(0,5);a=a&&!!wm;
+        S('C D E F|c B A G|g f e d|c2 C2|]');P([60,62,64,65]);for(const m of[79,77,76])H(m,.12);P([72]);return[a,pos]})()""") == [True, 5])
+    check("follow mode: from loud to very soft it follows again after a few seconds; one looped note held counts once", cu.evaluate("""(()=>{S('C D E F | G A B c | C D E F | G A B c |]');P([60,62,64,65,67,69]);for(let i=0;i<60&&pos<7;i++){H(71,.5,.01);H(0,.06)}const a=pos===7,soft=m=>{H(m,.6,.01);H(0,.06)};for(const m of[72,60,62,64])soft(m);const b=pos===11;S('C4 |]',60,true);H(60,4);return[a,b,wm.done]})()""") == [True, True, 1])
+    check("follow mode that is still starting ends with another song", cu.evaluate("(()=>{wm={};$('waitbar').hidden=false;loadSong(0);return[wm,$('waitbar').hidden]})()") == [None, True])
+    r = cu.evaluate("""(async()=>{const out=[],real=ctx;audio();const keep=ctx;for(const k of['clear','soft','wide']){$('sound').value=k;const off=new OfflineAudioContext(2,48000*3,48000);ctx=off;master=off.createGain();master.connect(off.destination);breath([part(flat.find(n=>n.midi),m=>440*2**((m-57)/12),1,false)],.1);
+          const d=(await off.startRendering()).getChannelData(0),rms=(a,b)=>Math.sqrt(d.slice(a*48000,b*48000).reduce((s,x)=>s+x*x,0)/((b-a)*48000));out.push([rms(.4,.9),rms(1.3,1.6)])}ctx=keep;master=null;$('sound').value='soft';return out})()""")
+    check("sound: clear, soft and wide all sound; only clear has no room, wide has the most", all(x[0] > .05 for x in r) and r[0][1] == 0 < r[1][1] < r[2][1])
+    check("tempo and meter may change inside a piece: playback, metronome, bar check", cu.evaluate("""(()=>{addSongs('X:1\\nT:Changes\\nM:4/4\\nL:1/4\\nQ:1/4=120\\nK:C\\nCDEF|\\nQ:1/4=60\\nGABc|[M:3/4][Q:1/4=120]cBA|GFE|]\\n');loadSong(SONGS.findIndex(s=>s.title==='Changes'));
+        const was=tone,on=$('metro').checked,len=()=>{audio();master=ctx.createGain();events=[];due=[];const high=[];tone=(f,t)=>{if(f===1800)high.push(Math.round((t-9)*100)/100)};const e=schedule(9,0,false);makeDue(Infinity);tone=was;const s=events.map(x=>Math.round((x.s-9)*100)/100);events=[];due=[];master=null;return[s,high,Math.round((e-9)*100)/100]};
+        $('metro').checked=true;$('bpm').value=120;const r=[...len(),wrongBars(bars,cur.meter).length];$('metro').checked=on;loadSong(0);return r})()""")
+          == [[0, .5, 1, 1.5, 2, 3, 4, 5, 6, 6.5, 7, 7.5, 8, 8.5], [0, 2, 6, 7.5], 9, 0])
+    check("editor: a clicked note marks its own letter, also after a tempo line", cu.evaluate("""(()=>{openEditor(SONGS.find(s=>s.title==='Changes'));const t=$('f_body').value,r=enotes.map(n=>t.slice(n.from,n.to).replace(/[^A-Ga-g]/g,'')).join('');clean=editorText();$('editor').close();return r})()""") == "CDEFGABccBAGFE")
+    check("playback makes its sounds shortly before they are due", cu.evaluate("(()=>{loadSong(0);$('cnt').checked=false;$('bpm').value=40;$('play').click();const a=due.length,last=Math.max(...due.map(x=>x[0]));makeDue(Infinity);const b=due.length;$('play').click();return a>0&&last>ctx.currentTime+12&&b===0})()"))
+    fo = browser.new_page(viewport={"width": 375, "height": 812}, has_touch=True)
+    fo.goto(URL)
+    check("phone: library opens without the keyboard, focus returns to the menu button, a chosen key keeps it", fo.evaluate("""(async()=>{const wait=()=>new Promise(r=>setTimeout(r,60)),out=[];$('pick').click();out.push(document.activeElement.id);$('libclose').click();
+        $('more').click();$('test').focus();$('test').click();$('tuner').close();await wait();out.push(document.activeElement.id);if($('keygrid').offsetParent===null)document.querySelector('[data-p=key]')?.click();
+        const b=$('keygrid').querySelectorAll('button')[3];b.focus();const on=document.activeElement===b;b.click();out.push(!on||$('keygrid').contains(document.activeElement));return out})()""") == ["lib", "more", True])
+    r = fo.evaluate("""()=>{const mine=()=>SONGS.filter(s=>s.user).length,n=mine(),b=BUILTIN.find(t=>/^w:/m.test(t)||/^%%oca:tip/m.test(t)),old=b.replace(/^(w:|%%oca:tip).*\\n/gm,'');addSongs(old);const a=mine()-n;
+        addSongs(old.replace(/^K:.*$/m,'K:F'));const c=mine()-n;addSongs(old,true);const d=!SONGS.some(s=>!s.user&&plainTune(s.text)===plainTune(b))&&SONGS.some(s=>s.user&&plainTune(s.text)===plainTune(old));store.set('split','');store.set('set-holes','6');store.set('long-12-60','6.5');store.set('tuneruns','{"12/440/measure":{"60":4}}');return[old!==b,a,c,d]}""")
+    fo.reload()
+    check("upgrade: old copies of built-in songs stay built-in, changed ones do not; 6-hole records are taken over", r == [True, 0, 1, True] and fo.evaluate("[store.get('long-6h-12-60'),history_()['6h-12/440/measure'][60]]") == ["6.5", 4])
+    check("a private note with an odd line separator stays out of a shared song", fo.evaluate("withoutNotes('T:A\\n%%oca:note one\\u2028two\\nK:C\\n')") == "T:A\nK:C\n")
+    check("vibrato beside another text is known", fo.evaluate("""readBars('X:1\\nL:1/4\\nK:C\\n"^hi""^vib."C D|]').bars[0].map(n=>!!n.vib).join()""") == "true,false")
+    fo.close()
+    lay = browser.new_page(viewport={"width": 852, "height": 393})
+    lay.goto(URL)
+    check("the current note stays in sight between the bars, also on a phone held sideways", lay.evaluate("""(async()=>{const wait=()=>new Promise(r=>setTimeout(r,500)),bad=[];$('grips').checked=true;panel();$('vo').checked=true;$('vo').onchange();loadSong(0);wm={};$('waitbar').hidden=false;waitBegin();
+        for(const p of[0,9,18,24]){pos=waitFrom(Math.min(p,seq().length-3));waitShow();await wait();await wait();const q=waitNote().el.getBoundingClientRect();if(q.bottom>innerHeight-$('bottom').offsetHeight+2||q.top<$('transport').getBoundingClientRect().bottom-2)bad.push(p)}return bad})()""") == [])
+    lay.close()
+    r = cu.evaluate("""(()=>{addSongs(`X:1\\nT:Two Parts\\nM:4/4\\nL:1/4\\nQ:1/4=120\\nK:C\\n|: C E G c | A F D C | E/E/ D/D/ C2 :| G A B c | d B G E | F A G F | E D C2 |]\\n`);loadSong(SONGS.findIndex(s=>s.title==='Two Parts'));
+        store.set(calKey($('oct').value),'{"60":0}');const hz=m=>440*2**((m+ +$('oct').value-69)/12),s=seq(),N=s.map(i=>flat[i].midi),
+          play=(ps,len=.4)=>{for(const p of ps){for(let i=0;i<Math.round((N[p]===N[p+1]||flat[s[p]].d<1?.12:len)/.034);i++)waitStep(hz(N[p]),.2,.034);waitStep(null,0,.034,0)}},R=(a,b)=>Array.from({length:b-a},(_,i)=>a+i),
+          go=f=>{sel=null;pos=0;wm={close(){}};waitBegin();f();const p=wm?pos:'end';waitStop();return p};
+        const part=N.length-15,len=part/2;
+        return [len,part,go(()=>play(R(0,len))),go(()=>{play(R(0,len));play(R(part,part+9))}),go(()=>{play(R(0,len+3));play(R(0,len))})]})()""")
+    check("follow mode: sixteenths-like repeated notes count", r[2] == r[0])
+    check("follow mode: finds the player again when a repeat is left out", r[3] == r[1] + 9)
+    check("follow mode: waits while a passage from before is practised again", r[4] == r[0] + 3 or r[4] == 2 * r[0])
     r = cu.evaluate("""(()=>{loadSong(SONGS.findIndex(s=>s.title==='All My Little Ducklings'));const hz=m=>440*2**((m+ +$('oct').value-69)/12),loop=$('loop').checked;
-        const s=seq(),last=s.length-1-[...s].reverse().findIndex(i=>waitable(i)),m=flat[s[last]].midi+trans,out=[flat[s[0]].midi+trans===m];$('loop').checked=true;
+        const s=seq(),last=s.findLastIndex((_,p)=>waitable(p)),m=flat[s[last]].midi+trans,out=[flat[s[0]].midi+trans===m];$('loop').checked=true;
         const play=(l,f=m)=>{for(const x of l)waitStep(f&&hz(f),x,.05,x)};
         for(const wave of[[.01,.06,.06,.06,.06,.06,.06,.06],[.06,.06,.06,.06,.022,.06,.06,.06],[.06,.06,.06,.06,.003,.06,.06,.06]]){
           sel=null;wm={close(){}};waitBegin();pos=last;waitArm();waitShow();play([.12,.12,.12,.12],m+2);play(wave);out.push(pos)}
@@ -615,9 +693,106 @@ with sync_playwright() as p:
         $('calopen').click();tm.running=true;calBegin();hold(60,.9);hold(67,0);hold(60,.9);hold(67,0);hold(72,0);$('t_over').click();out.push(calUneven(oct));
         $('calopen').click();tm.running=true;calBegin();hold(60,.7);hold(67,-.44);hold(72,0);out.push(tm.i,tm.cal[60]===undefined);hold(60,.17);out.push(tm.i);calEnd();$('t_drop').click();
         tunerStop();$('tuner').close();return out})()""")
+    q = cu.evaluate("""(()=>{const oct=$('oct').value,out=[],keep=store.get(calKey(oct));store.set(calKey(oct),'{}');
+        const hold=(m,s=2)=>{for(let i=0;i<s/.04;i++)calStep(440*2**((m+ +oct-69)/12),.04);for(let i=0;i<12;i++)calStep(null,.04)};
+        $('calopen').click();tm.running=true;calBegin();hold(60,1);out.push($('t_msg').textContent===T('Hold the note a little longer.'));
+        hold(72);out.push(tm.i);hold(67);hold(67);out.push(tm.cal[60]===undefined,tm.i);hold(60);hold(67);out.push(tm.cal[60],tm.cal[67]);
+        document.querySelector('[data-mode=free]').click();out.push(calLoad(oct)[60]);tunerStop();$('tuner').close();store.set(calKey(oct),keep);return out})()""")
+    check("calibration: a wrong first note is asked again, a short one is named, changing the exercise keeps it", q == [True, 1, True, 0, 0, 0, 0])
     check("follow mode: an uneven calibration is pointed out", r[:2] == [True, True])
     check("calibration: if C and G do not fit, only C is asked again, then G", r[2:] == [0, True, 2, True, 0.9, True, 0.1, False, 1, False, 0, True, 2])
     cu.close()
+
+    # --- metronome, bar numbers, loop, files in old encodings, records per instrument, playing in ---
+    n2 = browser.new_page(); n2.on("pageerror", lambda e: errors.append(str(e))); n2.goto(URL); n2.wait_for_function("flat.length>0")
+    n2.evaluate("""window.S=(body,meter='4/4',bpm=90,loop=false)=>{if(wm)waitStop();stop();addSongs(`X:1\\nT:Case\\nM:${meter}\\nL:1/4\\nQ:1/4=${bpm}\\nK:C\\n${body}\\n`);loadSong(SONGS.findIndex(s=>s.title==='Case'));sel=null;pos=0;
+        $('oct').value='12';store.set(calKey('12'),'{"60":0,"67":0,"72":0}');$('loop').checked=loop};
+        window.follow=()=>{wm={close(){}};$('waitbar').hidden=false;waitBegin()};window.hold=(m,s)=>{for(let t=0;t<s&&wm;t+=.034)waitStep(m?440*2**((m-57)/12):null,m?.2:0,.034,m?.2:0)};window.pipe=(m,s)=>{hold(m,s-.06);hold(null,.06)};
+        window.clicks=()=>{const out=[],was=tone,b=breath;tone=(f,t)=>out.push([+t.toFixed(3),f===1800]);breath=()=>{};events=[];due=[];audio();$('metro').checked=true;const end=schedule(100,0,true);makeDue(Infinity);tone=was;breath=b;$('metro').checked=false;events=[];out.sort((a,b)=>a[0]-b[0]);
+         return{even:out.slice(1).every((x,i)=>Math.abs(x[0]-out[i][0]-(out[1][0]-out[0][0]))<.002),accents:out.filter(x=>x[1]).map(x=>x[0])}};0""")
+    r = n2.evaluate("""()=>{const o={};for(const[m,body]of[['3/8','G/ | B3/2 | c d/ | G |]'],['7/8','C2 D3/2 | E2 F3/2 |]'],['9/8','C3/2 D3 | E3/2 F3 |]'],['4/4','C D E | F G A B | c |]'],['6/8','C3/2 D3/2 | E3 |]']]){S(body,m,60);const c=clicks(),bar=cur.meter;o[m]=c.even&&c.accents.length>2&&c.accents.slice(1).every((t,i)=>Math.abs(t-c.accents[i]-bar)<.002)}return o}""")
+    check("metronome: even clicks, the accent on every bar line, in 3/8, 7/8, 9/8 and with a long pickup", all(r.values()))
+    r = n2.evaluate("""()=>{const o=[];for(const b of['G | C D E F | G A B |]','C D E F | G4 |]','G | C D E F | G A B :| c | c B A G | C3 |]']){S(b);o.push(bars.map((_,i)=>nr(i)).join())}return o}""")
+    check("bars: a pickup is not counted, a bar split by a repeat sign counts once", r == ["pickup,1,2", "1,2", "pickup,1,2,2,3,4"])
+    r = n2.evaluate("""async()=>{S('C D E F |]','4/4',240,true);let n=0;const was=breath;breath=(...a)=>{n++;was(...a)};start(false);await new Promise(r=>setTimeout(r,300));$('loop').checked=false;for(let i=0;i<80&&playing;i++)await new Promise(r=>setTimeout(r,100));breath=was;return[n,playing]}""")
+    check("loop switched off during the last round: no further round", r == [4, False])
+    r = n2.evaluate("""()=>{const o=[];S('C D E F | G G |]','4/4',90,true);follow();hold(null,.2);for(const m of[60,62,64,65])pipe(m,.5);hold(67,1.1);for(const m of[60,62,64]){pipe(m,.5);o.push(pos)}waitStop();
+        S('!trill!D2 E2 | G4 |]','4/4',60);follow();hold(null,.3);for(let i=0;i<20;i++){hold(62,.12);hold(64,.12)}o.push(pos);hold(62,.3);hold(64,.6);o.push(pos);waitStop();return o}""")
+    check("follow mode: a missed repeated last note does not stop the next round; a trill may last as long as you like", r == [1, 2, 3, 1, 2])
+    r = n2.evaluate("""()=>{const o=[];S('C D E F | G A B c |]');store.set(calKey('12','6'),'{}');follow();$('holes').value='6';$('holes').dispatchEvent(new Event('change'));o.push(!!wm,!$('w_ask').hidden);waitStop();$('holes').value='12';$('holes').dispatchEvent(new Event('change'));
+        store.set('long-12-67','8.7');tm.target=67;$('t_oct').value='12';o.push(longBest());$('holes').value='6';o.push(longBest());$('holes').value='12';return o}""")
+    check("another number of holes: follow mode asks for the calibration, records stay apart", r == [False, True, 8.7, 0])
+    r = n2.evaluate("""()=>{const enc=s=>Uint8Array.from(s,c=>c.charCodeAt(0)).buffer,o=[songText(enc('T:F\xfcr')),songText(new TextEncoder().encode('T:Für').buffer)];
+        addSongs('X:1\\nT:Twin\\nK:C\\nC2|]\\n\\nX:2\\nT:Twin\\nK:C\\nD2|]\\n');addSongs('T:NoX\\nK:C\\nE2|]\\n');o.push(SONGS.filter(s=>/^(Twin|NoX)/.test(s.title)).map(s=>s.title).join());
+        let b;const d=download;download=(n,x)=>b=x;$('backup').onclick();download=d;o.push(splitTunes(b).length===SONGS.length);return o}""")
+    check("song files: old encodings are read, versions with one title are kept, the backup holds every song", r == ["T:Für", "T:Für", "Twin,Twin (2),NoX", True])
+    r = n2.evaluate("""()=>{const play=(f,d)=>{let t=0;return d.map((x,i)=>{const n={m:60+i%5,on:t,off:t+x*f*.9};t+=x*f;return n})},d=[2,1,1,3,1,2,2,4,1,1,2].concat([2,1,1,3,1,2,2,4,1,1,2]),len=s=>readBars('X:1\\nL:1/8\\nK:C\\n'+s).bars.flat();
+        unit='1/8';const o=[1,1.06,.94].map(f=>{const r=len(transcribe(play(.5*f,d.map(x=>x*2)),{tempo:60,meter:4,key:'C'})),out=[];for(let i=0;i<r.length;i++){if(r[i].midi===null)continue;let x=r[i].d;while(r[i].tie)x+=r[++i].d;out.push(x*2)}return out.slice(0,-1).join()===d.map(x=>x*2).slice(0,-1).join()});
+        rec={notes:play(2/3,[1,1,1]),base:'C2 D2 E2 F2 | G2 A2'};openEditor(null);const x=recText();rec.base='C2 D2 E2 F2';const y=recText();rec=null;$('editor').close();return[...o,x,y]}""")
+    check("playing in: note lengths follow the player's tempo, an open bar is continued", r[:3] == [True] * 3 and "G2 A2 C2 ^C2 |" in r[3] and "F2 |\n" in r[4])
+    r = n2.evaluate("""()=>{const o=[];const go=(body,rt)=>{S(body,'4/4',90);follow();hold(null,.3)};
+        go('C D E F | G A B c |]');for(const m of[60,62,64,65])pipe(m,.5);const at=pos;for(const m of[67,69,71])for(let t=0;t<.5;t+=.034)waitStep(440*2**((m-57)/12),t<.44?.004:0,.034,.004);o.push(pos===at);pipe(67,.5);o.push(pos===at+1);waitStop();
+        go('C D E F | G A B c |]');hold(null,5);o.push(/^Hardly/.test($('w_msg').textContent));pipe(60,.5);hold(null,.1);o.push(!/^Hardly/.test($('w_msg').textContent));hold(null,6);o.push(!/^Hardly/.test($('w_msg').textContent));waitStop();
+        const x=Float32Array.from({length:4096},(_,i)=>.2*Math.sin(2*Math.PI*3839*i/48000));o.push(Math.abs(detectPitch(x,48000)-3839)<20);return o}""")
+    check("follow mode: somebody else's soft melody does not move it, a silent microphone is named, very high notes", r == [True] * 6)
+    r = n2.evaluate("""()=>{const o=[],A='C D E F|G A G E|c B A G|F E D C|',B='c d e f|g f e d|c A B G|c B c A|',play=(l,s=.5)=>{for(const m of l)pipe(m,s)},ms=(a,b)=>seq().slice(a,b).map(i=>flat[i].midi);
+        S(A+B+A.slice(0,-1)+'|]');follow();hold(null,.3);play(ms(0,20));play([ms(20,21)[0]+1]);hold(null,2);play(ms(4,9));o.push(pos);waitStop();          // a slip, a pause, back to bar 2
+        S(A+B+A.slice(0,-1)+'|]');follow();hold(null,.3);play(ms(0,16));play(ms(17,18));play(ms(19,24));o.push(pos);play(ms(24,34));o.push(pos);waitStop();   // two notes left out; the opening comes again at the end
+        S(A+B+A.slice(0,-1)+'|]');follow();hold(null,.3);play(ms(0,12));hold(null,2);pos=32;waitMoved(true);play(ms(32,37));o.push(pos);waitStop();       // another place chosen after a pause
+        return o}""")
+    check("follow mode: knows the place: back after a slip, no wrong jump to a repeated phrase, a chosen place stays", r == [9, 24, 34, 37])
+    r = n2.evaluate("""()=>{const o=[];for(const b of ['|: C D E F |1 G4 :|2 c4 :|3 d4 || A4 |]','|: C4 |1,3 D4 :|2,4 E4 :| F4 |]','|: C4 |1 D4 :|2 E4 |]','|: C4 :| D4 |]']){S(b);o.push(playOrder(bars,null).join(''))}return o}""")
+    check("repeats: third ending, endings for several rounds", r == ["0102034", "010201023", "0102", "001"])
+    r = n2.evaluate("""()=>{const o=[];S('C D E F G A|c d e|c B A G F E D C|]','none');const t=cur.abc;o.push([nr(0),nr(1),nr(2)].join(),problems(cur,readBars(t)).length);
+        addSongs('X:1\\nT:'+'Donau'.repeat(24)+'\\nM:4/4\\nL:1/4\\nK:C\\nCDEF|]\\n');loadSong(SONGS.length-1);o.push(document.documentElement.scrollWidth<=innerWidth);
+        openEditor(null);$('f_title').value='My jig';$('f_body').value='X:1\\nT:Other\\nM:6/8\\nL:1/8\\nK:G\\nGAB cBA|]\\n\\nX:2\\nT:Two\\nK:C\\nC|]\\n';preview();
+        o.push($('f_title').value,$('f_body').value.trim(),$('f_key').value,/2 tunes/.test($('emsg').textContent));clean=editorText();$('editor').close();return o}""")
+    check("no meter: bars as written; long titles break; a pasted tune fills the fields", r == ["1,2,3", 0, True, "My jig", "GAB cBA|]", "G", True])
+    r = n2.evaluate("""()=>{const o=[],N=(b,m,f)=>barNumbers(readBars('X:1\\nL:1/4\\nM:4/4\\nK:C\\n'+b).bars,4,f).join();
+        o.push(N('G|CDEF|GABc|]',4,5)==='4,5,6'&&N('G|CDEF|GABc|]',4,1)==='0,1,2'&&N('CDEF|GABc|]',4,5)==='5,6');
+        o.push(readBars('X:1\\nL:1/4\\nM:4/4\\nK:C\\n^F-z3|F4|]').bars[1][0].midi===65);
+        const q=t=>'X:1\\nT:Reel\\n%%oca:title_de Tanz\\nM:4/4\\nL:1/4\\nK:C\\n'+t+'\\n';
+        addSongs(q('CDEF|]')+'\\n'+q('GABc|]'));const two=SONGS.filter(s=>/^Reel/.test(s.title));o.push(two.length===2&&two.some(s=>s.title==='Reel (2)'&&s.title_de==='Tanz (2)'));
+        o.push(replacedBy([q('CDEF|]')+'\\n'+q('cBAG|]')]).length===1);
+        openEditor(parseSong('X:1\\nT:Old\\n%%oca:builtin 1\\n%%oca:note mine\\nM:4/4\\nL:1/4\\nK:C\\nCDEF|]\\n'));o.push(!/builtin/.test(editorText()));
+        remember();$('f_body').value='X:1\\nT:New\\nM:3/4\\nL:1/4\\nK:G\\nGAB|]';preview();o.push(/%%oca:note mine/.test(editorText())&&/^K:G/m.test(editorText()));
+        $('f_body').value='T:Foo\\nM:3/4\\nK:';preview();o.push(/^T:Foo/.test($('f_body').value));clean=editorText();$('editor').close();return o}""")
+    check("bar numbers, tie before a rest, numbered versions, editing built-in songs, pasting keeps notes", r == [True] * 7)
+    r = n2.evaluate("""()=>{const o=[];addSongs('X:1\\nT:Mine\\nC:Me\\n%%oca:tip one\\n%%oca:note secret\\nM:3/4\\nL:1/4\\nQ:1/4=80\\nK:F\\nFGA|Bcd|]\\n');const s=SONGS.find(s=>s.title==='Mine');openEditor(s);const a=editorText(),put=t=>{remember();$('f_body').value=t;preview()};
+        put('X:1\\nT:Jig\\nC:Trad\\nM:6/8\\nL:1/8\\nK:G\\nGAB c2B|]');const b=editorText();undo();o.push(b!==a,editorText()===a);redo();o.push(editorText()===b);undo();
+        put('T:Typed\\nK:D\\n'+$('f_body').value);o.push(editorText()===a.replace('K:F','K:D'));undo();put('FGA|\\nX:9\\nT:In\\nGAB|]');o.push(splitTunes(editorText()).length===1);undo();
+        const n=$('f_level').options.length;openEditor(null);openEditor(s);o.push($('f_level').options.length===n);clean=editorText();$('editor').close();
+        addSongs('X:1\\nT:Chant\\nL:1/4\\nK:C\\nCDEFG|AGFEDC|C4|]\\n');loadSong(SONGS.findIndex(s=>s.title==='Chant'));o.push(cur.free&&!problems(cur,readBars(cur.abc)).length);openEditor(cur);o.push(/M:none/.test(editorText()));clean=editorText();$('editor').close();return o}""")
+    check("editor: undo brings back what a pasted tune changed; typed lines change only what they name; no meter stays", r == [True] * 8)
+    r = n2.evaluate("""()=>{S(Array(24).fill('C D E F').join('|')+'|]');follow();hold(61,.5);const lines=document.querySelectorAll('#score .abcjs-staff-wrapper').length;dispatchEvent(new Event('beforeprint'));const box=$('printsheet'),n=box.querySelectorAll('svg[viewBox]').length;
+        const o=[n>1,n>=lines/2,box.querySelector('.now,.wrong,.miss,.dur,.hit,#cursor')===null,!!wm];dispatchEvent(new Event('afterprint'));o.push(!$('printsheet'),$('score').querySelector('svg')!==null);return o}""")
+    check("Ctrl+P: one picture per staff line, without the marks of the run, which goes on", r == [True] * 6)
+    n2.evaluate("document.activeElement.blur()"); n2.keyboard.press("Space"); r = [n2.evaluate("[!!wm,playing]")]; n2.evaluate("waitStop();jump(3)"); n2.keyboard.press("Alt+ArrowLeft"); r.append(n2.evaluate("pos"))
+    check("keys: Space does not end follow mode, Alt+arrow is left to the browser", r == [[True, False], 3])
+    r = n2.evaluate("""()=>{const meas={[FULL8]:60,bcdefst:62,cdefst:64};const a=ownCal(meas,{}),b=ownCal(meas,{69:FULL8});return['69'in b,Object.keys(a).every(k=>a[k]===b[k])]}""")
+    check("8 holes: a fingering set to another note leaves the calibration alone", r == [False, True])
+    r = n2.evaluate("""()=>{const o=[];S('C D E F | G2 A2 | c d e c | G4 |]');follow();hold(null,.2);for(const m of[60,62,64,65,67])pipe(m,.5);hold(null,2);for(const m of[60,62,64,65])pipe(m,.5);o.push(pos);
+        for(const m of[67,69])pipe(m,1);o.push(pos);hold(72,.2);$('w_back').onclick();hold(72,.4);o.push(pos,wm.missed);waitStop();
+        S('C D E F | C D E F | G A B c |]');follow();hold(null,.2);for(const m of[60,62,64,65])pipe(m,.5);hold(null,2);for(const m of[60,62,64,65])pipe(m,.5);o.push(pos);hold(67,.3);waitStop();
+        S('C D E F | C4 |]');follow();hold(null,.2);pipe(60,.5);hold(62,.3);setCursor(1);waitMoved(true);hold(62,.5);o.push(pos);hold(null,.06);hold(62,.3);o.push(pos);waitStop();return o}""")
+    check("follow mode: goes back with the player after a pause, not when a part is repeated; a tone still sounding does not count after a jump", r == [4, 6, 0, False, 8, 1, 2])
+    r = n2.evaluate("""()=>{const o=[];S('[GEC]2 [CEG]2 | {d}[AFD]4 |]');o.push(flat.map(n=>n.midi).join(),new Set(flat.slice(0,2).map(n=>n.step)).size);
+        o.push(ornamentAbc('X:1\\nL:1/4\\nK:C\\nC y D E|\\n',2,'trill').split('\\n')[3]);
+        S('C D E F|A4|A4|A4|\\nx4|x4|x4|x4|\\nG A B c|]');o.push(new Set(flat.map(n=>lineOf(n.el))).size);
+        o.push(parseSong('X:1\\nT:L\\nQ:"Largo"\\nK:C\\nC|').q);return o}""")
+    check("chords: the top note counts in any order; spacers, lines of invisible rests and a tempo in words are kept apart", r == ["67,67,69", 1, 'C y D !trill!E|', 3, 'Q:"Largo"'])
+    r = n2.evaluate("""()=>{const o=[],say=confirm;let asked=0;confirm=()=>{asked++;return false};S('C D E F |]');ornShow(ornamentAbc(cur.abc,1,'trill'));openEditor(null);$('f_title').value='Other';$('f_body').value='C4 |]';$('esave').onclick();o.push(asked,!!cur.from,$('editor').open);$('editor').close();
+        confirm=()=>true;loadSong(SONGS.findIndex(s=>s.title==='Case'));$('bpm').value=80;keepTempo();openEditor(cur);$('f_tempo').value=60;$('esave').onclick();confirm=say;o.push(cur.tempo,+$('bpm').value);return o}""")
+    check("editor: unsaved ornaments are asked about; a tempo typed in the editor counts", r == [1, True, True, 60, 60])
+    r = n2.evaluate("""()=>{const raw=store.get('userSongs'),n=userTexts().length,o=[];store.set('userSongs',raw.slice(0,-5));o.push(userTexts().length===n-1,store.get('userSongs-damaged')===raw.slice(0,-5));store.set('userSongs',raw);
+        const old=BUILTIN[0].replace(/^(X:.*)$/m,'$1\\n%%oca:tip old');let b;const d=download;download=(n,x)=>b=x;$('backup').onclick();download=d;const before=userTexts().length;
+        const k=SONGS.filter(s=>s.user).length;addSongs(b.replaceAll('%%oca:builtin 1\\n','%%oca:builtin 1\\n%%oca:tip old\\n'));o.push(SONGS.filter(s=>s.user).length===k,!SONGS.some(s=>s.text.includes('oca:builtin')||s.tips.includes('old')));return o}""")
+    check("damaged storage gives back the whole songs; an older backup does not bring back older versions of the app's own songs", r == [True] * 4)
+    n2.evaluate("$('pick').click()"); n2.focus("#songs .song:nth-child(3) .fav"); n2.keyboard.press("Space")
+    check("library: the keyboard stays on the heart that was switched", n2.evaluate("document.activeElement===document.querySelectorAll('#songs .fav')[2]"))
+    r = n2.evaluate("""()=>{$('lib').close();$('under').checked=false;S('C D E F | '.repeat(24)+'|]');return document.querySelectorAll('#score .abcjs-staff-wrapper').length}""")
+    check("a melody written on one line is broken into several", r > 3)
+    n2.close()
 
     # --- calibrations: one instrument everywhere, saved list, file ---
     cl = browser.new_page()
@@ -674,6 +849,10 @@ with sync_playwright() as p:
     r = ei.evaluate("""(()=>{$('under').checked=true;const was=$('oct').value;holes('8');const a=[document.querySelectorAll('.ug,#score .out').length,$('range').textContent.includes('does not know')];
         calSkipped=true;$('wait').click();a.push(!$('w_ask').hidden,$('w_nocal').hidden);$('wait').click();calSkipped=false;$('test').click();
         a.push(tm.mode,[...$('t_modes').children].filter(b=>!b.disabled).length);return a})()""")
+    # the lowest note blown half a semitone sharp: the row is still the scale C D E F G A Bb B C. Saved by an older version, hand-set fingerings move along
+    scale = ei.evaluate("""(()=>{const p=[77.55,79.4,81.19,82.27,84.01,85.97,86.98,87.73,88.83],meas=Object.fromEntries(ROW8.map((c,n)=>[c,p[n]])),g=ownGrips(meas),e={name:'x',holes:8,oct:'18.00',meas,pick:{62:'abcdefs'}};
+        return[ROW8.map(c=>+Object.keys(g).find(m=>g[m].c===c)),ownValid(e),e.pick,ownValid(e)&&e.pick,ownText(e).startsWith('F5 to F6')]})()""")
+    check("8 holes: opening one hole after the other gives the scale, also with a sharp lowest note", scale == [[60, 62, 64, 65, 67, 69, 70, 71, 72], True, {"63": "abcdefs"}, {"63": "abcdefs"}, True])
     check("8 holes: nothing is claimed before it is played in", r == [0, True, True, True, "cal", 1])
     r = ei.evaluate("""(()=>{begin();const seen=playIn(P),rows=ownGrips(ms.meas,ms.pick),sure=Object.values(rows).filter(r=>r.sure).length,all=Object.keys(rows).length;
         const off=Object.entries(rows).map(([m,r])=>Math.abs(P(r.c)-74.35+60-m));
@@ -696,8 +875,8 @@ with sync_playwright() as p:
     ei.evaluate("""window.hz=p=>440*2**((p-69)/12);window.blow=p=>{for(let i=0;i<45&&!ms.wait;i++)tunerStep(hz(p),.04);for(let i=0;i<12&&tm.running;i++)tunerStep(null,.04)};
         window.P=c=>calActive().meas[c];window.holes=v=>{$('holes').value=v;$('holes').dispatchEvent(new Event('change'))};0""")
     r = ei.evaluate("""(()=>{loadSong(SONGS.findIndex(s=>s.title==='All My Little Ducklings'));transpose(0);setSel(0,5);pos=0;wm={close(){}};$('loop').checked=false;waitBegin();const list=[...new Set(seq())].map(i=>flat[i].midi);
-        for(const m of list){if(!wm)break;for(let i=0;i<8;i++)waitStep(hz(P(COVER[m])),.2,.04);for(let i=0;i<3;i++)waitStep(null,0,.04,0)}
-        const a=[!wm,$('w_msg').textContent.includes(`${list.length} of them first time`)];waitStop();sel=null;transpose(12);a.push(document.querySelectorAll('#score .out').length===bad(12).length&&bad(12).length>0,
+        for(const m of list){if(!wm)break;for(let i=0;i<8;i++)waitStep(hz(P(COVER[m])),.2,.04);for(let i=0;i<3;i++)waitStep(null,0,.04,0)}for(let i=0;i<8;i++)waitStep(null,0,.04,0);
+        const a=[!wm,$('w_msg').textContent.includes(`${list.length} first time`)];waitStop();sel=null;transpose(12);a.push(document.querySelectorAll('#score .out').length===bad(12).length&&bad(12).length>0,
           flat.filter(n=>n.midi!==null&&COVER[n.midi+12]===undefined).length===bad(12).length);transpose(0);return a})()""")
     check("8 holes: follow mode knows its notes, unplayable ones are marked", r == [True] * 4)
     r = ei.evaluate("""(()=>{const a=[];$('calopen').click();a.push(micStarting,document.querySelectorAll('#t_own .grip').length>12);
@@ -726,6 +905,31 @@ with sync_playwright() as p:
     r = ei.evaluate("""(()=>{$('test').click();begin();tm.why='x '.repeat(60);msAsk();const d=$('tuner');const a=d.scrollHeight<=d.clientHeight;tunerStop();d.close();return a})()""")
     check("8 holes: playing in fits into a small window", r)
     ei.close()
+
+    # --- follow mode: its window keeps its height ---
+    for lang, size in (("en-US", (1490, 800)), ("de-DE", (1490, 800)), ("de-DE", (1000, 800)), ("en-US", (360, 740)), ("de-DE", (360, 740)), ("de-DE", (852, 393))):
+        hb = browser.new_page(viewport={"width": size[0], "height": size[1]}, locale=lang)
+        hb.on("pageerror", lambda e: errors.append(str(e)))
+        hb.goto(URL)
+        r = hb.evaluate("""(()=>{const h=new Set(),cut=[],see=n=>{h.add($('transport').offsetHeight);const b=$('waitbar').getBoundingClientRect();if($('w_msg').getBoundingClientRect().bottom>$('w_msg').parentNode.getBoundingClientRect().bottom+.5||$('w_note').scrollWidth>$('w_note').clientWidth+1||[...$('waitbar').querySelectorAll('button,#w_msg,#w_note')].some(e=>{const r=e.getBoundingClientRect();return r.width&&(r.bottom>b.bottom+.5||r.top<b.top-.5)}))cut.push(n)};
+            waitAsk();see('ask');waitAskOff();store.set(calKey($('oct').value),'{"60":0}');$('waitbar').hidden=false;$('wait').setAttribute('aria-pressed',true);$('w_note').textContent=$('w_grip').innerHTML='';see('start');wm={};waitBegin();see('play');
+            $('w_tempo').textContent=T('your tempo: {n} BPM',{n:120});for(const t of ["Hardly any sound arrives. Check the microphone.","Much softer than before. Play a little louder.","No fingering: skip it or change the key.","Last note: hold it."]){$('w_msg').textContent=T(t);see(t)}$('w_note').textContent=nname(78);see('long note');
+            Object.assign(wm,{done:156,t:212,first:120,hard:{78:12,75:11,73:10},joined:12,rated:150,inTime:110,cur:null,tuned:Array.from({length:9},(_,i)=>({i,v:-.52}))});waitFinish();see('report');const bar=$('waitbar').getBoundingClientRect();return[h.size,cut,bar.height<=60,innerWidth<1400||bar.top<$('play').getBoundingClientRect().bottom]})()""")
+        check(f"follow mode: its window is one flat line of the same height, beside the playback bar where there is room ({lang}, {size[0]})", r == [1, [], True, True])
+        hb.close()
+
+    # --- follow mode: the line being played stands at the top ---
+    for size in ((1280, 800), (393, 852), (852, 393)):
+        lt = browser.new_page(viewport={"width": size[0], "height": size[1]}, reduced_motion="reduce")
+        lt.on("pageerror", lambda e: errors.append(str(e)))
+        lt.goto(URL)
+        r = lt.evaluate("""(()=>{addSongs('X:1\\nT:Lines\\nM:4/4\\nL:1/4\\nK:C\\n|: '+'C D E F | G A B c | '.repeat(9)+'|1 C4 :|2 D4 |]\\n');loadSong(SONGS.findIndex(s=>s.title==='Lines'));$('under').checked=true;redraw();$('loop').checked=true;$('waitbar').hidden=false;wm={};$('wait').setAttribute('aria-pressed',true);waitBegin();
+            const line=()=>waitNote().el.closest('.abcjs-staff-wrapper'),all=[...new Set(flat.map(n=>n.el.closest('.abcjs-staff-wrapper')))],seen=new Set,at=new Set,bad=[];
+            for(let k=0;k<seq().length+1;k++){const l=line(),bar=$('transport').getBoundingClientRect().bottom,low=innerHeight-$('bottom').offsetHeight,y=l.querySelector('.abcjs-top-line').getBoundingClientRect().top-bar,next=all[all.indexOf(l)+1];
+              seen.add(l);at.add(Math.round(y/4));if(y<5||y>60||next&&next.querySelector('.abcjs-top-line').getBoundingClientRect().bottom>low)bad.push([pos,y]);waitAdvance(true)}
+            waitStop();return[seen.size===all.length&&all.length>2,at.size<=2,bad]})()""")
+        check(f"follow mode: the line being played stands at the top, the next one is in sight ({size[0]})", r == [True, True, []])
+        lt.close()
 
     # --- follow mode: back to the start, note lengths can be hidden ---
     fb = browser.new_page()
@@ -843,8 +1047,8 @@ with sync_playwright() as p:
     check("playback: a slur is one breath, without one every note starts anew", r == [["true,true,true", tune], ["false,false,false", tune], ["false,false,false", tune], ["true,true,true", "60,60,62,0"], ["false,true,false", tune]])
     r = oe("""()=>{addSongs('X:1\\nT:Rep\\nC:t\\nM:4/4\\nL:1/4\\nQ:1/4=90\\nK:C\\nC D D E | F G G A | C4 |]\\n');const out=[];
         for(const how of['held','tongued','short']){pos=0;sel=null;$('loop').checked=false;$('waitbar').hidden=false;wm={};waitBegin();const go=(m,k)=>{for(let i=0;i<k;i++)waitStep(m?440*2**((m+ +$('oct').value-69)/12):null,m?.2:0,.04)};
-         for(const m of[60,62,62,64,65,67,67,69,60]){const second=m===go.last;go.last=m;if(!wm)break;if(how==='held'&&second){go(m,15);go(null,2);continue}if(how==='short'&&second){go(m,1);go(null,2);continue}go(m,15);if(!(how==='held'&&(m===62||m===67)))go(null,2)}
-         out.push([!wm,/one long note: 2/.test($('w_msg').textContent),/one long/.test($('w_msg').textContent)]);waitStop()}return out}""")
+         for(const m of[60,62,62,64,65,67,67,69,60]){const second=m===go.last;go.last=m;if(!wm)break;if(how==='held'&&second){go(m,15);go(null,2);continue}if(how==='short'&&second){go(m,1);go(null,2);continue}go(m,15);if(!(how==='held'&&(m===62||m===67)))go(null,2)}go(null,8);
+         out.push([!wm,/ 2 repeated notes/.test($('w_msg').textContent),/ran together/.test($('w_msg').textContent)]);waitStop()}return out}""")
     check("follow mode: names repeated notes that were held, not those tongued or too short", r == [[True, True, True], [True, False, False], [True, False, False]])
     op.set_viewport_size({"width": 375, "height": 740}); op.wait_for_timeout(500); op.click("#ornadd") if op.is_visible("#ornadd") else oe("ornMode(true)")
     bad = []

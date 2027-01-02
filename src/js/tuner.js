@@ -69,8 +69,14 @@ function chartSvg(res,before){const cal=tm.mode==="measure"&&isCal($("t_oct").va
    (cal?`<line x1="${x-11}" x2="${x+11}" y1="${y(r.exp)}" y2="${y(r.exp)}" class="cal"/>`:"")+
    (old!==undefined?`<circle cx="${x}" cy="${y(old)}" r="5" class="old"/>`:"")+
    (r.wrong?`<text x="${x}" y="84" class="x">✕</text>`:`<line x1="${x}" x2="${x}" y1="${y(r.cents-r.spread)}" y2="${y(r.cents+r.spread)}" class="spread"/><circle cx="${x}" cy="${y(r.cents)}" r="7" class="${advice(r.cents)[0]}"/>`)}).join("")+`</svg>`}
+// Records belong to one instrument: a 6-hole ocarina of the same pitch has its own
+const holesKey=()=>kind()==="12"?"":kind()+"h-";
+// Records from before they were kept apart by the number of holes: whoever plays 6 holes gets a copy once
+if(!store.get("split")&&store.get("set-holes")==="6"){for(const m of[57,58,59,...SETS.all])for(const o of $("oct").options){const k=o.value+"-"+m,v=store.get("long-"+k);if(v&&!store.get("long-6h-"+k))store.set("long-6h-"+k,v)}
+ try{const a=JSON.parse(store.get("tuneruns"))||{};for(const[k,v]of Object.entries(a))if(/^\d+\//.test(k))a["6h-"+k]??=v;store.set("tuneruns",JSON.stringify(a))}catch(e){}}
+store.set("split","1");
 const history_=()=>{try{return JSON.parse(store.get("tuneruns"))||{}}catch(e){return{}}};
-function report(){tm.running=false;const res=tm.results,good=res.filter(r=>!r.wrong),key=$("t_oct").value+"/"+refA()+"/"+tm.mode,all=history_(),before=all[key];
+function report(){tunerStop();const res=tm.results,good=res.filter(r=>!r.wrong),key=holesKey()+$("t_oct").value+"/"+refA()+"/"+tm.mode,all=history_(),before=all[key];
  const off=median(good.map(r=>r.cents)),out=good.filter(r=>Math.abs(r.cents-off)>15),L=[];
  if(!good.length)L.push(T("No note matched its fingering. Is the right ocarina selected above?"));
  else{L.push(T("{i} of {n} notes spot on.",{i:good.filter(r=>Math.abs(r.cents)<=10).length,n:res.length}));
@@ -79,9 +85,9 @@ function report(){tm.running=false;const res=tm.results,good=res.filter(r=>!r.wr
   const mid=f=>{const a=good.filter(f).map(r=>r.cents);return a.length>1?median(a):null},low=mid(r=>r.m<=64),high=mid(r=>r.m>=72);
   if(tm.mode==="measure"&&low!==null&&high!==null&&low-high>40){L.pop();L.push(T("Low notes {a} cents, high notes {b} cents: blow the low ones more gently and the high ones harder. If it stays like this, it is the ocarina.",{a:signed(low),b:signed(high)}))}
   else if(out.length)L.push(T("These differ from the rest: {x}. Adjust your breath there; if it persists, it may be the ocarina.",{x:out.map(r=>`${nname(r.m)} (${signed(r.cents-off)})`).join(", ")}));
-  all[key]=Object.fromEntries(good.map(r=>[r.m,Math.round(r.cents)]));store.set("tuneruns",JSON.stringify(all))}
+  all[key]={...before,...Object.fromEntries(good.map(r=>[r.m,Math.round(r.cents)]))};store.set("tuneruns",JSON.stringify(all))}
  $("t_live").hidden=true;$("t_report").hidden=false;
- $("t_report").innerHTML=chartSvg(res,before)+L.map(x=>`<p>${esc(x)}</p>`).join("")+(tm.mode==="measure"&&isCal($("t_oct").value)?`<small>${T("Dashes: where your calibration expects the note.")} </small>`:"")+(before?`<small>${T("Small grey circles: your previous run.")}</small>`:"");
+ $("t_report").innerHTML=chartSvg(res,before)+L.map(x=>`<p>${esc(x)}</p>`).join("")+(tm.mode==="measure"&&isCal($("t_oct").value)?`<small>${T("Dashes: where your calibration expects the note.")} </small>`:"")+(res.some(r=>r.wrong)?`<small>${T("✕: another note sounded. Check that fingering.")} </small>`:"")+(before?`<small>${T("Small grey circles: your previous run.")}</small>`:"");
  tunerUi()}
 
 function tunerUi(){setBtn($("t_start"),tm.running?"stop":"mic",tm.running?T("End"):T("Start microphone"));$("t_skip").hidden=$("t_again").hidden=!(tm.running&&(["quiz","measure"].includes(tm.mode)||tm.mode==="cal"&&eight()));
@@ -95,8 +101,9 @@ function micStatus(h,f,level,dt){h.sound=level>.003?0:h.sound+dt;h.tone=f||level
  const el=$("t_mic");el.title=h.name;el.textContent=(h.name?T("Microphone: {x}",{x:h.name})+(msg?" · ":""):"")+msg;el.className=msg?"warn":""}
 function tunerStop(){micRequest++;micStarting=false;tm.running=false;mic?.close();mic=null;tunerUi()}
 function begin(){const mode=tm.mode;let queue=[];
- if(mode==="quiz"){const pool=SETS[$("t_set").value].filter(m=>COVER[m]!==undefined);while(queue.length<8){const m=pool[Math.random()*pool.length|0];if(m!==queue.at(-1))queue.push(m)}}
+ if(mode==="quiz"){const pool=SETS[$("t_set").value].filter(m=>COVER[m]!==undefined);while(pool.length&&queue.length<8){const m=pool[Math.random()*pool.length|0];if(m!==queue.at(-1)||pool.length<2)queue.push(m)}}
  if(mode==="measure")queue=NATURALS.filter(m=>COVER[m]!==undefined);
+ if(["quiz","measure"].includes(mode)&&!queue.length){tunerStop();return show_(null,null,T("OcFlow does not know the notes of your ocarina yet: Instrument → Calibrate ocarina."),"bad")}
  tm={mode,running:true,queue,i:0,results:[],recent:[],quiet:0,mute:0};$("t_live").hidden=false;$("t_report").hidden=true;
  mode==="free"?show_(null,null,T("Play a note.")):mode==="long"?longReset():mode==="cal"?calBegin():newNote();tunerUi()}
 /* Breath trainer: hold one note. The curve shows what your breath does to the pitch. */
@@ -107,7 +114,7 @@ function longOptions(){const box=$("t_long"),v=box.value;for(const o of [...box.
 longOptions();
 $("t_long").value=67;
 const secs=s=>s.toFixed(1).replace(".",LANG==="de"?",":".");
-const longBest=()=>+store.get("long-"+$("t_oct").value+"-"+tm.target)||0;
+const longKey=()=>"long-"+holesKey()+$("t_oct").value+"-"+tm.target,longBest=()=>+store.get(longKey())||0;
 function longChart(pts){const w=Math.max(LONG_GOAL,pts.length?pts.at(-1)[0]:0),x=t=>30+t/w*322,y=c=>66-Math.max(-50,Math.min(50,c))*1.15;
  return `<svg viewBox="0 0 360 132" class="tchart long"><rect x="30" y="${y(10)}" width="322" height="${y(-10)-y(10)}" class="zone"/>`+
   [-50,0,50].map(v=>`<line x1="30" x2="352" y1="${y(v)}" y2="${y(v)}"/><text x="24" y="${y(v)+4}" class="ax">${v>0?"+":""}${v}</text>`).join("")+
@@ -120,7 +127,7 @@ function longFinish(){tm.done=true;const c=tm.pts.map(p=>p[1]),mid=median(c),wob
  const [cls,text]=wobble>10?["mid",T("Wobbly: blow from your belly, evenly, as if blowing bubbles.")]:
   drift<-12?["mid",T("Sagged at the end: pace your air and support it to the last moment.")]:drift>12?["mid",T("Rose towards the end: don't increase the pressure.")]:
   mid>10?["mid",T("Steady but sharp: a little less air.")]:mid<-10?["mid",T("Steady but flat: a little more air.")]:["ok",T("Steady and in tune. Just like that!")];
- if(cls==="ok"&&dur>longBest())store.set("long-"+$("t_oct").value+"-"+tm.target,dur.toFixed(1));
+ if(cls==="ok"&&dur>longBest())store.set(longKey(),dur.toFixed(1));
  longShow(`${secs(dur)} s · ${text}`,cls,mid)}
 function longStep(f,dt){const raw=f?(fingered(f)-tm.target)*100:null,on=raw!==null&&Math.abs(raw)<=80;
  if(tm.done){if(!on){tm.quiet+=dt;return}if(tm.quiet<.3)return;tm.done=false;tm.pts=[];tm.held=0}   // new attempt after stopping
@@ -169,9 +176,9 @@ $("t_close").onclick=()=>$("tuner").close();$("tuner").addEventListener("close",
 $("t_start").onclick=()=>tm.running?(tunerStop(),show_(null,null,T("Stopped."))):tunerStart();
 $("t_skip").onclick=()=>tm.mode==="cal"?msSkip():nextNote();$("t_again").onclick=()=>{if(tm.mode==="cal")return msAgain();if(tm.wait)tm.results.pop();newNote()};
 $("t_hear").onclick=()=>{ping(tm.target+ +$("t_oct").value-+$("oct").value);tm.mute=performance.now()+800};  // don't measure meanwhile
-for(const b of $("t_modes").children)b.onclick=()=>{tunerStop();tm={mode:b.dataset.mode,running:false};
+for(const b of $("t_modes").children)b.onclick=()=>{calHalf();tunerStop();tm={mode:b.dataset.mode,running:false};
  for(const x of $("t_modes").children)x.setAttribute("aria-pressed",x===b);$("t_live").hidden=false;$("t_report").hidden=true;
  if(tm.mode==="long"){tm.target=+$("t_long").value;tm.pts=[];longShow(T("Hold this note as long and steady as you can."))}
  else if(tm.mode==="cal"&&eight())msOpen();
  else if(tm.mode==="cal"){tm.i=0;calShow(T("Start the microphone, then play low C."))}
- else show_(null,null,{free:T("Tuner: play any note."),quiz:T("Eight random fingerings in a row."),measure:T("The scale from C to high F, note by note.")}[tm.mode]);tunerUi()};
+ else show_(null,null,{free:T("Tuner: play any note."),quiz:T("Eight random fingerings in a row."),measure:T("The scale from C to {x}, note by note.",{x:nname(Math.max(...NATURALS.filter(m=>COVER[m]!==undefined)))})}[tm.mode]);tunerUi()};

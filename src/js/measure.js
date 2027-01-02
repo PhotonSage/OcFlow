@@ -24,10 +24,13 @@ function pitchModel(meas){const low=meas[FULL8],share={},area=c=>2**((meas[c]-lo
  // real ocarinas differ a little from the formula: fingerings already played in correct their neighbours
  const known=Object.entries(meas).map(([c,p])=>[c,p-plain(c)]).filter(x=>!isNaN(x[1]));
  return c=>{if(meas[c]!==undefined)return meas[c];let s=0,w=.02;for(const[g,d]of known){const q=4**-differ(g,c);s+=q*d;w+=q}return plain(c)+s/w}}
-// The pitch of written C minus 60. Not simply the lowest note: the tuning under which the whole basic row fits best
+// The pitch of written C minus 60. Not simply the lowest note: the tuning under which the whole basic row fits best.
+// The lowest note is easily blown half a semitone off, and then two tunings a semitone apart fit equally well. Opening one
+// hole after the other gives the scale C D E F G …, so the tuning that makes the row that scale wins.
+const SCALE8=[0,2,4,5,7,9,10,11];
 function tuning(meas){const low=meas[FULL8],row=ROW8.filter(c=>meas[c]!==undefined).map(c=>meas[c]-low);
- const miss=t=>row.reduce((s,p)=>s+(p-t-Math.round(p-t))**2,0)+.05*t*t;
- return low-60+range(-9,9).map(k=>k/20).sort((a,b)=>miss(a)-miss(b))[0]}
+ const miss=t=>row.reduce((s,p)=>s+(p-t-Math.round(p-t))**2,0)+.05*t*t+.05*row.filter(p=>!SCALE8.includes((Math.round(p-t)+12)%12)).length;
+ return low-60+range(-12,12).map(k=>k/20).sort((a,b)=>miss(a)-miss(b))[0]}
 // One fingering per written note: {c: closed holes, off: semitones off, sure: measured, own: set by hand}
 function ownGrips(meas,pick={}){if(meas?.[FULL8]===undefined)return{};
  const at=pitchModel(meas),base=tuning(meas),pitch={},rows={},row=(c,m)=>({c,off:pitch[c]===undefined?null:pitch[c]-m,sure:meas[c]!==undefined});
@@ -48,15 +51,18 @@ const ownCover=e=>Object.fromEntries(Object.entries(e?ownGrips(e.meas,e.pick):{}
 const soundName=p=>NAMES[Math.round(p)%12]+(Math.floor(Math.round(p)/12)-1);
 // Holes of the basic row whose fingering found no note of its own: it sounds almost like its neighbour
 const crowded=meas=>{const used=Object.values(ownGrips(meas)).map(r=>r.c);return ROW8.flatMap((c,n)=>meas[c]!==undefined&&!used.includes(c)?[n]:[])};
+// Saved when the same measurement still gave another tuning: fingerings set by hand keep their sound, so they move with the names
+function ownMoved(e){const d=e.oct==null||isNaN(+e.oct)?0:Math.round(+e.oct-tuning(e.meas));
+ return d?Object.fromEntries(Object.entries(e.pick).map(([m,c])=>[+m+d,c]).filter(([m])=>m>60&&m<=TOP8)):e.pick}
 // Files are untrusted
 function ownValid(e){const grip=c=>typeof c==="string"&&/^a?b?c?d?e?f?s?t?$/.test(c),num=(v,a,b)=>typeof v==="number"&&v>=a&&v<=b,obj=o=>!!o&&typeof o==="object"&&!Array.isArray(o),note=m=>/^\d\d$/.test(m)&&m>60&&m<=TOP8;
  return !!e&&typeof e==="object"&&typeof e.name==="string"&&obj(e.meas)&&obj(e.pick)&&FULL8 in e.meas&&Object.entries(e.meas).every(([c,p])=>grip(c)&&num(p,36,110))&&
-  Object.entries(e.pick).every(([m,c])=>note(m)&&grip(c))&&!!Object.assign(e,{oct:ownOct(e.meas),cal:ownCal(e.meas,e.pick)})}   // always derived, never read
+  Object.entries(e.pick).every(([m,c])=>note(m)&&grip(c))&&!!Object.assign(e,{pick:ownMoved(e)})&&!!Object.assign(e,{oct:ownOct(e.meas),cal:ownCal(e.meas,e.pick)})}   // always derived, never read
 // Always with decimals, so that it differs from the fixed instruments
 const ownOct=meas=>tuning(meas).toFixed(2);
-const ownCal=(meas,pick)=>Object.fromEntries(Object.entries(ownGrips(meas,pick)).filter(([,r])=>r.sure).map(([m,r])=>[m,Math.round(r.off*100)/100]));
-function ownText(e){const r=Object.values(ownCover(e)),k=r.filter(c=>c.includes("?")).length,low=e.meas[FULL8];
- return T(k?"{a} to {b}: {n} notes, {k} of them only calculated (?).":"{a} to {b}: {n} notes.",{a:soundName(low),b:soundName(+e.oct+Math.max(...Object.keys(ownCover(e)))),n:r.length,k})}
+const ownCal=(meas,pick)=>Object.fromEntries(Object.entries(ownGrips(meas,pick)).filter(([,r])=>r.sure&&!(r.own&&Math.abs(r.off)>.6)).map(([m,r])=>[m,Math.round(r.off*100)/100]));   // a fingering set by hand that is another note says nothing about this one
+function ownText(e){const r=Object.values(ownCover(e)),k=r.filter(c=>c.includes("?")).length;
+ return T(k?"{a} to {b}: {n} notes, {k} of them only calculated (?).":"{a} to {b}: {n} notes.",{a:soundName(+e.oct+60),b:soundName(+e.oct+Math.max(...Object.keys(ownCover(e)))),n:r.length,k})}
 
 /* Playing in. ms.meas and ms.pick are what is being worked on; ms.ask: another calibration is in use, so ask before replacing it */
 let ms=null,msPlan=null;   // msPlan: what the next start of the microphone measures (null: everything, from the start)
@@ -73,7 +79,7 @@ function msBegin(){const p=msPlan;msPlan=null;
 function msNext(){if(ms.queue.length)return ms.queue.shift();if(ms.round!=="notes")return null;
  for(const[m,r]of Object.entries(ownGrips(ms.meas,ms.pick)))if(!r.sure&&(ms.tries[m]||0)<2&&!ms.skip.has(r.c)){ms.tries[m]=(ms.tries[m]||0)+1;return{c:r.c,m:+m}}
  return null}
-function msAdvance(){const q=msNext();if(!q)return msEnd();if(!q.again)ms.nr++;ms.now=q;msAsk()}
+function msAdvance(){const q=msNext();if(!q)return msEnd();if(!q.again)ms.total=Math.max(ms.total,++ms.nr);ms.now=q;msAsk()}
 function msReset(){Object.assign(ms,{vals:[],held:0,quiet:0,stray:0,wait:false})}
 function msAsk(){msReset();const{c,m}=ms.now,next=ms.round==="row"?ORDER8[ROW8.indexOf(c)-1]:undefined;
  show_(null,null,c===FULL8?T("Close all holes and play the lowest note, gently and steadily."):next?T("Open this hole too. Those before it stay open."):T("Play this fingering and hold the note."));
@@ -103,7 +109,7 @@ function msTake(v){const q=ms.now,low=ms.meas[FULL8],same=ms.doubt!==null&&Math.
  // a fingering set by hand that turns out to be another note does not stay
  for(const[m,c]of Object.entries(ms.pick))if(c===q.c){const x=ms.meas[c]-tuning(ms.meas);if(Math.abs(x-m)>.6){delete ms.pick[m];ms.note=T("The fingering you set for {a} sounds like {b}, so it was not kept.",{a:nname(+m),b:nname(Math.round(x))})}}
  $("t_msg").className="ok";$("t_msg").textContent=T("Got it. Stop blowing.")}
-function msSkip(){if(ms.now.c===FULL8&&ms.meas[FULL8]===undefined)return;ms.skip.add(ms.now.c);ms.doubt=null;tm.why="";msAdvance()}
+function msSkip(){if(ms.now.c===FULL8&&ms.meas[FULL8]===undefined)return;ms.skip.add(ms.now.c);if(ms.round==="row")(ms.gone??=new Set).add(ms.now.c);ms.doubt=null;tm.why="";msAdvance()}
 // Once more: the note just taken; while nothing was taken yet, the one on screen
 function msAgain(){if(ms.wait&&tm.why)return msAdvance();const back=ms.wait?ms.now:ms.last;ms.doubt=null;tm.why="";if(!back)return msAsk();if(!ms.wait)ms.queue.unshift({...ms.now,again:true});ms.now={...back,again:true};ms.last=null;msAsk()}
 function msEnd(){tunerStop();if(ms.meas[FULL8]===undefined){tm.why="";tm.result=false;calInfo();return show_(null,null,T("Stopped. Nothing was changed."))}
@@ -116,13 +122,13 @@ function msSave(fresh){const list=calList();let e=fresh?null:list.find(x=>x.id==
 function msClose(){if(tm.mode==="cal"&&ms&&!ms.ask&&!ms.saved&&ms.meas[FULL8]!==undefined)msSave(ms.fresh);ms=msPlan=null}
 
 // The result: every note with its fingering, to check and to change
-function msResult(){tm.result=true;tm.ask=ms.ask;tm.why="";const rows=ownGrips(ms.meas,ms.pick),low=ms.meas[FULL8],keys=Object.keys(rows).map(Number),hi=Math.max(...keys),open=keys.filter(m=>!rows[m].sure).length,none=hi-59-keys.length;
+function msResult(){tm.result=true;tm.ask=ms.ask;tm.why="";const rows=ownGrips(ms.meas,ms.pick),keys=Object.keys(rows).map(Number),hi=Math.max(...keys),open=keys.filter(m=>!rows[m].sure).length,none=hi-59-keys.length;
  $("t_live").hidden=true;$("t_report").hidden=true;
- $("t_dhead").textContent=T("Your ocarina plays {a} to {b}",{a:soundName(low),b:soundName(tuning(ms.meas)+hi)});
+ $("t_dhead").textContent=T("Your ocarina plays {a} to {b}",{a:soundName(tuning(ms.meas)+60),b:soundName(tuning(ms.meas)+hi)});
  $("t_dvals").textContent=T("OcFlow writes its lowest note as C, as for other ocarinas.");
- $("t_dmsg").textContent=[ms.note,open?T("Fingerings with “?” are calculated notes between your basic row. Play them in to make sure."):"",T("Tap a hole to change a fingering."),crowded(ms.meas).length?T("Almost the same note as the one next to it, so left out: hole {n}.",{n:crowded(ms.meas).join(", ")}):"",none?T("Notes without a fingering: {n}.",{n:none}):"",
+ $("t_dmsg").textContent=[ms.note,open?T("Fingerings with “?” are only calculated. Play them in to make sure."):"",T("Tap a hole to change a fingering."),crowded(ms.meas).length?T("Almost the same note as the one next to it, so left out: hole {n}.",{n:crowded(ms.meas).join(", ")}):"",none?T("Notes without a fingering: {n}.",{n:none}):"",
   ms.ask?T("Nothing is saved yet: “{n}” is still in use. What should happen with the new values?",{n:calActive()?.name||""}):T("Saved in this browser.")].filter(Boolean).join(" ");
- $("t_over").textContent=T("Replace “{n}”",{n:calActive()?.name||""});$("t_more").hidden=!open;$("t_ok").classList.toggle("primary",!open);$("t_more").textContent=T("Play in the calculated ones ({n})",{n:open});
+ $("t_over").textContent=T("Replace “{n}”",{n:calActive()?.name||""});const todo=msTodo().length;$("t_more").hidden=!open&&!todo;$("t_ok").classList.toggle("primary",!open&&!todo);$("t_more").textContent=todo?T("Go on with the basic row ({n} to go)",{n:todo}):T("Play in the calculated ones ({n})",{n:open});
  $("t_own").replaceChildren(...range(60,hi).map(m=>{const r=rows[m],d=document.createElement("div"),c=r?r.c:FULL8;d.className="grip"+(!r?" none":r.sure?"":" unsure");d.dataset.m=m;
   d.innerHTML=`<b>${esc(nname(m))}</b><svg viewBox="0 0 380 330">${ocarina(c+(r&&!r.sure?"?":""))}</svg><small>${esc(!r?T("no fingering"):r.sure?signed(r.off*100)+" "+T("cents"):T("calculated"))}</small>`;
   const row=document.createElement("span"),bt=(icon,title,fn)=>{const b=document.createElement("button");b.title=title;b.setAttribute("aria-label",title);setBtn(b,icon);b.onclick=fn;row.append(b)};
@@ -132,10 +138,12 @@ function msResult(){tm.result=true;tm.ask=ms.ask;tm.why="";const rows=ownGrips(m
   if(m>60)for(const h of d.querySelectorAll("circle"))h.addEventListener("click",()=>msPick(m,toggled(c,h.dataset.h)));
   return d}));
  calInfo()}
-function msPick(m,c){ms.note="";if(c===undefined)delete ms.pick[m];else ms.pick[m]=c;if(!ms.ask)msSave(false);msResult()}
+function msPick(m,c){ms.note="";if(c===undefined)delete ms.pick[m];else{ms.pick[m]=c;
+  const x=ms.meas[c]===undefined?m:ms.meas[c]-tuning(ms.meas);if(Math.abs(x-m)>.6)ms.note=T("With these holes {a} sounds like {b}.",{a:nname(+m),b:nname(Math.round(x))})}if(!ms.ask)msSave(false);msResult()}
 function msStart(plan){msPlan=plan;tunerStart()}
 function msDecide(fresh){msSave(fresh);msResult()}
-$("t_more").onclick=()=>msStart({round:"notes",queue:[],total:Object.values(ownGrips(ms.meas,ms.pick)).filter(r=>!r.sure).length});
+const msTodo=()=>ROW8.filter(c=>ms.meas[c]===undefined&&!ms.gone?.has(c));   // gone: skipped by the player
+$("t_more").onclick=()=>msTodo().length?msStart({round:"row",queue:msTodo().map(c=>({c})),total:msTodo().length}):msStart({round:"notes",queue:[],total:Object.values(ownGrips(ms.meas,ms.pick)).filter(r=>!r.sure).length});
 function msInfo(){calPanel();const cal=tm.mode==="cal",done=isCal(""),over=cal&&!!tm.result,box=$("t_cal");
  box.textContent=T("You do not need to know its notes. Close all holes, then open one after the other. OcFlow calculates the notes between.");
  box.hidden=!cal||over||tm.running;box.classList.remove("warn");

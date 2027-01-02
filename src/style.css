@@ -39,11 +39,11 @@ input[type=range]{accent-color:var(--accent2);width:130px}#pct{font-size:13px;mi
 .switch input:checked{background:var(--accent)}.switch input:checked:after{left:18px}
 #tips ul{margin:0;padding-left:16px;font-size:13px;line-height:1.5}#tips li{margin-bottom:6px}#tips small{font-size:11px;color:var(--mute)}
 main{flex:1;min-width:0;background:var(--paper);color:var(--ink);border-radius:8px;padding:26px 22px;box-shadow:0 2px 14px #0000001f;min-height:75vh}
-main h1{margin:0;text-align:center;font-size:28px;font-weight:600}
+main h1{overflow-wrap:anywhere;margin:0;text-align:center;font-size:28px;font-weight:600}
 #meta{text-align:center;font-size:13px;color:var(--mute);line-height:1.8;margin:6px 0}#meta span{display:inline-block;margin:0 3px;padding:0 10px;border-radius:99px;background:var(--chip)}
 #range{width:fit-content;max-width:100%;margin:6px auto;font-size:12px;padding:4px 12px;border-radius:99px;background:var(--ok-bg);color:var(--ok)}#range.warn{background:var(--warn-bg);color:var(--warn)}
 .bar{display:flex;justify-content:center;align-items:center;gap:10px;margin-bottom:8px}#info{font-size:12px;color:var(--mute);text-align:center}#all{flex:none;font-size:12px;padding:3px 10px}
-#score,#preview,.grip,#dockbig{color:var(--ink)}#score{user-select:none;touch-action:pan-y}
+#score,#preview,.grip,#dockbig{color:var(--ink)}#score{user-select:none;touch-action:pan-y pinch-zoom}
 .abcjs-note,.abcjs-rest{cursor:pointer}.now,.now *{fill:#f2602c;stroke:#f2602c}.out,.out *{fill:#9b2fae;stroke:#9b2fae}.wrong,.wrong *{fill:#d92d20!important;stroke:#d92d20!important}
 .dur{pointer-events:none}.dur .goal{fill:var(--mute);opacity:.22}.dur .fill{fill:var(--mute)}.dur.ok .fill{fill:#1f9d55}.dur.short .fill,.dur.long .fill{fill:#f2602c}g.dur.ok,g.dur.short,g.dur.long{animation:durfade .3s .5s forwards}@keyframes durfade{to{opacity:0}}
 .dur.word{fill:#f2602c;stroke:none;font:700 11px system-ui,sans-serif;text-anchor:middle}.dur.word.now{animation:durfade .3s 1.2s forwards}#w_tempo{font-size:11px;color:var(--mute)}
@@ -51,7 +51,7 @@ main h1{margin:0;text-align:center;font-size:28px;font-weight:600}
 /* Before and after a run only the close button does something */
 #wait[aria-pressed=false]~#waitbar .w_btns button:not(#w_stop){display:none}
 .miss{pointer-events:none}.miss ellipse{fill:#d92d20;opacity:.75}.miss line{stroke:#d92d20;stroke-width:1}.miss text{fill:#d92d20;font:700 12px system-ui,sans-serif;text-anchor:middle;stroke:var(--paper);stroke-width:3;paint-order:stroke}
-#preview{user-select:none;touch-action:pan-y}.ebar{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;align-items:center;padding:6px 12px;font-size:12px;color:var(--mute);background:var(--paper)}#einfo{margin-right:auto;text-align:left}.ebar button{font-size:12px;padding:4px 10px}
+#preview{user-select:none;touch-action:pan-y pinch-zoom}.ebar{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;align-items:center;padding:6px 12px;font-size:12px;color:var(--mute);background:var(--paper)}#einfo{margin-right:auto;text-align:left}.ebar button{font-size:12px;padding:4px 10px}
 .hit{fill:transparent;stroke:none;cursor:pointer}.hit:hover{fill:#5a6a8e18}.hit.sel{fill:#5a7ac8;fill-opacity:.22}
 .ug{pointer-events:none;overflow:visible}.ug.cur path,.ug.cur ellipse{fill:#ffe3d3;stroke:#f2602c;stroke-width:9}
 #cursor line{stroke:#f2602c;stroke-width:2.5;pointer-events:none}#cursor circle{fill:#f2602c;cursor:grab;touch-action:none}
@@ -62,6 +62,7 @@ main h1{margin:0;text-align:center;font-size:28px;font-weight:600}
 #dockkeys button.black{background:var(--chip);font-size:11px}#dockkeys button.cur{background:var(--accent);border-color:var(--accent);color:#fff}
 #chart{display:none;gap:10px;overflow-x:auto;padding:10px;background:var(--panel);border-top:1px solid var(--line);justify-content:safe center}
 .grip{flex:none;text-align:center;font-size:13px;background:var(--paper);border:3px solid var(--chip);border-radius:12px;padding:4px}
+@media(max-height:500px){body:has(#waitbar:not([hidden])) :is(#chart,#dock),#dock:has(~#chart[style*=flex]){display:none!important}#chart{padding:4px;gap:6px}#chart .grip{font-size:11px;padding:2px 4px}#chart .grip>svg:first-of-type{display:none}#chart .grip svg:last-child{width:64px;height:55px}}
 .grip.cur{border-color:var(--accent)}.grip svg{display:block;margin:auto}
 #tip{display:none;position:fixed;pointer-events:none;z-index:5;box-shadow:0 10px 30px #0006;border-radius:12px}
 dialog{color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px}dialog::backdrop{background:#0d1020aa}
@@ -69,6 +70,8 @@ dialog{color:var(--text);background:var(--panel);border:1px solid var(--line);bo
 /* The song list takes all the height that is left */
 #lib{width:min(1020px,96vw);height:min(92dvh,900px);max-height:92dvh}#lib[open]{display:flex;flex-direction:column;gap:14px}#lib>*{flex:none}
 #search{flex:1;max-width:380px;min-width:0;font:inherit;color:var(--text);background:var(--btn);border:1px solid var(--line);border-radius:99px;padding:8px 14px}
+dialog:focus-visible{outline:none}
+@media(max-width:600px){.libhead{flex-wrap:wrap}.libhead h2{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}#libclose{flex:none}#search{order:1;flex:1 1 100%;max-width:none}}
 #f-genre{display:flex;flex-wrap:wrap;gap:8px}
 .tile{justify-content:flex-start;gap:9px;padding:8px 14px 8px 10px;border-radius:12px;border-color:transparent;font-size:14px;font-weight:700;text-align:left;line-height:1.2;color:hsl(var(--h) 45% 28%);background:hsl(var(--h) 55% 92%)}
 .tile:hover{background:hsl(var(--h) 55% 87%);border-color:hsl(var(--h) 35% 60%)}.tile small{margin-left:7px;font-weight:400;opacity:.8}
@@ -83,10 +86,10 @@ dialog{color:var(--text);background:var(--panel);border:1px solid var(--line);bo
 #f-artist{padding:6px 10px;max-width:220px;border-radius:99px}#f-artist.on{border-color:var(--accent2);box-shadow:inset 0 0 0 1px var(--accent2);font-weight:700}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 #lib>#songs{flex:1 1 0;min-height:120px}#songs{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));grid-auto-rows:max-content;gap:8px;align-content:start;overflow:auto;padding:2px}
-.song{position:relative;border:1px solid var(--line);border-radius:12px;background:var(--btn)}.song:hover{border-color:var(--accent2)}.song.on{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.song{position:relative;min-width:0;border:1px solid var(--line);border-radius:12px;background:var(--btn)}.song:hover{border-color:var(--accent2)}.song.on{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
 #songs .open{display:flex;align-items:center;justify-content:flex-start;gap:11px;width:100%;height:100%;text-align:left;border:0;border-radius:12px;padding:9px 44px 9px 9px;background:none}
 .song .pic{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:10px;color:hsl(var(--h) 45% 32%);background:hsl(var(--h) 55% 88%)}:root[data-theme=dark] .pic{color:hsl(var(--h) 60% 82%);background:hsl(var(--h) 30% 28%)}
-.song .head{flex:1;min-width:0;font-weight:700;font-size:15px;line-height:1.25}.song .head small{display:block;font-weight:400;font-size:12px;color:var(--mute);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.song .head{flex:1;min-width:0;overflow-wrap:anywhere;font-weight:700;font-size:15px;line-height:1.25}.song .head small{display:block;font-weight:400;font-size:12px;color:var(--mute);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .song .fav{position:absolute;top:0;bottom:0;right:4px;border:0;background:none;color:var(--mute);font-size:20px;padding:0 9px}.song .fav[aria-pressed=true]{color:#e0567a}
 .row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}#folderinfo{margin-top:-8px;color:var(--mute);font-size:12px}#folderinfo:empty{display:none}#lib>.row button{font-size:13px;padding:6px 10px}button:disabled{opacity:.4;cursor:default}
 .primary{background:var(--accent2);color:#fff}
@@ -163,8 +166,7 @@ dialog{color:var(--text);background:var(--panel);border:1px solid var(--line);bo
 #more{display:none}
 @media(max-width:600px){header{flex-wrap:wrap;gap:6px;padding:6px 8px}header .brand span:not(.logo){display:none}#pick{flex:1;min-width:0}#more{display:block}
  header .right{display:none;flex-basis:100%;flex-wrap:wrap;justify-content:flex-end;gap:6px;margin:0}header.menu .right{display:flex}
- #transport{gap:6px;padding:5px 4px;flex-wrap:wrap}#wait span{display:none}#wait{width:42px;padding:0;justify-content:center}#transport input[type=range]#bpm{width:56px}#pct{font-size:12px}
- #waitbar{gap:8px;padding:6px 8px}#w_grip svg{width:60px;height:52px}#w_note{font-size:22px}.w_btns button{width:34px;height:34px}}
+ #transport{gap:6px;padding:5px 4px;flex-wrap:wrap}#wait span{display:none}#wait{width:42px;padding:0;justify-content:center}#transport input[type=range]#bpm{width:56px}#pct{font-size:12px}}
 @media(max-width:600px){#editor{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;margin:0;border:0;border-radius:0}
  .edhead{gap:4px;padding:8px}.edtabs{padding:0 8px 8px}.edhead button{padding:7px 9px}#editor .edhead input{font-size:16px;padding:6px 4px}#eplay span,#enew span{display:none}
  #einfo{display:none}#keys{grid-template-columns:repeat(7,1fr)}#keys button{height:42px}.seg button{min-width:31px;padding:0 5px}.edtools{gap:6px}#egrip{display:none}}
@@ -187,20 +189,30 @@ header .right button:hover,#pick:hover{background:var(--hover)}
 .vol{color:var(--mute)}.bpm{font-size:12px}
 #wait[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff}
 #play{background:var(--accent);border-color:var(--accent);color:#fff}#play:hover{background:var(--accent);filter:brightness(1.08)}#play .ic{width:22px;height:22px}
-#waitbar{flex:0 1 520px;display:flex;align-items:center;gap:16px;position:relative;overflow:hidden;background:var(--btn);border:1px solid var(--line);border-radius:18px;padding:8px 14px;margin:0 auto}
+/* One flat line, always the same height whatever it says: beside the playback bar where there is room, else below it */
+#waitbar{flex:1 1 530px;max-width:560px;height:56px;display:flex;align-items:center;gap:10px;position:relative;overflow:hidden;background:var(--btn);border:1px solid var(--line);border-radius:18px;padding:0 10px;margin:0 auto}
 #transport:has(#waitbar:not([hidden])){flex-wrap:wrap}
-#waitbar{flex-basis:100%;max-width:560px}
 #waitbar[hidden]{display:none}
+/* Room below the sheet, so that the last lines can stand at the top too */
+body:has(#waitbar:not([hidden])) .layout{padding-bottom:100vh}
 #waitbar:after{content:"";position:absolute;left:0;bottom:0;height:3px;width:var(--done,0%);background:var(--accent);transition:width .2s}
 #waitbar[data-cls=ok]{border-color:var(--ok)}#waitbar[data-cls=bad]{border-color:var(--warn)}
-#w_grip:empty{display:none}#w_grip svg{width:76px;height:66px;display:block}#w_grip svg circle,#w_grip svg path{stroke-width:9}
-.w_text{flex:1;min-width:0;display:flex;flex-direction:column;text-align:left}
-#w_msg{font-size:12px;color:var(--mute);line-height:1.3}[data-cls=ok] #w_msg{color:var(--ok)}[data-cls=bad] #w_msg{color:var(--warn)}
-#w_note{font-size:28px;line-height:1.2;white-space:nowrap}
-.w_btns{display:flex;gap:4px}.w_btns button{width:38px;height:38px;padding:0;background:var(--panel)}
+#w_grip{flex:none;width:54px}#w_grip svg{width:54px;height:47px;display:block}#w_grip svg circle,#w_grip svg path{stroke-width:9}
+#w_note{flex:none;width:96px;font-size:20px;line-height:1.1;white-space:nowrap}
+/* Two small lines; a long hint takes both, and tempo and calibration slip out of sight */
+.w_text{flex:1;min-width:0;height:32px;overflow:hidden;text-align:left}.w_sub{display:flex;gap:10px;height:16px;line-height:16px;white-space:nowrap}#w_tempo{flex:none}#w_tempo:empty{display:none}#w_cal_{min-width:0}
+#w_msg{display:block;font-size:12px;color:var(--mute);line-height:16px}[data-cls=ok] #w_msg{color:var(--ok)}[data-cls=bad] #w_msg{color:var(--warn)}
+.w_btns{display:flex;flex:none;gap:2px}.w_btns button{width:32px;height:32px;padding:0;background:var(--panel)}
+/* After a run: no fingering, the report gets the room */
+#wait[aria-pressed=false]~#waitbar :is(#w_grip,.w_sub){display:none}#wait[aria-pressed=false]~#waitbar .w_text{height:auto;max-height:100%;overflow-y:auto}#wait[aria-pressed=false]~#waitbar #w_msg{line-height:14px}
+#wait[aria-pressed=false]~#waitbar #w_note{width:auto;font-size:18px}#w_note:empty{display:none}#wait[aria-pressed=true]~#waitbar #w_note{display:block}
 @media(max-width:600px){header{border-bottom:0}#more{display:inline-flex}.pill{height:42px;padding:0 6px}#wait{height:42px}}
 :root[data-theme=dark] #w_grip svg [stroke="#222"]{stroke:#c9c6da}:root[data-theme=dark] #w_grip svg [fill="#fff"]{fill:#232843}:root[data-theme=dark] #w_grip svg circle{stroke:#c9c6da}:root[data-theme=dark] #w_grip svg circle[fill="#111"]{fill:#e8e6f0}
-@media(max-width:600px){#waitbar{gap:6px}#w_grip svg{width:54px;height:47px}.w_btns{gap:2px}.w_btns button{width:32px;height:32px}}
+/* Phone: fingering, note and buttons, with one line of text below */
+@media(max-width:600px){#waitbar{flex-basis:100%;height:60px;gap:6px;padding:2px 8px 4px}#wait[aria-pressed=true]~#waitbar:not([hidden]){display:grid;grid-template:36px 16px/42px 1fr auto;gap:0 8px;align-content:center;align-items:center}
+ #w_grip{width:42px}#w_grip svg{width:42px;height:36px}#w_note{width:auto}#wait[aria-pressed=true]~#waitbar .w_text{grid-area:2/1/3/4;height:16px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 10px}#w_cal_{display:none}
+ #wait[aria-pressed=false]~#waitbar #w_msg{font-size:11.5px;line-height:13px}}
+@media(max-width:340px){#wait[aria-pressed=false]~#waitbar #w_msg,#waitbar.ask #w_msg{font-size:11px}#w_msg{font-size:11.5px}#w_note{font-size:16px}#wait[aria-pressed=false]~#waitbar #w_msg{line-height:12.5px}}
 #about,#more,header .right .vol{height:38px}
 #pbpm{display:none;flex-direction:column;align-items:center;min-width:28px;line-height:1.05;font-variant-numeric:tabular-nums}#pbpm small{font-size:9px;color:var(--mute);letter-spacing:.04em}
 @media(max-width:860px){#pbpm{display:flex}#pct{display:none}}
@@ -222,7 +234,7 @@ header .right button:hover,#pick:hover{background:var(--hover)}
 #tuner #t_micbox{flex:1 1 240px;min-width:0;margin:4px 0;text-align:left}#t_mic:not(.warn){font-size:12px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#tuner #t_micbox:has(.warn){flex-basis:100%}
 #t_live{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 20px;align-items:center}#t_live[hidden]{display:none}
 #t_live:has(#t_graph:not([hidden])) #t_grip{height:62px;display:block}#t_live:has(#t_graph:not([hidden])) #t_step{display:none}#t_graph{grid-area:1/2/3/3}#t_graph svg{margin-top:0}
-.field[hidden],.tset label[hidden],#t_own[hidden]{display:none}#t_modes button:disabled{opacity:.45}
+.field[hidden],.switch[hidden],.tset label[hidden],#t_own[hidden]{display:none}#t_modes button:disabled{opacity:.45}
 #t_own{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:10px 0}#t_own .grip{width:104px;display:flex;flex-direction:column;align-items:center;gap:3px;color:var(--ink)}#t_own .grip svg{width:92px;height:80px}#t_own .grip button svg{width:16px;height:16px}#t_own .grip button{padding:3px 9px}#t_own .grip span{display:flex;gap:4px}#t_own .unsure{border-style:dashed;border-color:var(--accent)}#t_own .none svg{opacity:.35}#t_own small{color:var(--mute)}#t_own [data-m]:not([data-m="60"]) circle{cursor:pointer}
 #t_report .tchart{max-height:165px}#tuner .tctl{margin:4px 0}
 @media(max-width:700px){#tuner{padding:12px;max-height:98dvh}#tuner .libhead h2{font-size:20px}#tuner .libhead button{padding:4px 12px}#tuner .row{gap:5px;margin:5px 0}#t_modes button{font-size:13px;padding:5px 9px}#tuner .tctl button{font-size:14px;padding:6px 11px}#tuner>small{display:block;font-size:11px}
@@ -235,8 +247,8 @@ header .right button:hover,#pick:hover{background:var(--hover)}
 /* Editor: messages next to “Play in”, tips and notes side by side */
 .erecbar #emsg{flex:1 1 280px}.edpair{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px}
 #t_go[hidden],#w_ask[hidden]{display:none}#calopen{background:var(--accent);border-color:var(--accent);color:#fff}
-#waitbar.ask{flex-wrap:wrap;justify-content:center;padding-right:52px}#waitbar.ask .w_text{flex-basis:100%;text-align:center}#waitbar.ask #w_msg{font-size:14px;color:var(--text)}#waitbar.ask #w_note{display:none}
-#waitbar.ask .w_btns{position:absolute;right:8px;top:8px}#w_ask{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}#w_ask button{font-size:13px}
+#w_ask{display:flex;gap:6px;flex:none}#w_ask button{font-size:13px;padding:6px 10px;white-space:nowrap}
+@media(max-width:600px){#waitbar.ask{flex-wrap:wrap;align-content:center;justify-content:center;gap:3px;padding-right:44px}#waitbar.ask .w_text{flex-basis:100%;text-align:center}#waitbar.ask .w_btns{position:absolute;right:8px;top:12px}#w_ask button{font-size:12px;padding:0 10px;height:25px}}
 #verses{display:flex;flex-wrap:wrap;justify-content:center;gap:10px 28px;margin:12px 8px 0;padding-bottom:8px;font-size:13.5px;line-height:1.4}
 #verses p{margin:0;white-space:pre-line;max-width:100%}
 #verses:empty{display:none}
@@ -255,3 +267,11 @@ header .right button:hover,#pick:hover{background:var(--hover)}
 #notebox button{font-size:13px;padding:5px 11px}#notebox p{flex-basis:100%;width:0;margin:2px 6px;font-size:12px;line-height:1.4;text-align:center}#notebox p:empty{display:none}
 .ornline{fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round}
 @media print{#ornbox,#notebox{display:none!important}}
+/* Ctrl+P: one picture per staff line (see pdf.js) */
+#printsheet{display:none}
+@media print{.printing #score{display:none!important}.printing #printsheet{display:block}#printsheet svg[viewBox]{display:block;break-inside:avoid;margin-bottom:6px}#printsheet svg[width="0"]{position:absolute}.grip.cur{border-color:var(--line)!important}}
+/* Phone held sideways: the whole library scrolls, not one row of songs */
+@media(max-height:500px){#lib[open]{display:block;overflow:auto}#lib>#songs{min-height:0;overflow:visible}#lib>*+*{margin-top:8px}}
+:root[data-theme=dark]:not(:has(body.printing)) :is(.out,.out *){fill:#cf86de;stroke:#cf86de}:root[data-theme=dark] .miss :is(ellipse,text){fill:#ff6f61;opacity:1}:root[data-theme=dark] .miss line{stroke:#ff6f61}
+@media(forced-colors:active){.switch input,.switch input:after,.tog,.chip,.tile{forced-color-adjust:none}}
+@media(prefers-reduced-motion:reduce){*,:before,:after{transition:none!important;scroll-behavior:auto!important}}
