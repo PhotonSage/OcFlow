@@ -54,7 +54,7 @@ function readBars(abc){
    if(e.el_type=="key"){key=keyOf(e);continue}
    if(e.el_type=="bar"){const right=e.type=="bar_right_repeat"||e.type=="bar_dbl_repeat";close(right);acc={};
     if(e.type=="bar_left_repeat"||e.type=="bar_dbl_repeat")repeat=true;
-    if(e.startEnding)ending=parseInt(e.startEnding)||0;else if(e.endEnding||right)ending=0;continue}
+    if(e.startEnding)ending=endings(e.startEnding);else if(e.endEnding||right)ending=0;continue}
    if(e.el_type!="note"||e.rest?.type=="spacer")continue;
    if(e.startTriplet)fac=e.tripletMultiplier;
    const p=e.pitches&&e.pitches.reduce((a,b)=>b.pitch>a.pitch?b:a);   // in a chord the top note counts, in whatever order it is written
@@ -89,15 +89,20 @@ const barSum=b=>b.reduce((s,n)=>s+n.d,0);
 const splitBar=(bars,i,meter)=>i>0&&!!(bars[i-1].endRepeat||bars[i].startRepeat)&&barSum(bars[i-1])<meter-.01&&Math.abs(barSum(bars[i-1])+barSum(bars[i])-meter)<.01;
 function barNumbers(bars,meter,first){const out=[];let n=bars.length>1&&barSum(bars[0])<meter-.01&&first===1?0:first;
  bars.forEach((b,i)=>{if(i&&!splitBar(bars,i,meter))n++;out.push(n)});return out}
+// "1", "1,3", "1-3" -> [1,3]
+const endings=t=>String(t).split(",").flatMap(x=>{const[a,b=a]=x.split("-").map(y=>parseInt(y)||0);return range(a,Math.min(b,a+9))}).filter(Boolean);
 // Play order: %%oca:order "a-b,c" (bars from 0), otherwise from repeat signs
 function playOrder(bars,order){
  if(order){const list=order.split(",").flatMap(x=>{const[a,b=a]=x.split("-").map(Number);return range(Math.max(0,a||0),Math.min(bars.length-1,b))}).slice(0,5000);if(list.length)return list}
+ const has=b=>!!b.ending?.length;
+ // a part is played as often as its highest ending says, otherwise twice
+ const passes=from=>{let n=2;for(let j=from;j<bars.length&&(j===from||!bars[j].startRepeat);j++){if(has(bars[j]))n=Math.max(n,...bars[j].ending);else if(j>from&&has(bars[j-1]))break}return n};
  const out=[];let i=0,from=0,pass=1;
  while(i<bars.length&&out.length<5000){const b=bars[i];
   if(b.startRepeat&&from!==i&&i>from){from=i;pass=1}
-  if(b.ending&&b.ending!==pass){i++;continue}
+  if(has(b)&&!b.ending.includes(pass)){i++;continue}
   out.push(i);
-  if(b.endRepeat&&pass==1){pass=2;i=from;continue}
+  if(b.endRepeat&&pass<passes(from)){pass++;i=from;continue}
   if(b.endRepeat){pass=1;from=i+1}
   i++}
  return out}

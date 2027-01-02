@@ -73,19 +73,20 @@ function waitShow(msg,cls){const n=waitNote(),m=n.midi+trans,c=COVER[m];wm.shown
  inSight(n.el);
  $("w_grip").innerHTML=c===undefined?"":`<svg viewBox="0 0 380 330">${ocarina(c)}</svg>`;
  $("w_note").textContent=nname(m);$("waitbar").style.setProperty("--done",Math.round(100*pos/seq().length)+"%");$("w_msg").textContent=msg||(c===undefined?T("Your ocarina has no fingering for this note. Skip it or change the key."):T("Play this note."));$("waitbar").dataset.cls=cls||""}
-function waitArm(){Object.assign(wm,{held:0,wrong:null,wrongFor:0,missed:false,stale:true,strays:0,rep:false,gapAt:null})}
+function waitArm(){Object.assign(wm,{held:0,got:[],wrong:null,wrongFor:0,missed:false,stale:true,strays:0,rep:false,gapAt:null})}
 function waitBegin(){const p=waitFrom(pos);pos=p<0?waitFrom(0):p;if(pos<0){pos=0;return waitStop()}
- wm={close:wm?.close,grace:0,on:false,quiet:0,paused:false,t:0,done:0,first:0,joined:0,hard:{},heard:[],louds:[],loudAt:0,sound:!!wm?.sound,told:false,devs:[],counted:false,tone:null,toneFor:0,toneN:0,strays:0,prev:null,again:false,level:0,last:null,peak:0,gap:null,mute:0,cur:null,beats:[],rated:0,inTime:0,off:new Map()};durClear();$("w_tempo").textContent="";waitArm();waitShow()}
+ wm={close:wm?.close,grace:0,on:false,quiet:0,paused:false,t:0,done:0,first:0,joined:0,hard:{},heard:[],points:null,trail:[],from:null,louds:[],loudAt:0,sound:!!wm?.sound,told:false,devs:[],counted:false,tone:null,toneFor:0,toneN:0,strays:0,prev:null,again:false,level:0,last:null,peak:0,gap:null,mute:0,cur:null,beats:[],rated:0,inTime:0,off:new Map()};durClear();$("w_tempo").textContent="";waitArm();waitShow()}
 function waitAdvance(skipped,msg){const n=waitNote(),i=seq()[pos],onset=wm.t-wm.held;
  if(skipped){wm.cur?.g.remove();wm.cur=wm.last=null;wm.grace=0}
  else{durClose(onset,!wm.missed&&wm.cur?.next===i);
-  const c=wm.cur={i,el:n.el,m:n.midi+trans,orn:n.trill||n.orn?[n.up+trans,n.lo+trans]:[],t0:onset,sound:wm.held,cents:[],...lengths(pos)};durBar(c);wm.last={t0:onset,note:c.note};   // kept when the piece starts over
+  const c=wm.cur={i,el:n.el,m:n.midi+trans,orn:n.trill||n.orn?[n.up+trans,n.lo+trans]:[],t0:onset,sound:wm.held,cents:[],dev:[],...lengths(pos)};durBar(c);wm.last={t0:onset,note:c.note};   // kept when the piece starts over
   // it may ring on for its whole length without counting as a wrong tone
   wm.grace=wm.t+Math.max(1,c.note*(ownSpb()??60/+$("bpm").value)*1.5-c.sound);
   // A new attack is measured against this note alone: the break before it, or a louder note before it, must not
   // make a soft note pass as two (the end of a part and its repeat often share the same note)
   wm.gap=null;wm.peak=wm.level;
   const s=seq();{const q=waitFrom(pos+1);c.next=s[q<0&&$("loop").checked?waitFrom(0):q]}wm.done++;wm.louds=[...wm.louds,wm.peak].slice(-8);wm.loudAt=wm.t;if(!wm.missed)wm.first++}
+ if(wm.from&&wm.done>wm.from.until)wm.from=null;
  if(!skipped&&wm.paused&&++wm.since>6)wm.paused=false;   // back in the flow
  wm.prev=n.midi+trans;
  let next=waitFrom(pos+1);
@@ -97,64 +98,60 @@ function waitFinish(){const hard=Object.entries(wm.hard).sort((a,b)=>b[1]-a[1]).
  pitchClose(wm.cur);wm.cur=null;durSummary();
  waitClose();$("w_msg").textContent=text;$("w_note").textContent="🎉";$("w_grip").innerHTML="";$("waitbar").dataset.cls="ok";
  flat.forEach(x=>x.el.classList.remove("now"));pos=0}
-/* Catching up: a note the microphone missed or a slip of the player must not stop them for good. The tones heard
-   last are aligned with the piece around the current note; a wrong, an extra or a left out note costs a point.
-   Moving on takes three right ones in a row (or two after a good stretch), more for a longer jump, and two tones the
-   current note cannot explain: trying out fingerings at a difficult spot must not move the piece on. */
-const AHEAD=8,NEAR=.6,HEARD=12,FAR=7;
+/* Where is the player? Every new tone is weighed against the whole piece: points[k] says how well everything heard so far
+   fits if that tone was note k. A right note gains a point, a wrong or an extra one costs one, notes left out or gone
+   back to cost more the further it is. So the place survives wrong notes, and a phrase that comes several times in the
+   piece is told apart by what was played before it. */
+const NEAR=.6,HEARD=12,FAR=7,LEAP=5,REACH=10;
 // How far off the calibration this player blows right now: median of the notes recognised last
 const drift=()=>wm.devs.length<6?0:Math.max(-.4,Math.min(.4,median(wm.devs)));
-// the piece from note a to b as [{n,p}], repeated notes merged (their attack is easy to miss)
-// With Loop on it goes on at the start: p then counts beyond the end
-function merged(a,b){const s=seq(),r=[],N=s.length,stop=Math.min(b,$("loop").checked?2*N-1:N-1);for(let p=Math.max(0,a);p<=stop;p++)if(waitable(p%N,s)){const n=flat[s[p%N]].midi+trans;if(n!==r.at(-1)?.n)r.push({n,p})}return r}
-// Best alignment of the heard tones that ends with the last one on notes[k]: points, and right ones in a row at the end
-const hit=(h,x)=>Math.abs(wm.heard[h]-x.n)<=NEAR;
-function tailAt(notes,k){const H=wm.heard;let tail=0;while(tail<H.length&&k-tail>=0&&hit(H.length-1-tail,notes[k-tail]))tail++;return tail}
-function align(notes,k){const H=wm.heard,tail=tailAt(notes,k);
- if(!tail)return{score:0,tail};
- let prev=new Array(k+2).fill(0);   // row = heard tones so far, column = notes of the piece so far; it may start anywhere
- for(let h=0;h<H.length;h++){const row=[0];for(let j=0;j<=k;j++)row.push(Math.max(0,prev[j]+(hit(h,notes[j])?1:-1),prev[j+1]-1,row[j]-1));
-  if(h===H.length-1)return{score:prev[k]+1,tail};prev=row}}
+// the piece as [{n,p}], repeated notes merged (their attack is easy to miss)
+function merged(a,b){const s=seq(),r=[];for(let p=Math.max(0,a);p<=Math.min(b,s.length-1);p++)if(waitable(p,s)){const n=flat[s[p]].midi+trans;if(n!==r.at(-1)?.n)r.push({n,p})}return r}
+const noteAt=(all,p)=>Math.max(0,all.findLastIndex(x=>x.p<=p));
+// Start, or the player chose another place: that is where they are
+function placeAt(all){const k=noteAt(all,pos)-(all[noteAt(all,pos)].p===pos?1:0);const r=all.map((_,i)=>i===k?0:-LEAP);r.start=k<0?0:-LEAP;return r}
+function locate(all,x){const N=all.length,loop=$("loop").checked;if(wm.points?.length!==N)wm.points=placeAt(all);
+ const was=wm.points,top=Math.max(was.start??-99,...was),last=was.lastIndexOf(top),anew=wm.after===1&&wm.paused,
+  // after a pause people start again at the top, or further up; seldom further on
+  leap=k=>(anew?k?k<last?3:4:2.5:k<last?LEAP:LEAP+.5)+Math.min(.4,.01*Math.abs(k-last)),at=i=>i>=0&&i<N?was[i]:i===-1&&was.start===0?0:loop?was[(i%N+N)%N]:-99;
+ wm.trail=[...wm.trail,top].slice(-6);
+ wm.points=all.map((y,k)=>{const hit=Math.abs(y.n-x)<=NEAR;let b=Math.max(at(k-1),at(k)-(hit?.5:0));
+  if(hit){b=Math.max(b,top-leap(k));for(let j=1;j<REACH;j++)b=Math.max(b,at(k-1-j)-1-.5*j,at(k+j)-1-.5*j-.01)}
+  return b+(hit?1:-1)})}
+// right ones in a row that end with note k
+function tailAt(all,k){const H=wm.heard,N=all.length;let n=0;while(n<H.length&&(k-n>=0||$("loop").checked&&n<N)){if(Math.abs(H[H.length-1-n]-all[(k-n+N)%N].n)>NEAR)break;n++}return n}
 // A trill or turn still going on: its tones belong to the note that was counted, not to the ones that follow.
 // How long it lasts is up to the player: it goes on as long as the tones keep changing quickly
 const ornTone=x=>{const c=wm.cur;return!!c&&c.orn.some(m=>Math.abs(x-m)<=WTOL)&&(c.going||wm.t-c.t0<.9*c.note*beatLen())};
 function ornFollow(c,x){if(!c?.orn.length)return;
  if(Math.abs(x-c.m)<=NEAR){if(c.away){c.back=wm.t;wm.held=0}c.away=false}
  else if(c.orn.some(m=>Math.abs(x-m)<=NEAR)){if(!c.away)c.going=wm.t-(c.back??-9)<.35;c.away=true}}
-/* After a pause the player started again further up: every tone since then fits there, one after the other, and does not
-   fit where the piece would have gone on. Without this the app would take the tones one by one for later notes. */
-function wentBack(){const n=wm.after;if(wm.pausedAt<0||n<4||n>HEARD-1)return false;
- const all=merged(0,seq().length-1),was=all.findLastIndex(x=>x.p<=wm.pausedAt),from=[];
- for(let k=n-1;k<all.length;k++)if(tailAt(all,k)>=n)from.push(k-n+1);
- const on=more=>from.some(a=>a>=was-1&&a<=was+more),top=from[0]===0&&was>1&&!on(4),a=top?0:n>4&&!on(4)?from.findLast(a=>a<was-1):undefined;
- if(a===undefined)return false;
- if(top){Object.assign(wm,{done:n-1,first:n-1,hard:{},joined:0,rated:0,inTime:0});wm.off.clear()}
- unmiss();wm.pausedAt=-1;pos=all[a+n-1].p;waitAdvance(true,T("Going back with you."));return true}
+// A grace note of one of the next notes? Then it says nothing about the place
+const graceSoon=x=>{const s=seq();for(let p=Math.max(0,pos-1);p<Math.min(s.length,pos+8);p++)if(flat[s[p]].grace.some(g=>Math.abs(g+trans-x)<=NEAR))return true;return false};
 function waitTrack(x,dt){x-=drift();if(x<55.5||x>HI+2)return;   // two notes ringing together in a church give tones no ocarina has
  if(wm.tone===null||Math.abs(x-wm.tone)>.5)Object.assign(wm,{tone:x,toneFor:0,toneN:0,counted:false});
- wm.toneFor+=dt;wm.toneN++;if(ornTone(x))return;wm.tone+=(x-wm.tone)/Math.min(wm.toneN,8);const m=wm.tone,due=waitNote().midi+trans;
+ wm.toneFor+=dt;wm.toneN++;if(ornTone(x))return;wm.tone+=(x-wm.tone)/Math.min(wm.toneN,8);const m=wm.tone;
  // The same note is due again, but the next one sounds already: its attack was missed, or it was too short
- if(wm.rep){const next=merged(pos,pos+AHEAD)[1];if(next&&wm.toneFor>=Math.min(.2,1.5*holdFor(next.p)+.03)&&Math.abs(m-next.n)<=.4){unmiss();
+ if(wm.rep){const next=merged(pos,pos+8)[1]??($("loop").checked?merged(0,8)[0]:null);if(next&&wm.toneFor>=Math.min(.2,1.5*holdFor(next.p)+.03)&&Math.abs(m-next.n)<=.4){unmiss();
    // no break in the breath before the one that leads to this tone: both notes sounded as one
-   if(wm.cur&&(wm.gapAt===null||wm.gapAt>wm.t-wm.toneFor-.13))wm.joined++;wm.cur?.g.remove();wm.cur=null;pos=next.p%seq().length;wm.again=false;const held=wm.toneFor;waitArm();wm.stale=false;wm.held=held;waitAdvance();return}}
- if(wm.toneN<2||wm.toneFor<.06)return;
- if(wm.heard.length&&Math.abs(wm.heard.at(-1)-m)<=NEAR){wm.heard[wm.heard.length-1]=m;if(wm.counted)return;wm.after||=1}
- else{wm.heard=[...wm.heard,m].slice(-HEARD);wm.after++;if(wm.strays||wm.prev===null||Math.abs(m-wm.prev)>NEAR)wm.strays++}
- wm.counted=true;if(wm.paused&&wentBack())return;if(wm.strays<2||Math.abs(m-due)<=NEAR)return;
- const lost=Math.max(0,wm.strays-3),notes=merged(pos-AHEAD,pos+AHEAD+lost),here=notes.findLastIndex(x=>x.p<=pos),s=seq(),lastNote=$("loop").checked?-1:merged(pos,s.length).at(-1).p;let best=null;
- // (the longer the player has been lost, the further on they may be: the jump counts from there)
- const ahead=()=>{best=null;for(let k=here+1;k<notes.length;k++){const{score,tail}=align(notes,k),more=Math.floor(Math.max(0,k-here-lost)/4),end=notes[k].p===lastNote;   // in the last bar no third tone may follow
-  if((tail>=3+more||tail>=2&&(end||k-here<=2&&score>=4+more))&&score>(best?.score||0))best={p:notes[k].p,score,tail}}};
- ahead();
- // After a pause the player may have gone back: unless the tones go on across it, only those after it count
- const all_=wm.heard,anew=wm.paused&&best&&best.tail<=wm.after;if(anew){wm.heard=all_.slice(-wm.after);ahead()}
- // A passage just played, practised once more, fits better there than further on: wait for the player
- const old=best&&best.tail<6?merged(0,pos-1):[],again=old.some((x,k)=>align(old,k).score>best.score+(anew?-1:1));wm.heard=all_;if(again)return;
- // Further on (a repeat or a whole line left out): only after many right ones in a row, and not when the tones
- // are a passage played before once more, practising it again
- if(!best&&wm.heard.length>=FAR){const all=merged(0,s.length-1),now=all.findLastIndex(x=>x.p<=pos);let behind=0;
-  for(let k=0;k<all.length;k++){const tail=tailAt(all,k);if(k<=now)behind=Math.max(behind,tail);else if(tail>=FAR&&tail>behind){best={p:all[k].p,score:tail};break}}}
- if(best){unmiss();if(best.p>=s.length)durSummary();pos=best.p%s.length;waitAdvance(true,T("Caught up with you."))}}
+   if(wm.cur&&(wm.gapAt===null||wm.gapAt>wm.t-wm.toneFor-.13))wm.joined++;wm.cur?.g.remove();wm.cur=null;pos=next.p;wm.again=false;const held=wm.toneFor;waitArm();wm.stale=false;wm.held=held;waitAdvance();return}}
+ if(wm.toneN<2||wm.toneFor<.06||wm.toneFor<.15&&graceSoon(m))return;
+ const all=merged(0,seq().length-1),N=all.length;
+ if(wm.heard.length&&Math.abs(wm.heard.at(-1)-m)<=NEAR){wm.heard[wm.heard.length-1]=m;if(wm.counted)return;wm.counted=true;if(!wm.paused||wm.after)return;wm.after=1;locate(all,m)}
+ else{wm.heard=[...wm.heard,m].slice(-HEARD);wm.after++;wm.counted=true;if(wm.strays||wm.prev===null||Math.abs(m-wm.prev)>NEAR)wm.strays++;locate(all,m)}
+ const S=wm.points,here=noteAt(all,pos),loop=$("loop").checked;let k=S.lastIndexOf(Math.max(...S));
+ const lead=S[k]-Math.max(S[here],here?S[here-1]:loop?S[N-1]:-99),tail=tailAt(all,k),ahead=loop?(k-here+N)%N:k-here,forth=ahead>0&&(k>here||ahead<=REACH);
+ if(lead<LEAD)return;
+ if(forth){
+  // three right ones in a row, or two after a good stretch or in the last bar: trying out fingerings at a difficult spot must not move the piece on
+  if(tail<(ahead<=2&&S[k]-wm.trail[0]>=3.5||!loop&&k===N-1?2:3))return;
+  unmiss();const over=k<here;if(over)durSummary();wm.from=over?null:{p:wm.from?Math.min(wm.from.p,pos):pos,until:wm.done+30};
+  pos=all[k].p;return waitAdvance(true,T("Caught up with you."))}
+ // Further back: after a few right ones the app goes back with the player. Sooner when they paused and started again, or
+ // when it was the app that had moved on to the wrong one of two places alike
+ if(k<here-1&&(tail>=5&&lead>LEAD+1||tail>=4&&(wm.paused&&wm.after>=4||wm.from&&all[k].p>wm.from.p))){unmiss();if(!k||tail>k)Object.assign(wm,{done:k,first:k});
+  wm.paused=false;wm.from=null;pos=all[k].p;waitAdvance(true,T("Going back with you."))}}
+const LEAD=3;
 // f = detected frequency or null, level = loudness of the window, dt = seconds, dip = quietest moment since the last call
 function waitStep(f,level,dt,dip=level){if(!wm)return;
  // the microphone delivers nothing at all: say so, as the tuner does. Once there was a sound, silence is only a rest
@@ -173,7 +170,7 @@ function waitStep(f,level,dt,dip=level){if(!wm)return;
  waitTrack(x,dt)}
 function waitHear(f,level,dt,dip){wm.t+=dt;wm.level=level;wm.on=!!f;
  // after a pause the player may start anywhere: what was heard before says nothing about it
- wm.quiet=f?0:wm.quiet+dt;if(wm.quiet>1.2&&wm.heard.length){if(wm.quiet>5)wm.heard=[];wm.paused=true;wm.since=wm.after=0;wm.pausedAt=wm.strays?-1:pos}
+ wm.quiet=f?0:wm.quiet+dt;if(wm.quiet>1.2&&wm.heard.length){if(wm.quiet>5)wm.heard=[];wm.paused=true;wm.since=wm.after=0}
  // New attack: the breath (nearly) stops and the tone comes back. Wavering breath or a pitch
  // the detector loses for a moment must not count, or one long note would pass as two.
  if(dip<wm.peak*.45){wm.gapAt??=wm.t;wm.gap=Math.min(wm.gap??dip,dip);wm.peak*=.98}
@@ -189,17 +186,21 @@ function waitHear(f,level,dt,dip){wm.t+=dt;wm.level=level;wm.on=!!f;
  // breath or a lost pitch in between do not end it.
  const c=wm.cur;const off=c&&!c.done&&f?fingered(f,+$("oct").value)-c.m:9;
  if(f)ornFollow(c,fingered(f,+$("oct").value));
- if(Math.abs(off)<=WTOL){c.sound=wm.t-c.t0;c.cents.push(rawFingered(f,+$("oct").value)-c.m);durGrow()}
+ if(Math.abs(off)<=WTOL){c.sound=wm.t-c.t0;c.dev.push(off);c.cents.push(rawFingered(f,+$("oct").value)-c.m);durGrow()}
  const n=waitNote(),m=n.midi+trans,x=f?fingered(f,+$("oct").value):null;
  const ok=f&&(Math.abs(x-m)<=WTOL||((n.trill||n.orn)&&Math.abs(x-(n.up+trans))<=WTOL));
  // A breath that sags is not a pause: a tone that still clearly sounds keeps counting. Much quieter
  // than before it is only the last note dying away, unless it is the note that is due: soft notes count.
  if(!f||wm.gap!==null&&level<wm.peak*.25&&!(ok&&Math.round(x)!==wm.prev)){wm.held=Math.max(0,wm.held-dt);wm.wrongFor=0;return}
  // Still the note before, only a bit off: a sharp E must not count as the F that follows
- if(ok&&wm.stale&&wm.prev!==null&&wm.prev!==m&&Math.abs(x-wm.prev)<Math.abs(x-m))return;
- if(ok){unmiss();if(wm.again)return;wm.wrongFor=0;if(Math.abs(x-m)<=WTOL)wm.devs=[...wm.devs,x-m].slice(-40);wm.held+=dt;if(wm.held>=(ornTone(x)?.3:holdFor(pos)))waitAdvance();return}
+ // (measured from where this player's E sounds)
+ const own=c?.dev.length&&c.m===wm.prev?Math.max(-.3,Math.min(.3,median(c.dev.slice(-30)))):0;
+ if(ok&&wm.stale&&wm.prev!==null&&wm.prev!==m&&Math.abs(x-own-wm.prev)<Math.abs(x-own-m)){wm.held=Math.max(0,wm.held-dt);return}
+ if(ok){unmiss();if(wm.again)return;wm.wrongFor=0;if(!wm.held)wm.got=[];if(Math.abs(x-m)<=WTOL)wm.got.push(x-m);wm.held+=dt;
+  // how far off they blow: only from notes that counted, not from a wavering note before
+  if(wm.held>=(ornTone(x)?.3:holdFor(pos))){wm.devs=[...wm.devs,...wm.got].slice(-40);waitAdvance()}return}
  wm.held=Math.max(0,wm.held-dt);if(ornTone(x))return;const heard=Math.round(x-drift());
- if(heard===wm.prev&&(wm.stale||wm.t<wm.grace)){wm.wrongFor=0;return}   // the previous note is still sounding
+ if(heard===wm.prev&&(wm.stale||wm.t<wm.grace)||wm.stale&&wm.prev!==null&&Math.abs(x-wm.prev)<=WTOL){wm.wrongFor=0;return}   // the previous note is still sounding
  wm.wrongFor=heard===wm.wrong?wm.wrongFor+dt:0;wm.wrong=heard;
  if(wm.wrongFor>=.35){if(!wm.missed){wm.missed=true;wm.hard[m]=(wm.hard[m]||0)+1}
   waitShow(heard>=57&&heard<=HI?T("Heard: {x}. {d}",{x:nname(heard),d:x>m?T("Too high."):T("Too low.")}):x>m?T("Too high."):T("Too low."),"bad");miss(n,heard)}}
@@ -225,11 +226,11 @@ $("w_back").onclick=()=>{if(wm&&wm.done!==undefined){const{x,level}=wm;pos=0;wai
 const showLengths=on=>{$("w_len").setAttribute("aria-pressed",on);document.body.classList.toggle("nolen",!on)};
 showLengths(store.get("wlen")!=="0");
 $("w_len").onclick=()=>{const on=document.body.classList.contains("nolen");store.set("wlen",on?"":"0");showLengths(on)};
-$("w_skip").onclick=()=>wm&&wm.done!==undefined&&waitAdvance(true);
+$("w_skip").onclick=()=>wm&&wm.done!==undefined&&(wm.heard=[],wm.points=wm.from=null,wm.paused=false,waitAdvance(true));
 $("w_hear").onclick=()=>{if(!wm||wm.done===undefined)return;wm.mute=performance.now()+800;ping(waitNote().midi+trans)};
 // Clicking or selecting in the sheet also jumps there in follow mode
 const waitLive=()=>!!wm&&wm.done!==undefined;
-function waitMoved(force){if(!waitLive()||!force&&waitNote()===wm.shown)return;wm.cur?.g.remove();wm.cur=null;wm.prev=null;wm.again=false;wm.heard=[];wm.ring=wm.x;wm.ringPeak=wm.level;wm.ringEnd=wm.ringLow=undefined;
+function waitMoved(force){if(!waitLive()||!force&&waitNote()===wm.shown)return;wm.cur?.g.remove();wm.cur=null;wm.prev=null;wm.again=false;wm.heard=[];wm.points=wm.from=null;wm.paused=false;wm.ring=wm.x;wm.ringPeak=wm.level;wm.ringEnd=wm.ringLow=undefined;
  let p=waitFrom(pos);if(p<0)p=waitFrom(0);
  if(p<0){const i=curNote();sel=null;p=waitFrom(Math.max(0,seq().indexOf(i)));if(p<0)p=waitFrom(0);pos=p;mark()}   // nothing but rests selected
  if(p<0)return waitStop();pos=p;waitArm();waitShow()}

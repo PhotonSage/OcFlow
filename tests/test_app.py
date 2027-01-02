@@ -692,6 +692,14 @@ with sync_playwright() as p:
         go('C D E F | G A B c |]');hold(null,5);o.push(/^Hardly/.test($('w_msg').textContent));pipe(60,.5);hold(null,.1);o.push(!/^Hardly/.test($('w_msg').textContent));hold(null,6);o.push(!/^Hardly/.test($('w_msg').textContent));waitStop();
         const x=Float32Array.from({length:4096},(_,i)=>.2*Math.sin(2*Math.PI*3839*i/48000));o.push(Math.abs(detectPitch(x,48000)-3839)<20);return o}""")
     check("follow mode: somebody else's soft melody does not move it, a silent microphone is named, very high notes", r == [True] * 6)
+    r = n2.evaluate("""()=>{const o=[],A='C D E F|G A G E|c B A G|F E D C|',B='c d e f|g f e d|c A B G|c B c A|',play=(l,s=.5)=>{for(const m of l)pipe(m,s)},ms=(a,b)=>seq().slice(a,b).map(i=>flat[i].midi);
+        S(A+B+A.slice(0,-1)+'|]');follow();hold(null,.3);play(ms(0,20));play([ms(20,21)[0]+1]);hold(null,2);play(ms(4,9));o.push(pos);waitStop();          // a slip, a pause, back to bar 2
+        S(A+B+A.slice(0,-1)+'|]');follow();hold(null,.3);play(ms(0,16));play(ms(17,18));play(ms(19,24));o.push(pos);play(ms(24,34));o.push(pos);waitStop();   // two notes left out; the opening comes again at the end
+        S(A+B+A.slice(0,-1)+'|]');follow();hold(null,.3);play(ms(0,12));hold(null,2);pos=32;waitMoved(true);play(ms(32,37));o.push(pos);waitStop();       // another place chosen after a pause
+        return o}""")
+    check("follow mode: knows the place: back after a slip, no wrong jump to a repeated phrase, a chosen place stays", r == [9, 24, 34, 37])
+    r = n2.evaluate("""()=>{const o=[];for(const b of ['|: C D E F |1 G4 :|2 c4 :|3 d4 || A4 |]','|: C4 |1,3 D4 :|2,4 E4 :| F4 |]','|: C4 |1 D4 :|2 E4 |]','|: C4 :| D4 |]']){S(b);o.push(playOrder(bars,null).join(''))}return o}""")
+    check("repeats: third ending, endings for several rounds", r == ["0102034", "010201023", "0102", "001"])
     r = n2.evaluate("""()=>{const o=[];S('C D E F G A|c d e|c B A G F E D C|]','none');const t=cur.abc;o.push([nr(0),nr(1),nr(2)].join(),problems(cur,readBars(t)).length);
         addSongs('X:1\\nT:'+'Donau'.repeat(24)+'\\nM:4/4\\nL:1/4\\nK:C\\nCDEF|]\\n');loadSong(SONGS.length-1);o.push(document.documentElement.scrollWidth<=innerWidth);
         openEditor(null);$('f_title').value='My jig';$('f_body').value='X:1\\nT:Other\\nM:6/8\\nL:1/8\\nK:G\\nGAB cBA|]\\n\\nX:2\\nT:Two\\nK:C\\nC|]\\n';preview();

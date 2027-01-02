@@ -47,6 +47,9 @@ The version number lives in `VERSION`.
 - Chords: the top note counts in whatever order the chord is written
 - Ornaments are added to the right note in tunes with spacers; opening a song folder or saving another song asks before ornaments you have not kept are lost
 - Editor: a tempo typed there counts, not the one the slider was left at; a tempo in words stays
+- Follow mode: knows where you are from everything you have played so far, not only from the last notes. It no longer jumps to the wrong one of two similar places, finds you sooner after mistakes, and goes back with you when you practise a passage once more, also after a slip
+- Follow mode: blowing a little sharp, vibrato or a high note that is off no longer turns right notes red; written grace notes do not move it
+- Repeats with endings such as “1,3” or a third ending are played in full
 - Follow mode: works in rooms with a long echo, is not moved on by soft music or a second player in the background, finds you sooner after missed notes, and says so when the microphone delivers no sound
 - Follow mode: the space bar no longer ends it by mistake; very high ocarinas are no longer heard an octave too low
 - Printing with Ctrl+P: the sheet starts on the first page, no staff is cut at a page break, marks of a run stay off the paper
