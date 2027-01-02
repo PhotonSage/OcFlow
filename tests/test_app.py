@@ -632,7 +632,7 @@ with sync_playwright() as p:
         P([65]);const c=pos;jump(pos+1);const d=[pos,waitLive()];loadSong(0);return[a,b,c,d,!!wm,$('waitbar').hidden]})()""") == [10, [10, 65], 11, [12, True], False, True])
     check("follow mode: what was off stays on the sheet when it is drawn again", cu.evaluate("(()=>{S('C D E F | G A B c |]');P([60.5,62.5,64]);redraw();P([65,67,69,71,72]);H(0,.4);const n=document.querySelectorAll('#score .dur.sum').length;redraw();return[n>1,n===document.querySelectorAll('#score .dur.sum').length]})()") == [True, True])
     r = cu.evaluate("""(()=>{const low=[60,62,64,65,67,69,71,72].map(m=>m-.5);S('C D E F | G A B c | C4 |]');P(low);H(59.5,1.5);const mid=[!!wm,pos,wm.cur.sound>1.4,+[...document.querySelectorAll('#score g.dur .fill')].at(-1).getAttribute('width')>10];H(0,.5);
-        const done=[!wm,lastRun.filter(([,e])=>e.pitch).length,/about 50 cents lower/.test($('w_msg').textContent)];
+        const done=[!wm,lastRun.filter(([,e])=>e.pitch).length,/Overall 50 cents below/.test($('w_msg').textContent)];
         S('C D E F | G A B c | C4 |]');P(low.map((m,k)=>k===4?m+.5:m));H(59.5,1);H(0,.5);return[mid,done,lastRun.filter(([,e])=>e.pitch).map(([i,e])=>[i,e.pitch])]})()""")
     check("follow mode: the last note is shown and measured until it ends", r[0] == [True, 8, True, True] and r[1][0])
     check("follow mode: an ocarina that is low as a whole is said once, only the note that stands out is marked", r[1][1:] == [0, True] and r[2] == [[4, "high"]])
@@ -906,6 +906,31 @@ with sync_playwright() as p:
     check("8 holes: playing in fits into a small window", r)
     ei.close()
 
+    # --- follow mode: its window keeps its height ---
+    for lang, size in (("en-US", (1280, 800)), ("de-DE", (1280, 800)), ("en-US", (360, 740)), ("de-DE", (360, 740)), ("de-DE", (852, 393))):
+        hb = browser.new_page(viewport={"width": size[0], "height": size[1]}, locale=lang)
+        hb.on("pageerror", lambda e: errors.append(str(e)))
+        hb.goto(URL)
+        r = hb.evaluate("""(()=>{const h=new Set(),cut=[],see=n=>{h.add($('transport').offsetHeight);const b=$('waitbar').getBoundingClientRect();if($('w_msg').scrollHeight>$('w_msg').clientHeight+1||[...$('waitbar').querySelectorAll('button,#w_msg,#w_note')].some(e=>{const r=e.getBoundingClientRect();return r.width&&(r.bottom>b.bottom+.5||r.top<b.top-.5)}))cut.push(n)};
+            waitAsk();see('ask');waitAskOff();store.set(calKey($('oct').value),'{"60":0}');$('waitbar').hidden=false;$('wait').setAttribute('aria-pressed',true);$('w_note').textContent=$('w_grip').innerHTML='';see('start');wm={};waitBegin();see('play');
+            $('w_tempo').textContent=T('your tempo: {n} BPM',{n:120});for(const t of ["Hardly any sound is arriving. Check the microphone and its input volume.","Much softer than before. Is that you? Then play a little louder.","Your ocarina has no fingering for this note. Skip it or change the key.","Last note: hold it."]){$('w_msg').textContent=T(t);see(t)}
+            Object.assign(wm,{done:156,t:212,first:120,hard:{78:12,75:11,73:10},joined:12,rated:150,inTime:110,cur:null,tuned:Array.from({length:9},(_,i)=>({i,v:-.52}))});waitFinish();see('report');return[h.size,cut]})()""")
+        check(f"follow mode: its window keeps its height and cuts nothing off ({lang}, {size[0]})", r == [1, []])
+        hb.close()
+
+    # --- follow mode: the line being played stands at the top ---
+    for size in ((1280, 800), (393, 852), (852, 393)):
+        lt = browser.new_page(viewport={"width": size[0], "height": size[1]}, reduced_motion="reduce")
+        lt.on("pageerror", lambda e: errors.append(str(e)))
+        lt.goto(URL)
+        r = lt.evaluate("""(()=>{addSongs('X:1\\nT:Lines\\nM:4/4\\nL:1/4\\nK:C\\n|: '+'C D E F | G A B c | '.repeat(9)+'|1 C4 :|2 D4 |]\\n');loadSong(SONGS.findIndex(s=>s.title==='Lines'));$('under').checked=true;redraw();$('loop').checked=true;$('waitbar').hidden=false;wm={};$('wait').setAttribute('aria-pressed',true);waitBegin();
+            const line=()=>waitNote().el.closest('.abcjs-staff-wrapper'),all=[...new Set(flat.map(n=>n.el.closest('.abcjs-staff-wrapper')))],seen=new Set,at=new Set,bad=[];
+            for(let k=0;k<seq().length+1;k++){const l=line(),bar=$('transport').getBoundingClientRect().bottom,low=innerHeight-$('bottom').offsetHeight,y=l.querySelector('.abcjs-top-line').getBoundingClientRect().top-bar,next=all[all.indexOf(l)+1];
+              seen.add(l);at.add(Math.round(y/4));if(y<5||y>60||next&&next.querySelector('.abcjs-top-line').getBoundingClientRect().bottom>low)bad.push([pos,y]);waitAdvance(true)}
+            waitStop();return[seen.size===all.length&&all.length>2,at.size<=2,bad]})()""")
+        check(f"follow mode: the line being played stands at the top, the next one is in sight ({size[0]})", r == [True, True, []])
+        lt.close()
+
     # --- follow mode: back to the start, note lengths can be hidden ---
     fb = browser.new_page()
     fb.on("pageerror", lambda e: errors.append(str(e)))
@@ -1023,7 +1048,7 @@ with sync_playwright() as p:
     r = oe("""()=>{addSongs('X:1\\nT:Rep\\nC:t\\nM:4/4\\nL:1/4\\nQ:1/4=90\\nK:C\\nC D D E | F G G A | C4 |]\\n');const out=[];
         for(const how of['held','tongued','short']){pos=0;sel=null;$('loop').checked=false;$('waitbar').hidden=false;wm={};waitBegin();const go=(m,k)=>{for(let i=0;i<k;i++)waitStep(m?440*2**((m+ +$('oct').value-69)/12):null,m?.2:0,.04)};
          for(const m of[60,62,62,64,65,67,67,69,60]){const second=m===go.last;go.last=m;if(!wm)break;if(how==='held'&&second){go(m,15);go(null,2);continue}if(how==='short'&&second){go(m,1);go(null,2);continue}go(m,15);if(!(how==='held'&&(m===62||m===67)))go(null,2)}go(null,8);
-         out.push([!wm,/one long note: 2/.test($('w_msg').textContent),/one long/.test($('w_msg').textContent)]);waitStop()}return out}""")
+         out.push([!wm,/clearly: 2 ran/.test($('w_msg').textContent),/ran together/.test($('w_msg').textContent)]);waitStop()}return out}""")
     check("follow mode: names repeated notes that were held, not those tongued or too short", r == [[True, True, True], [True, False, False], [True, False, False]])
     op.set_viewport_size({"width": 375, "height": 740}); op.wait_for_timeout(500); op.click("#ornadd") if op.is_visible("#ornadd") else oe("ornMode(true)")
     bad = []

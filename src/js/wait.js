@@ -78,10 +78,22 @@ function durWords(){for(const[i,e]of lastRun){const el=flat[i]?.el;if(el)el[e.ve
 // The sheet was drawn again: put the words and the bar of the sounding note back
 function waitRedrawn(){durWords();const c=wm?.cur;if(c){c.el=flat[c.i].el;durBar(c);durGrow()}}
 const durClear=()=>{lastRun=[];document.querySelectorAll("#score .dur").forEach(e=>e.remove())};
+// The line being played always stands at the top, right under the bars, and the next one below it: the eye knows where to go.
+// Its place does not depend on the note, so nothing moves within a line
+const LINEGAP=10;
+function lineOnTop(el){const line=el.closest(".abcjs-staff-wrapper")||el.parentNode,anew=wm.line!==line;wm.line=line;
+ if(!anew&&performance.now()-scrolledAt<3000)return;   // looking at another place by hand
+ const bar=$("transport").offsetHeight,room=innerHeight-$("bottom").offsetHeight-bar,box=line.getBoundingClientRect(),staff=(line.querySelector(".abcjs-top-line")||line).getBoundingClientRect().top,
+  scale=el.ownerSVGElement?.getScreenCTM()?.a||1,low=flat.reduce((b,n,i)=>line.contains(n.el)?Math.max(b,document.querySelector(`#score .ug[data-i="${i}"]`)?.getBoundingClientRect().bottom||0):b,box.bottom);
+ let top=Math.min(box.top,staff-32*scale)-LINEGAP;                     // with the words and the cursor above the staff
+ if(low-top>room)top=Math.max(top,Math.min(low+4-room,staff-LINEGAP));   // a phone held sideways: rather the fingerings than the space above
+ const goal=Math.max(0,Math.round(scrollY+top-bar)),now=performance.now();
+ if(Math.abs(goal-scrollY)<3||wm.goal&&Math.abs(goal-wm.goal.y)<3&&now-wm.goal.t<700)return;
+ wm.goal={y:goal,t:now};scrollTo({top:goal,behavior:calm()})}
 function waitShow(msg,cls){const n=waitNote(),m=n.midi+trans,c=COVER[m];wm.shown=n;if(cls!=="bad")unmiss();
  pos=Math.max(0,pos);drawCursor();lit(m);
  flat.forEach(x=>x.el.classList.remove("now"));n.el.classList.add("now");
- inSight(n.el);
+ lineOnTop(n.el);
  $("w_grip").innerHTML=c===undefined?"":`<svg viewBox="0 0 380 330">${ocarina(c)}</svg>`;
  $("w_note").textContent=nname(m);$("waitbar").style.setProperty("--done",Math.round(100*pos/seq().length)+"%");$("w_msg").textContent=msg||(c===undefined?T("Your ocarina has no fingering for this note. Skip it or change the key."):T("Play this note."));$("waitbar").dataset.cls=cls||""}
 function waitArm(){Object.assign(wm,{held:0,got:[],wrong:null,wrongFor:0,missed:false,stale:true,strays:0,rep:false,gapAt:null,endAt:null,ending:null})}
@@ -106,7 +118,7 @@ function waitAdvance(skipped,msg){const n=waitNote(),i=seq()[pos],onset=wm.t-wm.
  waitArm();wm.rep=wm.again;waitShow(wm.again?T("Same note: tongue it again."):msg,skipped?"":"ok")}
 // How the whole run was tuned: said once, not at every note
 function pitchText(){if(wm.tuned.length<4||seq().length===1||document.body.classList.contains("nolen"))return"";const v=median(wm.tuned.map(x=>x.v)),n=Math.round(Math.abs(v)*100);
- return Math.abs(v)<=PTOL?"":" "+(v<0?T("All in all about {n} cents lower than concert pitch. That only matters when you play with others.",{n}):T("All in all about {n} cents higher than concert pitch. That only matters when you play with others.",{n}))}
+ return Math.abs(v)<=PTOL?"":" "+(v<0?T("Overall {n} cents below concert pitch, fine when you play alone.",{n}):T("Overall {n} cents above concert pitch, fine when you play alone.",{n}))}
 // The last note has begun: it is shown and measured like all others, the run ends when it does
 function waitLast(){wm.ending={quiet:0,other:0};$("waitbar").style.setProperty("--done","100%");$("waitbar").dataset.cls="ok";$("w_msg").textContent=T("Last note: hold it.")}
 function waitLastStep(f,dt){const e=wm.ending,c=wm.cur,off=f?fingered(f,+$("oct").value)-c.m:null;wm.t+=dt;
@@ -115,7 +127,7 @@ function waitLastStep(f,dt){const e=wm.ending,c=wm.cur,off=f?fingered(f,+$("oct"
  if(e.quiet<.3&&e.other<.2)return;
  const clean=!wm.missed;wm.t=c.t0+c.sound;wm.cur=c;durJudge(wm.t,clean,true);waitFinish()}
 function waitFinish(){const hard=Object.entries(wm.hard).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([m,k])=>`${nname(+m+trans)} (${k}×)`).join(", ");
- const text=T("Done: {n} notes in {s} s, {f} of them first time.",{n:wm.done,s:Math.round(wm.t),f:wm.first})+(hard?" "+T("Trickiest: {x}.",{x:hard}):"")+(wm.joined?" "+T("Repeated notes that sounded like one long note: {n}. Tongue them more clearly.",{n:wm.joined}):"")+(wm.rated&&!document.body.classList.contains("nolen")?" "+T("Note lengths: {a} of {b} fit.",{a:wm.inTime,b:wm.rated}):"")+pitchText();
+ const text=T("Done: {n} notes in {s} s, {f} of them first time.",{n:wm.done,s:Math.round(wm.t),f:wm.first})+(hard?" "+T("Trickiest: {x}.",{x:hard}):"")+(wm.joined?" "+T("Tongue repeated notes more clearly: {n} ran together.",{n:wm.joined}):"")+(wm.rated&&!document.body.classList.contains("nolen")?" "+T("Note lengths: {a} of {b} fit.",{a:wm.inTime,b:wm.rated}):"")+pitchText();
  pitchClose(wm.cur);wm.cur=null;durSummary();
  waitClose();$("w_msg").textContent=text;$("w_note").textContent="🎉";$("w_grip").innerHTML="";$("waitbar").dataset.cls="ok";
  flat.forEach(x=>x.el.classList.remove("now"));pos=0}

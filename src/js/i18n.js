@@ -1,6 +1,6 @@
 /* Language: English is the source, DE translates. Loaded before all other modules. */
 const DE={
- "Repeated notes that sounded like one long note: {n}. Tongue them more clearly.": "Wiederholte Töne, die wie ein langer klangen: {n}. Stoß sie deutlicher an.",
+ "Tongue repeated notes more clearly: {n} ran together.": "Tonwiederholungen klarer anstoßen: {n} klangen wie eine.",
  "Start on the note above, then alternate quickly, all in one breath.": "Beim Ton darüber beginnen, dann schnell hin und her, alles in einem Atem.",
  "Touch the note above very briefly. Your tongue starts only the small note.": "Den Ton darüber ganz kurz antippen. Die Zunge stößt nur die kleine Note an.",
  "Slide": "Anschleifen",
@@ -160,8 +160,8 @@ const DE={
  "End follow mode": "Folgemodus beenden",
  "Menu": "Menü",
  "Play this note.": "Spiel diesen Ton.", "Last note: hold it.": "Letzter Ton: halte ihn aus.",
- "All in all about {n} cents lower than concert pitch. That only matters when you play with others.": "Insgesamt etwa {n} Cent tiefer als der Kammerton. Das ist nur beim Zusammenspiel wichtig.",
- "All in all about {n} cents higher than concert pitch. That only matters when you play with others.": "Insgesamt etwa {n} Cent höher als der Kammerton. Das ist nur beim Zusammenspiel wichtig.",
+ "Overall {n} cents below concert pitch, fine when you play alone.": "Insgesamt {n} Cent unter Kammerton, allein kein Problem.",
+ "Overall {n} cents above concert pitch, fine when you play alone.": "Insgesamt {n} Cent über Kammerton, allein kein Problem.",
  "Caught up with you.": "Wieder bei dir.",
  "Your calibration looks off: low C and G are {n} cents apart. Please calibrate again.": "Deine Kalibrierung wirkt schief: Tiefes C und G liegen {n} Cent auseinander. Bitte neu kalibrieren.",
  "Same note: tongue it again.": "Gleicher Ton: neu anstoßen.",

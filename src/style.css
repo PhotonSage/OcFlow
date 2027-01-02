@@ -192,18 +192,30 @@ header .right button:hover,#pick:hover{background:var(--hover)}
 #play{background:var(--accent);border-color:var(--accent);color:#fff}#play:hover{background:var(--accent);filter:brightness(1.08)}#play .ic{width:22px;height:22px}
 #waitbar{flex:0 1 520px;display:flex;align-items:center;gap:16px;position:relative;overflow:hidden;background:var(--btn);border:1px solid var(--line);border-radius:18px;padding:8px 14px;margin:0 auto}
 #transport:has(#waitbar:not([hidden])){flex-wrap:wrap}
-#waitbar{flex-basis:100%;max-width:560px}
+/* Always the same height, whatever it says: the sheet below must not move while playing */
+#waitbar{flex-basis:100%;max-width:640px;height:104px}
 #waitbar[hidden]{display:none}
+/* Room below the sheet, so that the last lines can stand at the top too */
+body:has(#waitbar:not([hidden])) .layout{padding-bottom:100vh}
 #waitbar:after{content:"";position:absolute;left:0;bottom:0;height:3px;width:var(--done,0%);background:var(--accent);transition:width .2s}
 #waitbar[data-cls=ok]{border-color:var(--ok)}#waitbar[data-cls=bad]{border-color:var(--warn)}
 #w_grip:empty{display:none}#w_grip svg{width:76px;height:66px;display:block}#w_grip svg circle,#w_grip svg path{stroke-width:9}
-.w_text{flex:1;min-width:0;display:flex;flex-direction:column;text-align:left}
+.w_text{flex:1;min-width:0;max-height:100%;display:flex;flex-direction:column;text-align:left}.w_head{min-width:0;flex:none}
+.w_sub{display:flex;gap:10px;height:16px;line-height:16px;white-space:nowrap;overflow:hidden}#w_tempo{flex:none}#w_tempo:empty{display:none}#w_cal_{min-width:0}
+#w_msg{min-height:2.6em;overflow-y:auto}
+/* After a run: no fingering, the report gets the room */
+#wait[aria-pressed=false]~#waitbar:not(.ask) .w_head{display:flex;align-items:center;gap:8px;height:24px;padding-right:44px}#wait[aria-pressed=false]~#waitbar:not(.ask) #w_note{font-size:18px}
+#wait[aria-pressed=false]~#waitbar:not(.ask) .w_btns{position:absolute;right:8px;top:3px}#wait[aria-pressed=false]~#waitbar:not(.ask) .w_btns button{height:28px}#wait[aria-pressed=false]~#waitbar:not(.ask) #w_msg{line-height:14.5px}#wait[aria-pressed=true]~#waitbar #w_grip{display:block;flex:none;min-width:76px}
 #w_msg{font-size:12px;color:var(--mute);line-height:1.3}[data-cls=ok] #w_msg{color:var(--ok)}[data-cls=bad] #w_msg{color:var(--warn)}
 #w_note{font-size:28px;line-height:1.2;white-space:nowrap}
 .w_btns{display:flex;gap:4px}.w_btns button{width:38px;height:38px;padding:0;background:var(--panel)}
 @media(max-width:600px){header{border-bottom:0}#more{display:inline-flex}.pill{height:42px;padding:0 6px}#wait{height:42px}}
 :root[data-theme=dark] #w_grip svg [stroke="#222"]{stroke:#c9c6da}:root[data-theme=dark] #w_grip svg [fill="#fff"]{fill:#232843}:root[data-theme=dark] #w_grip svg circle{stroke:#c9c6da}:root[data-theme=dark] #w_grip svg circle[fill="#111"]{fill:#e8e6f0}
-@media(max-width:600px){#waitbar{gap:6px}#w_grip svg{width:54px;height:47px}.w_btns{gap:2px}.w_btns button{width:32px;height:32px}}
+@media(max-width:600px){#waitbar{gap:6px}#w_grip svg{width:54px;height:47px}.w_btns{gap:2px}.w_btns button{width:32px;height:32px}
+ #waitbar{height:112px}#wait[aria-pressed=true]~#waitbar{display:grid;grid-template:48px 1fr/54px 1fr auto;align-items:center;gap:4px 6px}#wait[aria-pressed=true]~#waitbar[hidden]{display:none}
+ #wait[aria-pressed=true]~#waitbar .w_text{display:contents}#wait[aria-pressed=true]~#waitbar #w_msg{grid-area:2/1/3/4;max-height:100%;align-self:start}#wait[aria-pressed=true]~#waitbar #w_grip{min-width:54px}#wait[aria-pressed=true]~#waitbar .w_btns{grid-area:1/3}
+ #wait[aria-pressed=false]~#waitbar:not(.ask){padding:5px 10px}#wait[aria-pressed=false]~#waitbar:not(.ask) .w_btns{top:0}}
+@media(max-width:340px){#wait[aria-pressed=false]~#waitbar:not(.ask) #w_msg{font-size:11px;line-height:12.5px}}
 #about,#more,header .right .vol{height:38px}
 #pbpm{display:none;flex-direction:column;align-items:center;min-width:28px;line-height:1.05;font-variant-numeric:tabular-nums}#pbpm small{font-size:9px;color:var(--mute);letter-spacing:.04em}
 @media(max-width:860px){#pbpm{display:flex}#pct{display:none}}
@@ -238,7 +250,7 @@ header .right button:hover,#pick:hover{background:var(--hover)}
 /* Editor: messages next to “Play in”, tips and notes side by side */
 .erecbar #emsg{flex:1 1 280px}.edpair{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px}
 #t_go[hidden],#w_ask[hidden]{display:none}#calopen{background:var(--accent);border-color:var(--accent);color:#fff}
-#waitbar.ask{flex-wrap:wrap;justify-content:center;padding-right:52px}#waitbar.ask .w_text{flex-basis:100%;text-align:center}#waitbar.ask #w_msg{font-size:14px;color:var(--text)}#waitbar.ask #w_note{display:none}
+#waitbar.ask{flex-wrap:wrap;justify-content:center;padding-right:52px}#waitbar.ask .w_text{flex-basis:100%;text-align:center}#waitbar.ask #w_msg{font-size:14px;color:var(--text)}#waitbar.ask .w_head{display:none}#waitbar.ask #w_msg{min-height:0}
 #waitbar.ask .w_btns{position:absolute;right:8px;top:8px}#w_ask{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}#w_ask button{font-size:13px}
 #verses{display:flex;flex-wrap:wrap;justify-content:center;gap:10px 28px;margin:12px 8px 0;padding-bottom:8px;font-size:13.5px;line-height:1.4}
 #verses p{margin:0;white-space:pre-line;max-width:100%}
