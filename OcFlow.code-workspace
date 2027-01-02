@@ -1,0 +1,22 @@
+{
+  // Tasks and recommended extensions are in .vscode/
+  "folders": [{ "path": "." }],
+  "settings": {
+    "files.encoding": "utf8",
+    "files.eol": "\n",
+    "files.exclude": {
+      "dist": true,
+      ".claude/worktrees": true,
+      "**/__pycache__": true
+    },
+    // private/ is in .gitignore and must still be found by search and Ctrl+P
+    "search.useIgnoreFiles": false,
+    "search.exclude": {
+      ".venv": true,
+      "dist": true,
+      ".claude/worktrees": true,
+      "**/__pycache__": true,
+      "vendor": true
+    }
+  }
+}

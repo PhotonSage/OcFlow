@@ -94,7 +94,7 @@ The behaviour tests use their own songs in `tests/fixtures/`, so you can add and
 freely. Every song there is still checked: ABC warnings, bar lengths, range and lyrics.
 
 ### VS Code
-Open the folder and install the recommended Python extension. Then
+Open `OcFlow.code-workspace` and install the recommended extensions. Then
 **Terminal → Run Task** offers build, song check and tests; `Ctrl+Shift+B` (`Cmd+Shift+B`) builds.
 For the tests, first create the environment above and pick it with **Python: Select Interpreter**.
 

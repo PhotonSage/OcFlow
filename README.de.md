@@ -96,7 +96,7 @@ Die Verhaltenstests nutzen eigene Lieder in `tests/fixtures/`, du kannst `songs/
 Jedes Lied dort wird trotzdem geprüft: ABC-Warnungen, Taktlängen, Tonumfang und Liedtext.
 
 ### VS Code
-Ordner öffnen und die empfohlene Python-Erweiterung installieren. **Terminal → Run Task** bietet Bauen,
+`OcFlow.code-workspace` öffnen und die empfohlenen Erweiterungen installieren. **Terminal → Run Task** bietet Bauen,
 Liederprüfung und Tests; `Strg+Umschalt+B` (`Cmd+Shift+B`) baut. Für die Tests zuerst die Umgebung oben anlegen
 und mit **Python: Select Interpreter** auswählen.
 
