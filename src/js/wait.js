@@ -154,7 +154,7 @@ function waitTrack(x,dt){x-=drift();if(x<55.5||x>HI+2)return;   // two notes rin
   pos=all[k].p;return waitAdvance(true,T("Caught up with you."))}
  // Further back: after a few right ones the app goes back with the player. Sooner when they paused and started again, or
  // when it was the app that had moved on to the wrong one of two places alike
- if(k<here-1&&(tail>=5&&lead>4||tail>=4&&(wm.paused&&wm.after>=4||wm.from&&all[k].p>wm.from.p))){unmiss();if(!k||tail>k)Object.assign(wm,{done:k,first:k});
+ if(k<here-1&&(tail>=5&&lead>4||tail>=7&&lead>2||tail>=4&&(wm.paused&&wm.after>=4||wm.from&&all[k].p>wm.from.p))){unmiss();if(!k||tail>k)Object.assign(wm,{done:k,first:k});
   wm.paused=false;wm.from=null;pos=all[k].p;waitAdvance(true,T("Going back with you."))}}
 
 // f = detected frequency or null, level = loudness of the window, dt = seconds, dip = quietest moment since the last call
