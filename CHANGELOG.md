@@ -42,6 +42,8 @@ The version number lives in `VERSION`.
 - Ornaments you have not kept yet are no longer lost without a question
 - Follow mode: trills and turns no longer run ahead; a missed last note no longer costs the next round of a loop; changing the key or jumping keeps it running; what was off stays on the sheet when you turn the phone
 - Fingering quiz no longer hangs when only one note of an 8-hole ocarina is known
+- Sound of the playback can be chosen under “Instrument”: clear (least battery), soft, or wide like in a church
+- Playback of long pieces needs only a fraction of the computing power: sounds are made shortly before they are due
 - PDF button: saves the sheet straight as a PDF file (A4) instead of opening the print dialog; page breaks fall between the staff lines. Printing still works with Ctrl+P
 
 ## 0.3.0

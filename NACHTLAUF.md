@@ -29,6 +29,13 @@ Roles: inventor writes cases, testers run them, lead reproduces, fixes, adds per
 - record.js: four sixteenths are rounded to eighths.
 - Sweep numbers (sweep.py, lost notes): plain 0, miss5 36, wrong5 4, mix 0, skip16 0; before the night about 600 in all.
 
+## Performance (measured, phone emulation on this PC)
+- Playback: computing time per second of music, Theme Vannetaise: soft 191 ms -> about 21, clear 97 -> about 5 (sounds are made 12 s ahead instead of all at once). Estimated from a 24-note part, not measured on a real phone.
+- Follow mode: pitch detection 0.17 ms and one step 0.13 ms per frame (every 30 ms): nothing to gain. Memory 26 MB. Redraw 7 ms, with fingerings 35 ms.
+- Still possible: the room effect costs 12 ms per second of music.
+
+## Done of Benni's wishes
+Sound switchable (Instrument: clear, soft, wide), performance.
+
 ## Next
-1. Flute sound switchable. 2. Measure performance. 3. Round 2: ask the inventor (agent "erfinder", or a new one) for cases-2.md, other roles and areas.
-Wishes from Benni during the night (01:10): measure performance (CPU, memory) and optimise only where it pays, detection must not get worse; flute sound switchable, maybe several options (implement, keep it simple; old sound = light option).
+Round 2: inventor writes cases-2.md with other roles and areas, two testers, fix, tests, commit. Then round 3. Morning overview (found, fixed, open, what Benni must test, PowerShell start command).

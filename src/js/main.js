@@ -2,7 +2,7 @@
 $("vol").oninput=()=>{store.set("volume",$("vol").value);if(outGain)outGain.gain.setTargetAtTime(volume(),ctx.currentTime,.02)};
 $("about").onclick=()=>$("info-dlg").showModal();$("a_close").onclick=()=>$("info-dlg").close();
 // Keep settings across reloads
-for(const id of["oct","loop","cnt","metro","trills","grips","under","names","gsize","dkeys","lyrics","holes"]){const el=$(id),box=el.type==="checkbox",v=store.get("set-"+id);
+for(const id of["oct","sound","loop","cnt","metro","trills","grips","under","names","gsize","dkeys","lyrics","holes"]){const el=$(id),box=el.type==="checkbox",v=store.get("set-"+id);
  if(v!==null&&v!==undefined){if(box)el.checked=v==="1";else if([...el.options].some(o=>o.value===v))el.value=v}
  el.addEventListener("change",()=>store.set("set-"+id,box?(el.checked?"1":"0"):el.value))}
 // Phone: buttons and volume move into the menu to leave more room for the notes

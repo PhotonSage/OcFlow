@@ -26,6 +26,7 @@
 <div class="card" id="p-inst"><h2>Instrument</h2>
 <label class="field">Holes <select id="holes"><option value="12">12-hole</option><option value="8">8-hole pendant</option><option value="6">6-hole pendant</option></select></label>
 <label class="field">Ocarina <select id="oct"><option value="7">G4 Tenor</option><option value="5">F4 Tenor</option><option value="12">C alto</option><option value="19">G2 soprano</option><option value="0">as written</option></select></label>
+<label class="field" title="How playback sounds. Clear needs the least battery.">Sound <select id="sound"><option value="clear">Clear</option><option value="soft" selected>Soft</option><option value="wide">Wide, like in a church</option></select></label>
 <label class="field">Lowest note <select id="lo"><option value="57">low A</option><option value="58">low Bb</option><option value="59">low B</option><option value="60" selected>C</option><option value="62">D</option></select></label><label class="field">Calibration <select id="c_sel"></select></label><p id="c_info"></p><button id="calopen" data-ic="mic"><span>Calibrate ocarina</span></button>
 <div class="row calrow"><button id="c_new" title="Calibrate another ocarina and keep this one">New</button><button id="c_ren">Rename</button><button id="c_del">Delete</button><button id="c_save" title="Save all calibrations as a file">Save to file</button><button id="c_load">Load from file</button></div><input id="c_file" type="file" accept=".json,application/json" hidden></div>
 <div class="card" id="p-view"><h2>View</h2>

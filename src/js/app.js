@@ -200,6 +200,8 @@ function part(n,hz,len,ornaments){const f=hz(n.midi),p={seq:[],len};
   if(n.orn==="turn"){const s=Math.min(.12,len/5);p.seq.push([hz(n.up),s],[f,s],[hz(n.lo),s])}
   if(n.slide)p.slide=hz(n.lo);if(n.vib)p.vib=.009}
  p.seq.push([f,Math.max(.01,len-p.seq.reduce((a,x)=>a+x[1],0))]);return p}
+// How the ocarina sounds: clear (one plain tone, needs the least computing power), soft (breath, air, a little room) or wide (more room, for slow pieces)
+const ROOM={soft:.22,wide:.6},soundKind=()=>$("sound").value;
 // A little room around the ocarina, and the air that is always in its tone. Both are made once per audio context.
 const airs=new WeakMap,AIR=2000;
 function airOf(c){let a=airs.get(c);if(!a){const sr=c.sampleRate,make=(ch,sec,f)=>{const b=c.createBuffer(ch,Math.round(sr*sec),sr);for(let k=0;k<ch;k++){const d=b.getChannelData(k);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*f(i/d.length)}return b};
@@ -207,16 +209,17 @@ function airOf(c){let a=airs.get(c);if(!a){const sr=c.sampleRate,make=(ch,sec,f)
   // band of noise around AIR, filtered once here instead of in every breath: phones have to keep up. The second round closes the loop
   const s0=d.slice();for(let r=0;r<2;r++){for(let i=0;i<d.length;i++){const x=s0[i],y=k*(al*(x-x2)+2*Math.cos(w)*y1-(1-al)*y2);x2=x1;x1=x;y2=y1;y1=y;d[i]=y}}
   airs.set(c,a={noise,room:make(2,1.4,x=>(1-x)**4)})}return a}
-function roomOf(to){if(!to.room){const r=to.room=ctx.createConvolver(),w=ctx.createGain();r.buffer=airOf(ctx).room;w.gain.value=.22;r.connect(w).connect(to)}return to.room}
-function breath(parts,t){const g=ctx.createGain(),arc=ctx.createGain(),len=parts.reduce((a,p)=>a+p.len,0),V=.3,lfo=parts.some(p=>p.vib)&&ctx.createOscillator();
- g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(V,t+Math.min(.05,len/4));let x=t;
+function roomOf(to){if(!to.room){const r=to.room=ctx.createConvolver(),w=ctx.createGain();r.buffer=airOf(ctx).room;w.gain.value=ROOM[soundKind()]||ROOM.soft;r.connect(w).connect(to)}return to.room}
+function breath(parts,t){const plain=soundKind()==="clear",g=ctx.createGain(),arc=ctx.createGain(),len=parts.reduce((a,p)=>a+p.len,0),V=.3,lfo=parts.some(p=>p.vib)&&ctx.createOscillator();
+ g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(V,t+(plain?.02:Math.min(.05,len/4)));let x=t;
  // the same note twice under a slur: the fingers cannot separate them, so the tongue does, softly
  parts.slice(1).forEach((p,i)=>{x+=parts[i].len;if(p.seq[0][0]===parts[i].seq.at(-1)[0]){const d=Math.min(.04,parts[i].len/4,p.len/4);g.gain.setValueAtTime(V,x-d);g.gain.linearRampToValueAtTime(V*.25,x);g.gain.linearRampToValueAtTime(V,x+d)}});
- g.gain.setValueAtTime(V,t+len-Math.min(.16,len*.2));g.gain.linearRampToValueAtTime(0,t+len);g.connect(arc);arc.connect(master);arc.connect(roomOf(master));
+ g.gain.setValueAtTime(V,plain?t+Math.max(.025,len-.05):t+len-Math.min(.16,len*.2));g.gain.linearRampToValueAtTime(0,t+len);
+ if(plain)g.connect(master);else{g.connect(arc);arc.connect(master);arc.connect(roomOf(master));
  // a long breath opens up and then lets go, a short one stays level
  const deep=Math.min(1,len/2);arc.gain.setValueAtTime(1-.3*deep,t);arc.gain.linearRampToValueAtTime(1,t+len*.35);arc.gain.linearRampToValueAtTime(1-.18*deep,t+len);
  const air=ctx.createBufferSource(),hiss=ctx.createGain();air.buffer=airOf(ctx).noise;air.loop=true;air.playbackRate.value=parts[0].seq.at(-1)[0]*3/AIR;
- hiss.gain.setValueAtTime(.09,t);hiss.gain.setTargetAtTime(.025,t+.03,.04);air.connect(hiss).connect(g);air.start(t,Math.random());air.stop(t+len+.02);
+ hiss.gain.setValueAtTime(.09,t);hiss.gain.setTargetAtTime(.025,t+.03,.04);air.connect(hiss).connect(g);air.start(t,Math.random());air.stop(t+len+.02)}
  // vibrato begins once the note is steady and fades at its end; the pitch moves with the breath
  const pulse=(param,x,rest,depth)=>{const d=ctx.createGain(),s=x+rest*.2;d.gain.setValueAtTime(0,s);d.gain.linearRampToValueAtTime(depth,s+rest*.25);d.gain.setValueAtTime(depth,x+rest*.85);d.gain.linearRampToValueAtTime(0,x+rest);lfo.connect(d).connect(param)};
  if(lfo){lfo.frequency.value=5;lfo.start(t);lfo.stop(t+len+.02)}
@@ -228,8 +231,8 @@ function breath(parts,t){const g=ctx.createGain(),arc=ctx.createGain(),len=parts
    if(p.vib){pulse(f,on,rest,hz*m*p.vib);if(m===1)pulse(g.gain,on,rest,p.vib*5)}}
   o.connect(a).connect(g);o.start(t);o.stop(t+len+.02)})}
 // Plays notes one after the other: call it with (note, start, seconds, whether a slur leads on to the next one)
-function singer(hz,ornaments){let parts=[],from=0;
- return(n,t,len,on)=>{if(!parts.length)from=t;if(n.staccato){len*=.5;on=false}parts.push(part(n,hz,len,ornaments));if(!on){breath(parts,from);parts=[]}}}
+function singer(hz,ornaments,play=breath){let parts=[],from=0;
+ return(n,t,len,on)=>{if(!parts.length)from=t;if(n.staccato){len*=.5;on=false}parts.push(part(n,hz,len,ornaments));if(!on){play(parts,from);parts=[]}}}
 // Does the slur over list[j] lead on to a note?
 const leadsOn=(list,j)=>!!(list[j].slur&&list[j+1]&&list[j+1].midi!==null);
 // Fermata: how many extra beats to hold
@@ -237,17 +240,25 @@ const holdOf=n=>n.fermata?n.d*.75:0;
 const swing=p=>{const beat=60/+$("bpm").value;if(!cur.swing)return p*beat;const w=Math.floor(p),f=p-w;return(w+(f<=.5?f*4/3:2/3+(f-.5)*2/3))*beat};
 // Beat of a note within its bar (a pickup counts from the end)
 const offset=i=>{const n=flat[i],b=bars[n.bar];const len=barLen(b);return (len<=cur.meter/2?cur.meter-len:0)+b.slice(0,b.indexOf(n)).reduce((s,x)=>s+x.d,0)};
+/* Every sound that exists costs computing power, also one that is not due yet: a long piece would keep a phone busy
+   with hundreds of them. So they are made shortly before; all at once only when the page goes to the background,
+   where timers may stop. */
+let due=[];const SOON=12;
+function makeDue(until=ctx.currentTime+SOON){if(!due.length)return;const now=due.filter(x=>x[0]<until);if(!now.length)return;due=due.filter(x=>x[0]>=until);for(const x of now)x[1]()}
+document.addEventListener("visibilitychange",()=>{if(document.hidden&&playing)makeDue(Infinity)});
 function schedule(t0,from,countIn){
+ const click=(...a)=>due.push([a[1],()=>tone(...a)]);
  const beat=60/+$("bpm").value,metro=$("metro").checked,mult=2**((+$("oct").value-12+trans)/12);
  const list=seq().slice(from),off=offset(list[0]);let p=countIn?cur.meter+off:off%1;const origin=t0-swing(p);
  const six=cur.sig=="6/8",unit=six?1.5:1;
- if(countIn)for(let i=0;i*unit<p;i++)tone(i%(six?2:cur.meter)?1200:1800,origin+i*unit*beat,.04,.25);
- const ns=list.map(i=>flat[i]),sing=singer(x=>440*2**((x+12-69)/12)*mult,$("trills").checked);let shift=0;   // time gained by fermatas
+ if(countIn)for(let i=0;i*unit<p;i++)click(i%(six?2:cur.meter)?1200:1800,origin+i*unit*beat,.04,.25);
+ const ns=list.map(i=>flat[i]),sing=singer(x=>440*2**((x+12-69)/12)*mult,$("trills").checked,(parts,t)=>due.push([t,()=>breath(parts,t)]));let shift=0;   // time gained by fermatas
  for(let i=0;i<ns.length;i++){const n=ns[i];const s=origin+shift+swing(p),e=origin+shift+swing(p+n.d)+holdOf(n)*beat;events.push({el:n.el,s,e,pos:from+i,m:n.midi===null?null:n.midi+trans});
-  if(metro){const o=offset(list[i]);for(let k=Math.ceil(o/unit-1e-6);k*unit<o+n.d-1e-6;k++)tone(k%(six?2:cur.meter)?1200:1800,origin+shift+swing(p+k*unit-o),.04,.18)}
+  if(metro){const o=offset(list[i]);for(let k=Math.ceil(o/unit-1e-6);k*unit<o+n.d-1e-6;k++)click(k%(six?2:cur.meter)?1200:1800,origin+shift+swing(p+k*unit-o),.04,.18)}
   if(n.midi!==null&&!tiedTo(ns[i-1],n)){let d=n.d,h=holdOf(n),j=i;while(tiedTo(ns[j],ns[j+1])){d+=ns[++j].d;h+=holdOf(ns[j])}
    const on=leadsOn(ns,j);sing(n,s,swing(p+d)-swing(p)+h*beat-(on?0:.02),on)}
   shift+=holdOf(n)*beat;p+=n.d}
+ makeDue(document.hidden?Infinity:undefined);
  return origin+shift+swing(p)}
 // Keep a note in sight: in the middle of what the bars at the top and bottom leave free
 function inSight(el){const r=el.getBoundingClientRect(),top=$("transport").getBoundingClientRect().bottom,low=innerHeight-$("bottom").offsetHeight;
@@ -256,12 +267,12 @@ function start(countIn=$("cnt").checked){if(!flat.length)return;if(wm)waitStop()
  master=ctx.createGain();master.connect(output());playing=true;awake();setBtn($("play"),"pause");
  const lead=countIn?swing(cur.meter+offset(curNote())):0;
  endT=schedule(ctx.currentTime+.1+lead,pos,countIn);
- timer=setInterval(()=>{if(ctx.currentTime>endT-1.5){if($("loop").checked)endT=schedule(endT,0,false);else if(ctx.currentTime>endT){stop();pos=0;mark()}}},50);
+ timer=setInterval(()=>{makeDue();if(ctx.currentTime>endT-1.5){if($("loop").checked)endT=schedule(endT,0,false);else if(ctx.currentTime>endT){stop();pos=0;mark()}}},50);
  let last=null;(function draw(){const t=ctx.currentTime;while(events.length&&events[0].e<t)events.shift();
   const ev=events.length&&events[0].s<=t?events[0]:null,el=ev?ev.el:null;
   if(el!==last){last&&last.classList.remove("now");if(el){el.classList.add("now");pos=ev.pos;drawCursor();if(ev.m!==null)lit(ev.m);if(performance.now()-scrolledAt>3000)inSight(el)}last=el}
   if(playing)raf=requestAnimationFrame(draw)})()}
-function stop(){if(wm||!$("waitbar").hidden)waitStop();playing=false;awake();clearInterval(timer);cancelAnimationFrame(raf);events=[];master&&master.disconnect();
+function stop(){if(wm||!$("waitbar").hidden)waitStop();playing=false;awake();clearInterval(timer);cancelAnimationFrame(raf);events=[];due=[];master&&master.disconnect();
  els.forEach(e=>e.classList.remove("now"));setBtn($("play"),"play")}
 function jump(p){const was=playing;if(!waitLive())stop();pos=Math.max(0,Math.min(seq().length-1,p));mark();waitMoved(true);if(was)start(false)}
 $("play").onclick=()=>playing?stop():start();
@@ -278,7 +289,7 @@ for(const id of["bv","pbv"]){const el=$(id);
  el.addEventListener("change",()=>{const v=Math.round(+el.value);
   if(el.value!==""&&v){$("bpm").value=v;keepTempo();if(playing)start()}
   tempoLabel()})}
-$("bpm").onchange=$("oct").onchange=$("trills").onchange=$("metro").onchange=()=>playing&&start();
+$("bpm").onchange=$("oct").onchange=$("sound").onchange=$("trills").onchange=$("metro").onchange=()=>playing&&start();
 addEventListener("keydown",e=>{// Open dialogs and input fields keep their keys
  if(document.querySelector("dialog[open]")||e.target.tagName==="TEXTAREA"||(e.target.tagName==="INPUT"&&!["range","checkbox"].includes(e.target.type)))return;
  if(e.target.type==="range"&&e.code!="Space")return;   // a slider keeps its arrow keys
