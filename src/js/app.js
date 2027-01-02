@@ -267,7 +267,7 @@ function start(countIn=$("cnt").checked){if(!flat.length)return;if(wm)waitStop()
  master=ctx.createGain();master.connect(output());playing=true;awake();setBtn($("play"),"pause");
  const lead=countIn?swing(cur.meter+offset(curNote())):0;
  endT=schedule(ctx.currentTime+.1+lead,pos,countIn);
- timer=setInterval(()=>{makeDue();if(ctx.currentTime>endT-1.5){if($("loop").checked)endT=schedule(endT,0,false);else if(ctx.currentTime>endT){stop();pos=0;mark()}}},50);
+ timer=setInterval(()=>{makeDue();if(ctx.currentTime>endT-1.5){if($("loop").checked)endT=schedule(endT,0,false);else if(ctx.currentTime>endT){const room=master;master=null;stop();setTimeout(()=>room.disconnect(),1500);pos=0;mark()}}},50);
  let last=null;(function draw(){const t=ctx.currentTime;while(events.length&&events[0].e<t)events.shift();
   const ev=events.length&&events[0].s<=t?events[0]:null,el=ev?ev.el:null;
   if(el!==last){last&&last.classList.remove("now");if(el){el.classList.add("now");pos=ev.pos;drawCursor();if(ev.m!==null)lit(ev.m);if(performance.now()-scrolledAt>3000)inSight(el)}last=el}

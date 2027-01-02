@@ -86,6 +86,7 @@ function waitAdvance(skipped,msg){const n=waitNote(),i=seq()[pos],onset=wm.t-wm.
   // make a soft note pass as two (the end of a part and its repeat often share the same note)
   wm.gap=null;wm.peak=wm.level;
   const s=seq();{const q=waitFrom(pos+1);c.next=s[q<0&&$("loop").checked?waitFrom(0):q]}wm.done++;if(!wm.missed)wm.first++}
+ if(!skipped&&wm.paused&&++wm.since>6)wm.paused=false;   // back in the flow
  wm.prev=n.midi+trans;
  let next=waitFrom(pos+1);
  if(next<0){if(!$("loop").checked)return waitFinish();next=waitFrom(0);if(wm.cur)wm.cur.seam=true;else durSummary()}
@@ -143,7 +144,7 @@ function waitStep(f,level,dt,dip=level){if(!wm)return;const run=wm;waitHear(f,le
  waitTrack(fingered(f,+$("oct").value),dt)}
 function waitHear(f,level,dt,dip){wm.t+=dt;wm.level=level;wm.on=!!f;
  // after a pause the player may start anywhere: what was heard before says nothing about it
- wm.quiet=f?0:wm.quiet+dt;if(wm.quiet>1.2&&wm.heard.length){wm.heard=[];wm.paused=true}
+ wm.quiet=f?0:wm.quiet+dt;if(wm.quiet>1.2&&wm.heard.length){wm.heard=[];wm.paused=true;wm.since=0}
  // New attack: the breath (nearly) stops and the tone comes back. Wavering breath or a pitch
  // the detector loses for a moment must not count, or one long note would pass as two.
  if(dip<wm.peak*.45){wm.gapAt??=wm.t;wm.gap=Math.min(wm.gap??dip,dip);wm.peak*=.98}
@@ -204,5 +205,5 @@ function waitMoved(force){if(!waitLive()||!force&&waitNote()===wm.shown)return;w
  if(p<0)return waitStop();pos=p;waitArm();waitShow()}
 addEventListener("pointerup",()=>setTimeout(waitMoved));
 // Another ocarina: ask for its calibration, or go on if it has one
-$("oct").addEventListener("change",()=>{const asking=!$("w_ask").hidden;if(!asking&&!waitLive())return;
+for(const id of["oct","holes"])$(id).addEventListener("change",()=>{const asking=!$("w_ask").hidden;if(!asking&&!waitLive())return;
  if(isCal($("oct").value)&&!calUneven($("oct").value))return asking?waitStop():waitMoved(true);waitStop();waitStart()});

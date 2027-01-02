@@ -38,4 +38,6 @@ Roles: inventor writes cases, testers run them, lead reproduces, fixes, adds per
 Sound switchable (Instrument: clear, soft, wide), performance.
 
 ## Next
-Round 2: inventor writes cases-2.md with other roles and areas, two testers, fix, tests, commit. Then round 3. Morning overview (found, fixed, open, what Benni must test, PowerShell start command).
+Running since 01:27: tester-c and tester-d (cases-2.md), they append to dist/night/result-c.md and result-d.md. Fixed already from reading: holes change asks for calibration (C1), room of the last note not cut off (C2), paused flag resets (C3).
+From 4:00 (Benni's wish): helpers on Sonnet for playing test cases, layout and phone checks, song checks, simple fixes; Opus for pitch detection, follow mode logic, writing cases and independent checks of findings.
+Then fix findings, tests (dist/night/ptest.py), commit; round 3 with other roles. Before 7:00 the morning overview (found, fixed, open, what Benni must test, PowerShell start command).
