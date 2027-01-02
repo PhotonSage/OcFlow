@@ -89,7 +89,7 @@ function waitAdvance(skipped,msg){const n=waitNote(),i=seq()[pos],onset=wm.t-wm.
   const s=seq();{const q=waitFrom(pos+1);c.next=s[q<0&&$("loop").checked?waitFrom(0):q]}wm.done++;wm.louds=wm.louds.length>2&&wm.peak<.1*median(wm.louds)?[wm.peak,wm.peak,wm.peak]:[...wm.louds,wm.peak].slice(-8);wm.loudAt=wm.t;wm.soft=0;if(!wm.missed)wm.first++}
  if(wm.from&&wm.done>wm.from.until)wm.from=null;
  if(!skipped&&wm.paused&&++wm.since>6)wm.paused=false;   // back in the flow
- wm.prev=n.midi+trans;
+ wm.prev=n.midi+trans;wm.slip=!skipped&&(wm.missed||wm.strays>1);   // a wrong tone came before this note
  let next=waitFrom(pos+1);
  if(next<0){if(!$("loop").checked)return waitFinish();next=waitFrom(0);if(wm.cur)wm.cur.seam=true;else durSummary()}
  pos=next;wm.again=waitNote().midi+trans===wm.prev&&(!skipped||wm.on);   // same note again: needs a new attack first
@@ -183,6 +183,8 @@ function waitHear(f,level,dt,dip){wm.t+=dt;
  wm.level=level;wm.on=!!f;
  // after a pause the player may start anywhere: what was heard before says nothing about it
  wm.quiet=f?0:wm.quiet+dt;if(wm.quiet>1.2&&wm.heard.length){wm.paused=true;wm.since=wm.after=0}
+ // two notes alike at the end and a slip before the first of them: the slip stood for it, and the last one has been played
+ if(wm.quiet>3.5&&wm.quiet-dt<=3.5&&wm.slip&&!$("loop").checked&&waitFrom(pos+1)<0&&waitNote().midi+trans===wm.prev)return waitAdvance(true);
  // silence after the last note, with a slip shortly before: nothing more will come that could settle the place
  if(wm.quiet>1.5&&wm.quiet-dt<=1.5&&wm.points&&!$("loop").checked){const all=merged(0,seq().length-1),N=all.length,S=wm.points;if(S.length===N&&Math.max(...S)-S[N-1]<=.4&&Math.abs(wm.heard.at(-1)-all[N-1].n)<=NEAR&&pos<=all[N-1].p&&noteAt(all,pos)>=N-6){let e=seq().length-1;while(!waitable(e))e--;pos=e;return waitAdvance(true)}}
  // New attack: the breath (nearly) stops and the tone comes back. Wavering breath or a pitch
