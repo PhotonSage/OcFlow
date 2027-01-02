@@ -75,13 +75,14 @@ $("t_ok").onclick=()=>$("tuner").close();
 function calStart(back){$("test").onclick();calReturn=back;document.querySelector("[data-mode=cal]").click();if(!(eight()&&isCal("")))tunerStart()}
 $("t_go").onclick=()=>$("tuner").close();
 // Closed in the middle of a first calibration: keep what was measured
-$("tuner").addEventListener("close",()=>{if(eight())return msClose();if(tm.mode==="cal"&&!tm.ask&&!tm.saved&&tm.cal?.[60]!==undefined)calWrite()});
+const calHalf=()=>{if(!eight()&&tm.mode==="cal"&&!tm.ask&&!tm.saved&&tm.cal?.[60]!==undefined)calWrite()};   // also when another exercise is chosen
+$("tuner").addEventListener("close",()=>eight()?msClose():calHalf());
 $("tuner").addEventListener("close",()=>{if(!calReturn)return;calReturn=false;if(isCal($("oct").value))waitStart()});
 function calShow(msg,cls="",hz=null){const target=CAL_STEPS[tm.i];show_(target,null,msg,cls);
  $("t_step").textContent=T("{i} of {n}",{i:tm.i+1,n:CAL_STEPS.length});
  $("t_needle").innerHTML="";$("t_cents").textContent=hz?T("Heard: {f} Hz",{f:Math.round(hz)}):""}
 // The values are collected in tm.cal and saved at the end. A calibration that is in use is only replaced if the player says so.
-function calBegin(){if(eight())return msBegin();const oct=$("t_oct").value;$("t_live").hidden=false;Object.assign(tm,{i:0,values:[],held:0,quiet:0,wait:false,cal:{},saved:false,ok:false,was:null,tries:1,why:"",result:false,ask:isCal(oct)&&!calFresh});
+function calBegin(){if(eight())return msBegin();const oct=$("t_oct").value;$("t_live").hidden=false;Object.assign(tm,{i:0,values:[],held:0,quiet:0,wait:false,cal:{},saved:false,ok:false,was:null,tries:1,miss:0,why:"",result:false,ask:isCal(oct)&&!calFresh});
  calShow(T("Play low C gently, as in a song, and hold it steady."));calInfo()}
 function calWrite(){tm.saved=true;const oct=$("t_oct").value;const ok=store.set(calKey(oct),JSON.stringify(tm.cal));store.set(calKey(oct)+"-ok",tm.ok?"1":"");if(ok)calKeep(oct);return ok}
 function calStep(f,dt){if(eight())return msStep(f,dt);const target=CAL_STEPS[tm.i];
@@ -89,7 +90,7 @@ function calStep(f,dt){if(eight())return msStep(f,dt);const target=CAL_STEPS[tm.
   const next=CAL_STEPS.findIndex(m=>tm.cal[m]===undefined);if(next<0)return calEnd();tm.i=next;
   Object.assign(tm,{values:[],held:0,quiet:0,wait:false});
   return calShow(tm.i?T("Now {x} (for more accuracy). Or tap “End”.",{x:nname(CAL_STEPS[tm.i])}):T("Play low C gently, as in a song, and hold it steady."))}
- if(!f){tm.quiet+=dt;if(tm.quiet>.25){tm.values=[];tm.held=0}return}
+ if(!f){tm.quiet+=dt;if(tm.quiet>.25){if(tm.held>.3)calShow(T("Hold the note a little longer."),"mid");tm.values=[];tm.held=0}return}
  tm.quiet=0;const off=rawFingered(f,+$("t_oct").value)-target,known=Object.values(tm.cal)[0];
  if(tm.values.length&&Math.abs(off-median(tm.values))>.6){tm.values=[];tm.held=0}
  tm.held+=dt;if(tm.held<=.3)return;                               // ignore the attack
@@ -97,7 +98,11 @@ function calStep(f,dt){if(eight())return msStep(f,dt);const target=CAL_STEPS[tm.
  if(tm.held<1.5)return;
  const v=median(tm.values);
  // The first note may be off by up to an octave (different tuning); all others must match it
- if(known===undefined?Math.abs(v)>12.5:Math.abs(v-known)>1.5){tm.values=[];tm.held=0;return calShow(T("That doesn't match this fingering. Please try again."),"bad",f)}
+ if(known===undefined?Math.abs(v)>12.5:Math.abs(v-known)>1.5){tm.values=[];tm.held=0;
+  // low C itself may have been the wrong one: after two notes that do not fit it, start over
+  if(tm.cal[60]!==undefined&&Object.keys(tm.cal).length===1&&++tm.miss>1){tm.cal={};tm.miss=0;tm.why=T("That did not fit twice, so low C may have been wrong. Please play low C again.")}
+  else tm.why=T("That doesn't match this fingering. Please try again.");
+  tm.wait=true;tm.quiet=0;calInfo();return calShow(T("Stop blowing. Then once more."),"bad",f)}
  tm.cal[target]=Math.round(v*100)/100;tm.wait=true;tm.quiet=0;tm.why="";let again=0;
  // C and G must be off by about the same amount. Low C is the one easily blown too hard, so only C is asked again;
  // G follows if C comes out the same. Both the same twice: the ocarina really is like that.
@@ -128,7 +133,7 @@ $("t_over").onclick=()=>eight()?msDecide(false):calDecide(false);$("t_asnew").on
 $("t_drop").onclick=()=>{if(eight())return msOpen();tm.ask=false;tm.saved=true;$("t_dhead").textContent=T("New values discarded");$("t_dvals").textContent="";$("t_dmsg").textContent=T("“{n}” is unchanged and still in use.",{n:calActive($("t_oct").value)?.name||octName($("t_oct").value)});
  for(const id of["t_over","t_asnew","t_drop"])$(id).hidden=true;calInfo()};
 // “End” while calibrating leads to the result as well
-const stopOrStart=$("t_start").onclick;$("t_start").onclick=()=>{msPlan=null;return tm.running&&tm.mode==="cal"?calEnd():stopOrStart()};
+const stopOrStart=$("t_start").onclick;$("t_start").onclick=()=>{msPlan=null;return tm.running&&tm.mode==="cal"?calEnd():tm.running&&["quiz","measure"].includes(tm.mode)&&tm.results.length?report():stopOrStart()};
 // One instrument everywhere: choosing it here also applies to the sheet and follow mode
 $("t_oct").addEventListener("change",()=>{$("oct").value=$("t_oct").value;$("oct").dispatchEvent(new Event("change"));if(tm.mode!=="cal"){calInfo();if(tm.running)begin()}else if(tm.running)calBegin();else document.querySelector("[data-mode=cal]").click()});
 function calDelete(oct){const id=store.get(calKey(oct)+"-id");if(id)calStore(calList().filter(e=>e.id!==id));calUse(oct,null)}

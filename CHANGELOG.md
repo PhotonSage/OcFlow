@@ -10,7 +10,7 @@ The version number lives in `VERSION`.
 - Follow mode works in rooms with a long echo and is not moved on by soft music or a second player in the background. It says so when the microphone delivers no sound, or when you suddenly play much softer
 - Follow mode: blowing a little sharp, vibrato, trills, grace notes and a wavering breath no longer turn right notes red or run ahead; fast repeated notes are kept apart, and after a run it tells you which ones sounded like one long note
 - Follow mode: loops start again cleanly even if the last note was missed; changing the key, jumping or the space bar no longer end it; another number of holes asks for the calibration; very high ocarinas are no longer heard an octave too low
-- Calibration starts listening right away, shows how long to hold, repeats only the note that does not fit and ends with a “Done” button; it says so when the browser cannot save it
+- Calibration starts listening right away, shows how long to hold, repeats only the note that does not fit and ends with a “Done” button; it says so when the browser cannot save it. A wrong low C no longer leads into a dead end
 - Song folder (Chrome and Edge): open a folder with `.abc` files; the editor saves straight into the file, also under a new title
 - Library: genres as coloured tiles instead of a long list of checkboxes, sorting by title, difficulty or artist, number of songs found, and the list uses the whole window
 - Library: filter by artist (composer or band); the search takes several words and ignores accents; difficulty is shown as a quarter, eighth or sixteenth note
@@ -51,6 +51,7 @@ The version number lives in `VERSION`.
 - Play in: note lengths follow your own tempo, a new line every four bars, an open bar is continued, the cursor stays where you write
 - Loop switched off shortly before the end: no further round; the last note rings out in the editor too
 - Song files in old encodings (Latin-1) keep their umlauts; several versions of one tune in a file are all imported; the backup holds songs without a number too
+- Tune & train: the microphone is off as soon as the report is shown; “End” in the middle shows the result so far; an interrupted 8-hole measurement can be continued
 - Best times and earlier intonation runs are kept apart for 12, 6 and 8 holes
 - Library: the keyboard stays on the heart or filter just used
 - A melody written on one endless line is broken into several

@@ -657,6 +657,12 @@ with sync_playwright() as p:
         $('calopen').click();tm.running=true;calBegin();hold(60,.9);hold(67,0);hold(60,.9);hold(67,0);hold(72,0);$('t_over').click();out.push(calUneven(oct));
         $('calopen').click();tm.running=true;calBegin();hold(60,.7);hold(67,-.44);hold(72,0);out.push(tm.i,tm.cal[60]===undefined);hold(60,.17);out.push(tm.i);calEnd();$('t_drop').click();
         tunerStop();$('tuner').close();return out})()""")
+    q = cu.evaluate("""(()=>{const oct=$('oct').value,out=[],keep=store.get(calKey(oct));store.set(calKey(oct),'{}');
+        const hold=(m,s=2)=>{for(let i=0;i<s/.04;i++)calStep(440*2**((m+ +oct-69)/12),.04);for(let i=0;i<12;i++)calStep(null,.04)};
+        $('calopen').click();tm.running=true;calBegin();hold(60,1);out.push($('t_msg').textContent===T('Hold the note a little longer.'));
+        hold(72);out.push(tm.i);hold(67);hold(67);out.push(tm.cal[60]===undefined,tm.i);hold(60);hold(67);out.push(tm.cal[60],tm.cal[67]);
+        document.querySelector('[data-mode=free]').click();out.push(calLoad(oct)[60]);tunerStop();$('tuner').close();store.set(calKey(oct),keep);return out})()""")
+    check("calibration: a wrong first note is asked again, a short one is named, changing the exercise keeps it", q == [True, 1, True, 0, 0, 0, 0])
     check("follow mode: an uneven calibration is pointed out", r[:2] == [True, True])
     check("calibration: if C and G do not fit, only C is asked again, then G", r[2:] == [0, True, 2, True, 0.9, True, 0.1, False, 1, False, 0, True, 2])
     cu.close()

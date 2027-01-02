@@ -72,7 +72,7 @@ function chartSvg(res,before){const cal=tm.mode==="measure"&&isCal($("t_oct").va
 // Records belong to one instrument: a 6-hole ocarina of the same pitch has its own
 const holesKey=()=>kind()==="12"?"":kind()+"h-";
 const history_=()=>{try{return JSON.parse(store.get("tuneruns"))||{}}catch(e){return{}}};
-function report(){tm.running=false;const res=tm.results,good=res.filter(r=>!r.wrong),key=holesKey()+$("t_oct").value+"/"+refA()+"/"+tm.mode,all=history_(),before=all[key];
+function report(){tunerStop();const res=tm.results,good=res.filter(r=>!r.wrong),key=holesKey()+$("t_oct").value+"/"+refA()+"/"+tm.mode,all=history_(),before=all[key];
  const off=median(good.map(r=>r.cents)),out=good.filter(r=>Math.abs(r.cents-off)>15),L=[];
  if(!good.length)L.push(T("No note matched its fingering. Is the right ocarina selected above?"));
  else{L.push(T("{i} of {n} notes spot on.",{i:good.filter(r=>Math.abs(r.cents)<=10).length,n:res.length}));
@@ -81,7 +81,7 @@ function report(){tm.running=false;const res=tm.results,good=res.filter(r=>!r.wr
   const mid=f=>{const a=good.filter(f).map(r=>r.cents);return a.length>1?median(a):null},low=mid(r=>r.m<=64),high=mid(r=>r.m>=72);
   if(tm.mode==="measure"&&low!==null&&high!==null&&low-high>40){L.pop();L.push(T("Low notes {a} cents, high notes {b} cents: blow the low ones more gently and the high ones harder. If it stays like this, it is the ocarina.",{a:signed(low),b:signed(high)}))}
   else if(out.length)L.push(T("These differ from the rest: {x}. Adjust your breath there; if it persists, it may be the ocarina.",{x:out.map(r=>`${nname(r.m)} (${signed(r.cents-off)})`).join(", ")}));
-  all[key]=Object.fromEntries(good.map(r=>[r.m,Math.round(r.cents)]));store.set("tuneruns",JSON.stringify(all))}
+  all[key]={...before,...Object.fromEntries(good.map(r=>[r.m,Math.round(r.cents)]))};store.set("tuneruns",JSON.stringify(all))}
  $("t_live").hidden=true;$("t_report").hidden=false;
  $("t_report").innerHTML=chartSvg(res,before)+L.map(x=>`<p>${esc(x)}</p>`).join("")+(tm.mode==="measure"&&isCal($("t_oct").value)?`<small>${T("Dashes: where your calibration expects the note.")} </small>`:"")+(before?`<small>${T("Small grey circles: your previous run.")}</small>`:"");
  tunerUi()}
@@ -172,7 +172,7 @@ $("t_close").onclick=()=>$("tuner").close();$("tuner").addEventListener("close",
 $("t_start").onclick=()=>tm.running?(tunerStop(),show_(null,null,T("Stopped."))):tunerStart();
 $("t_skip").onclick=()=>tm.mode==="cal"?msSkip():nextNote();$("t_again").onclick=()=>{if(tm.mode==="cal")return msAgain();if(tm.wait)tm.results.pop();newNote()};
 $("t_hear").onclick=()=>{ping(tm.target+ +$("t_oct").value-+$("oct").value);tm.mute=performance.now()+800};  // don't measure meanwhile
-for(const b of $("t_modes").children)b.onclick=()=>{tunerStop();tm={mode:b.dataset.mode,running:false};
+for(const b of $("t_modes").children)b.onclick=()=>{calHalf();tunerStop();tm={mode:b.dataset.mode,running:false};
  for(const x of $("t_modes").children)x.setAttribute("aria-pressed",x===b);$("t_live").hidden=false;$("t_report").hidden=true;
  if(tm.mode==="long"){tm.target=+$("t_long").value;tm.pts=[];longShow(T("Hold this note as long and steady as you can."))}
  else if(tm.mode==="cal"&&eight())msOpen();

@@ -122,7 +122,7 @@ function msResult(){tm.result=true;tm.ask=ms.ask;tm.why="";const rows=ownGrips(m
  $("t_dvals").textContent=T("OcFlow writes its lowest note as C, as for other ocarinas.");
  $("t_dmsg").textContent=[ms.note,open?T("Fingerings with “?” are calculated notes between your basic row. Play them in to make sure."):"",T("Tap a hole to change a fingering."),crowded(ms.meas).length?T("Almost the same note as the one next to it, so left out: hole {n}.",{n:crowded(ms.meas).join(", ")}):"",none?T("Notes without a fingering: {n}.",{n:none}):"",
   ms.ask?T("Nothing is saved yet: “{n}” is still in use. What should happen with the new values?",{n:calActive()?.name||""}):T("Saved in this browser.")].filter(Boolean).join(" ");
- $("t_over").textContent=T("Replace “{n}”",{n:calActive()?.name||""});$("t_more").hidden=!open;$("t_ok").classList.toggle("primary",!open);$("t_more").textContent=T("Play in the calculated ones ({n})",{n:open});
+ $("t_over").textContent=T("Replace “{n}”",{n:calActive()?.name||""});const todo=msTodo().length;$("t_more").hidden=!open&&!todo;$("t_ok").classList.toggle("primary",!open&&!todo);$("t_more").textContent=todo?T("Go on with the basic row ({n} to go)",{n:todo}):T("Play in the calculated ones ({n})",{n:open});
  $("t_own").replaceChildren(...range(60,hi).map(m=>{const r=rows[m],d=document.createElement("div"),c=r?r.c:FULL8;d.className="grip"+(!r?" none":r.sure?"":" unsure");d.dataset.m=m;
   d.innerHTML=`<b>${esc(nname(m))}</b><svg viewBox="0 0 380 330">${ocarina(c+(r&&!r.sure?"?":""))}</svg><small>${esc(!r?T("no fingering"):r.sure?signed(r.off*100)+" "+T("cents"):T("calculated"))}</small>`;
   const row=document.createElement("span"),bt=(icon,title,fn)=>{const b=document.createElement("button");b.title=title;b.setAttribute("aria-label",title);setBtn(b,icon);b.onclick=fn;row.append(b)};
@@ -136,7 +136,8 @@ function msPick(m,c){ms.note="";if(c===undefined)delete ms.pick[m];else{ms.pick[
   const x=ms.meas[c]===undefined?m:ms.meas[c]-tuning(ms.meas);if(Math.abs(x-m)>.6)ms.note=T("With these holes {a} sounds like {b}.",{a:nname(+m),b:nname(Math.round(x))})}if(!ms.ask)msSave(false);msResult()}
 function msStart(plan){msPlan=plan;tunerStart()}
 function msDecide(fresh){msSave(fresh);msResult()}
-$("t_more").onclick=()=>msStart({round:"notes",queue:[],total:Object.values(ownGrips(ms.meas,ms.pick)).filter(r=>!r.sure).length});
+const msTodo=()=>ROW8.filter(c=>ms.meas[c]===undefined);
+$("t_more").onclick=()=>msTodo().length?msStart({round:"row",queue:msTodo().map(c=>({c})),total:msTodo().length}):msStart({round:"notes",queue:[],total:Object.values(ownGrips(ms.meas,ms.pick)).filter(r=>!r.sure).length});
 function msInfo(){calPanel();const cal=tm.mode==="cal",done=isCal(""),over=cal&&!!tm.result,box=$("t_cal");
  box.textContent=T("You do not need to know its notes. Close all holes, then open one after the other. OcFlow calculates the notes between.");
  box.hidden=!cal||over||tm.running;box.classList.remove("warn");

@@ -30,11 +30,11 @@ function transcribe(notes,{tempo,meter,key,quarters,from=0,strict=false}){if(!no
  const count=s=>{let grid=notes[0].on,own=eighth*s,at=[0],err=0;
   for(const n of notes.slice(1)){const k=Math.max(1,Math.round((n.on-grid)/own)),off=n.on-grid-k*own;err+=Math.abs(off)/own;
    grid+=k*own+off*.6;own=Math.max(.85*eighth,Math.min(1.15*eighth,own+off/k*.15));at.push(at.at(-1)+k)}
-  return{at,err:err/notes.length+.3*Math.abs(s-1)}};
- const{at}=range(-12,12).map(x=>count(1+x/100)).reduce((a,b)=>b.err<a.err-1e-9?b:a);
+  return{at,own,err:err/notes.length+.3*Math.abs(s-1)}};
+ const{at,own}=range(-12,12).map(x=>count(1+x/100)).reduce((a,b)=>b.err<a.err-1e-9?b:a);
  notes.forEach((n,i)=>{if(quarters)return items.push({m:n.m,d:2});
   const next=notes[i+1];
-  if(!next)return items.push({m:n.m,d:Math.max(1,Math.round((n.off-n.on)/eighth))});
+  if(!next)return items.push({m:n.m,d:Math.max(1,Math.round((n.off-n.on)/own))});
   const span=at[i+1]-at[i];
   // a clear pause becomes a rest, short gaps between notes are just articulation
   const d=next.on-n.off>=Math.max(.3,1.6*eighth)?Math.max(1,Math.min(span,Math.round((n.off-n.on)/eighth))):span;
