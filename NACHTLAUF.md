@@ -41,6 +41,7 @@ Roles: inventor writes cases, testers run them, lead reproduces, fixes, adds per
 - Text after a tune in a collection ("prose") becomes notes when that tune is edited.
 
 ## Open
+- Last note but one wrong: with a wrong tone equal to the note before it, 10 of 34 songs still wait for the last note (looks the same as a player who pauses before it). Other wrong tones: fixed.
 - Songs with [M:] only inside the notes count as free rhythm; playing in after a meter change uses the first meter.
 - Sixteenths at 140 to 160 BPM with slow frames (50 ms) can stall follow mode.
 - Known limit: very strong waver (dips under 40 %) on long notes counts as a new attack (A7).
