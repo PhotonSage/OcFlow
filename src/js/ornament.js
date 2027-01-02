@@ -64,10 +64,10 @@ const SIGNS={trill:/^(!trillh?!|T)$/,grace:/^\{/,slide:/^!slide!$/,vibrato:/^"\^
 const BEFORE=/\s+|"[^"]*"|![^!]*!|\{[^}]*\}|\(\d(?::\d*)*|\(|[.~HLMOPSTuv]/;
 const abcLetter=step=>{const l="CDEFGAB"[((step%7)+7)%7],o=Math.floor(step/7);return o>0?l.toLowerCase()+"'".repeat(o-1):l+",".repeat(-o)};
 // Puts ornament k (null: none) on note i; the ornaments of the kinds in remove go. Returns the new notation.
-function ornamentAbc(abc,i,k,remove=Object.keys(SIGNS)){const e=ABCJS.parseOnly(abc)[0].lines.flatMap(l=>(l.staff||[]).slice(0,1).flatMap(s=>s.voices[0].filter(e=>e.el_type==="note")))[i];
+function ornamentAbc(abc,i,k,remove=Object.keys(SIGNS)){const e=ABCJS.parseOnly(abc)[0].lines.flatMap(l=>(l.staff||[]).slice(0,1).flatMap(s=>s.voices[0].filter(e=>e.el_type==="note"&&e.rest?.type!=="spacer")))[i];
  const pre=new RegExp(`^(?:${BEFORE.source})*`).exec(abc.slice(e.startChar,e.endChar))[0];
  // the next letter without a sign: the key and the signs in this bar decide, as for any other note
- const sign=!k?"":k==="grace"?`{${abcLetter(e.pitches.at(-1).pitch+1)}}`:SIGN[k];
+ const sign=!k?"":k==="grace"?`{${abcLetter(Math.max(...e.pitches.map(p=>p.pitch))+1)}}`:SIGN[k];
  return abc.slice(0,e.startChar)+(pre.match(new RegExp(BEFORE,"g"))||[]).filter(x=>!remove.some(r=>SIGNS[r].test(x))).join("")+sign+abc.slice(e.startChar+pre.length)}
 // The changed version as a song file. It gets a title of its own, so that the original stays; a version kept before keeps its title.
 const made=s=>/ \((ornamented|plain)( \d+)?\)$/.test(s.title);
@@ -82,7 +82,8 @@ function versionText(song,abc,kind="ornamented",kindDe="verziert"){const lines=s
 let ornOn=false;
 // The version with added ornaments exists only on the sheet until it is kept
 const leaveVersion=()=>!cur.from||confirm(T("Your ornaments are not saved yet (“Keep it” does that). Leave them behind?"));
-addEventListener("beforeunload",e=>{if(cur?.from)e.preventDefault()});
+let leaving=false;   // asked already
+addEventListener("beforeunload",e=>{if(cur?.from&&!leaving)e.preventDefault()});
 function ornBar(){$("ornadd").setAttribute("aria-pressed",ornOn);$("ornbox").hidden=!ornOn&&!cur.from;$("ornhint").hidden=$("orndone").hidden=!ornOn;$("ornkeep").hidden=$("ornback").hidden=!cur.from}
 function ornMode(on){ornOn=on;noteBox(null);ornBar();pad()}
 // Shows the song with this notation. Once it is the same as the original again, it is the original.

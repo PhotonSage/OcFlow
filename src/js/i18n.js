@@ -333,6 +333,9 @@ const DE={
  "low ": "tiefes ",
  "high ": "hohes ",
  "pickup": "Auftakt",
+ "Going back with you.": "Ich gehe mit dir zurück.",
+ "This browser has no room left or does not allow saving. The calibration is not in use.": "Dieser Browser hat keinen Platz mehr oder erlaubt kein Speichern. Die Kalibrierung wird nicht verwendet.",
+ "More than once with the same title and composer, only one of them is shown: {t}.": "Mehrfach mit gleichem Titel und Komponisten, nur eins davon wird gezeigt: {t}.",
  "Selection: {n} notes": "Auswahl: {n} Noten",
  "Click sets the cursor, drag selects notes, double-click selects a bar.": "Klick setzt den Cursor, Ziehen wählt Noten, Doppelklick einen Takt.",
  "⚠ 1 note (purple) is outside your range.": "⚠ 1 Note (lila) liegt außerhalb deines Tonbereichs.",
@@ -433,4 +436,4 @@ function translatePage(){document.documentElement.lang=LANG;if(LANG!=="de")retur
  for(const el of document.querySelectorAll("[title],[placeholder],[aria-label]"))for(const a of["title","placeholder","aria-label"])
   if(el.hasAttribute(a)&&Object.hasOwn(DE,el.getAttribute(a)))el.setAttribute(a,DE[el.getAttribute(a)])}
 translatePage();
-document.getElementById("lang").onclick=()=>{try{localStorage.setItem("lang",LANG==="de"?"en":"de")}catch(e){}location.reload()};
+document.getElementById("lang").onclick=()=>{if(!leaveVersion())return;leaving=true;try{localStorage.setItem("lang",LANG==="de"?"en":"de")}catch(e){}location.reload()};

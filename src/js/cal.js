@@ -4,7 +4,7 @@ const CAL_STEPS=[60,67,72];
 // k: number of holes as in the menu. The 8-hole ocarina has its own pitch instead of a fixed "oct" (see measure.js)
 const calKey=(oct,k=kind())=>k==="8"?"cal-8h":"cal-"+(k==="6"?"6h-":"")+oct;
 const kindOf=e=>e.holes===8?"8":e.six?"6":"12";
-const calLoad=oct=>{try{return JSON.parse(store.get(calKey(oct)))||{}}catch(e){return{}}};
+const calLoad=oct=>{try{return Object.fromEntries(Object.entries(JSON.parse(store.get(calKey(oct)))||{}).filter(([m,v])=>+m>0&&typeof v==="number"&&Math.abs(v)<=40))}catch(e){return{}}};
 // Offset for fingered note m: linear between measured notes, constant outside
 function calOffset(cal,m){const k=Object.keys(cal).map(Number).sort((a,b)=>a-b);if(!k.length)return 0;
  if(m<=k[0])return cal[k[0]];if(m>=k.at(-1))return cal[k.at(-1)];
@@ -19,7 +19,7 @@ const calValues=cal=>Object.entries(cal).map(([m,v])=>`${nname(+m)} ${signed(v*1
 function calText(){const oct=$("t_oct").value;return isCal(oct)?T("Active calibration: {n}",{n:calName(oct)})+" · "+calValues(calLoad(oct)):T("Not calibrated yet.")}
 /* Saved calibrations: a list of {id,name,oct,six,cal,ok,at}, for 8 holes also {holes:8,meas,pick}. Each instrument setting uses one of them (calKey+"-id");
    its values are copied to calKey, where the microphone features read them. */
-const calList=()=>{try{const a=JSON.parse(store.get("cals"));return Array.isArray(a)?a.filter(calValid):[]}catch(e){return[]}};
+const calList=()=>{const raw=store.get("cals");try{const a=JSON.parse(raw);return Array.isArray(a)?a.filter(calValid):[]}catch(e){if(!store.get("cals-damaged"))store.set("cals-damaged",raw);return[]}};
 const calStore=list=>{const ok=store.set("cals",JSON.stringify(list));if(!ok)alert(T("Your browser does not allow saving. Please save the calibration as a file."));return ok};
 // Files are untrusted: only known instruments and plausible numbers
 function calValid(e){if(e?.holes===8)return ownValid(e);const ok=v=>typeof v==="number"&&Math.abs(v)<=14;
@@ -83,7 +83,7 @@ function calShow(msg,cls="",hz=null){const target=CAL_STEPS[tm.i];show_(target,n
 // The values are collected in tm.cal and saved at the end. A calibration that is in use is only replaced if the player says so.
 function calBegin(){if(eight())return msBegin();const oct=$("t_oct").value;$("t_live").hidden=false;Object.assign(tm,{i:0,values:[],held:0,quiet:0,wait:false,cal:{},saved:false,ok:false,was:null,tries:1,why:"",result:false,ask:isCal(oct)&&!calFresh});
  calShow(T("Play low C gently, as in a song, and hold it steady."));calInfo()}
-function calWrite(){tm.saved=true;const oct=$("t_oct").value;store.set(calKey(oct),JSON.stringify(tm.cal));store.set(calKey(oct)+"-ok",tm.ok?"1":"");calKeep(oct)}
+function calWrite(){tm.saved=true;const oct=$("t_oct").value;const ok=store.set(calKey(oct),JSON.stringify(tm.cal));store.set(calKey(oct)+"-ok",tm.ok?"1":"");if(ok)calKeep(oct);return ok}
 function calStep(f,dt){if(eight())return msStep(f,dt);const target=CAL_STEPS[tm.i];
  if(tm.wait){tm.quiet=f?0:tm.quiet+dt;if(tm.quiet<.35)return;      // stop blowing first
   const next=CAL_STEPS.findIndex(m=>tm.cal[m]===undefined);if(next<0)return calEnd();tm.i=next;
@@ -114,12 +114,13 @@ function calStep(f,dt){if(eight())return msStep(f,dt);const target=CAL_STEPS[tm.
  calInfo();calShow(again?T("Stop blowing. Then {x} again.",{x:nname(again)}):T("Got it. Stop blowing."),again?"bad":"ok",f)}
 // Measuring is over: show the result and say, or ask, what happens to it
 function calEnd(){if(eight())return msEnd();tunerStop();if(tm.cal?.[60]===undefined){tm.why="";calInfo();return show_(null,null,T("Stopped. Nothing was changed."))}
- const oct=$("t_oct").value;if(!tm.ask)calWrite();const old=tm.ask?calLoad(oct):{},semi=Math.round(median(Object.values(tm.cal)));tm.why="";tm.result=true;$("t_live").hidden=true;
+ const oct=$("t_oct").value,lost=!tm.ask&&!calWrite();const old=tm.ask?calLoad(oct):{},semi=Math.round(median(Object.values(tm.cal)));tm.why="";tm.result=true;$("t_live").hidden=true;
  $("t_dhead").textContent=tm.ask?T("New calibration measured"):T("Calibration saved");
  $("t_dvals").textContent=Object.entries(tm.cal).map(([m,v])=>`${nname(+m)} ${signed(v*100)}`+(old[m]===undefined?"":` (${T("before")} ${signed(old[m]*100)})`)).join(" · ")+" "+T("cents")+(semi?". "+T("Your ocarina sounds {d} than selected (semitones: {n}). This is compensated.",{n:Math.abs(semi),d:semi>0?T("higher"):T("lower")}):"");
  const name=calActive(oct)?.name||octName(oct);
  $("t_dmsg").textContent=tm.ask?T("Nothing is saved yet: “{n}” is still in use. What should happen with the new values?",{n:name}):T("Saved in this browser as “{n}” and in use from now on.",{n:name});
- $("t_over").textContent=T("Replace “{n}”",{n:name});for(const id of["t_over","t_asnew","t_drop"])$(id).hidden=!tm.ask;calInfo()}
+ $("t_over").textContent=T("Replace “{n}”",{n:name});for(const id of["t_over","t_asnew","t_drop"])$(id).hidden=!tm.ask;
+ if(lost){$("t_dhead").textContent=T("Not saved.");$("t_dmsg").textContent=T("This browser has no room left or does not allow saving. The calibration is not in use.")}calInfo()}
 function calDecide(fresh){const oct=$("t_oct").value,was=calActive(oct)?.name||octName(oct);calFresh=fresh;tm.ask=false;calWrite();const name=calActive(oct).name;
  $("t_dhead").textContent=T("Calibration saved");$("t_dmsg").textContent=fresh?T("Saved as a new calibration “{n}”, in use from now on. “{o}” is still in the list under Instrument.",{n:name,o:was}):T("“{n}” now has the new values and is in use.",{n:name});
  for(const id of["t_over","t_asnew","t_drop"])$(id).hidden=true;calInfo()}
@@ -129,7 +130,7 @@ $("t_drop").onclick=()=>{if(eight())return msOpen();tm.ask=false;tm.saved=true;$
 // “End” while calibrating leads to the result as well
 const stopOrStart=$("t_start").onclick;$("t_start").onclick=()=>{msPlan=null;return tm.running&&tm.mode==="cal"?calEnd():stopOrStart()};
 // One instrument everywhere: choosing it here also applies to the sheet and follow mode
-$("t_oct").addEventListener("change",()=>{$("oct").value=$("t_oct").value;$("oct").dispatchEvent(new Event("change"));if(tm.mode!=="cal")calInfo();else if(tm.running)calBegin();else document.querySelector("[data-mode=cal]").click()});
+$("t_oct").addEventListener("change",()=>{$("oct").value=$("t_oct").value;$("oct").dispatchEvent(new Event("change"));if(tm.mode!=="cal"){calInfo();if(tm.running)begin()}else if(tm.running)calBegin();else document.querySelector("[data-mode=cal]").click()});
 function calDelete(oct){const id=store.get(calKey(oct)+"-id");if(id)calStore(calList().filter(e=>e.id!==id));calUse(oct,null)}
 $("oct").addEventListener("change",()=>calPanel());
 $("c_sel").onchange=()=>{const oct=$("oct").value;calUse(oct,calFor(oct).find(e=>e.id===$("c_sel").value)||null);if(wm)waitStop();calChanged()};

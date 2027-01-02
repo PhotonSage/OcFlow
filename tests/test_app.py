@@ -660,6 +660,56 @@ with sync_playwright() as p:
     check("calibration: if C and G do not fit, only C is asked again, then G", r[2:] == [0, True, 2, True, 0.9, True, 0.1, False, 1, False, 0, True, 2])
     cu.close()
 
+    # --- metronome, bar numbers, loop, files in old encodings, records per instrument, playing in ---
+    n2 = browser.new_page(); n2.on("pageerror", lambda e: errors.append(str(e))); n2.goto(URL); n2.wait_for_function("flat.length>0")
+    n2.evaluate("""window.S=(body,meter='4/4',bpm=90,loop=false)=>{if(wm)waitStop();stop();addSongs(`X:1\\nT:Case\\nM:${meter}\\nL:1/4\\nQ:1/4=${bpm}\\nK:C\\n${body}\\n`);loadSong(SONGS.findIndex(s=>s.title==='Case'));sel=null;pos=0;
+        $('oct').value='12';store.set(calKey('12'),'{"60":0,"67":0,"72":0}');$('loop').checked=loop};
+        window.follow=()=>{wm={close(){}};$('waitbar').hidden=false;waitBegin()};window.hold=(m,s)=>{for(let t=0;t<s&&wm;t+=.034)waitStep(m?440*2**((m-57)/12):null,m?.2:0,.034,m?.2:0)};window.pipe=(m,s)=>{hold(m,s-.06);hold(null,.06)};
+        window.clicks=()=>{const out=[],was=tone,b=breath;tone=(f,t)=>out.push([+t.toFixed(3),f===1800]);breath=()=>{};events=[];due=[];audio();$('metro').checked=true;const end=schedule(100,0,true);makeDue(Infinity);tone=was;breath=b;$('metro').checked=false;events=[];out.sort((a,b)=>a[0]-b[0]);
+         return{even:out.slice(1).every((x,i)=>Math.abs(x[0]-out[i][0]-(out[1][0]-out[0][0]))<.002),accents:out.filter(x=>x[1]).map(x=>x[0])}};0""")
+    r = n2.evaluate("""()=>{const o={};for(const[m,body]of[['3/8','G/ | B3/2 | c d/ | G |]'],['7/8','C2 D3/2 | E2 F3/2 |]'],['9/8','C3/2 D3 | E3/2 F3 |]'],['4/4','C D E | F G A B | c |]'],['6/8','C3/2 D3/2 | E3 |]']]){S(body,m,60);const c=clicks(),bar=cur.meter;o[m]=c.even&&c.accents.length>2&&c.accents.slice(1).every((t,i)=>Math.abs(t-c.accents[i]-bar)<.002)}return o}""")
+    check("metronome: even clicks, the accent on every bar line, in 3/8, 7/8, 9/8 and with a long pickup", all(r.values()))
+    r = n2.evaluate("""()=>{const o=[];for(const b of['G | C D E F | G A B |]','C D E F | G4 |]','G | C D E F | G A B :| c | c B A G | C3 |]']){S(b);o.push(bars.map((_,i)=>nr(i)).join())}return o}""")
+    check("bars: a pickup is not counted, a bar split by a repeat sign counts once", r == ["pickup,1,2", "1,2", "pickup,1,2,2,3,4"])
+    r = n2.evaluate("""async()=>{S('C D E F |]','4/4',240,true);let n=0;const was=breath;breath=(...a)=>{n++;was(...a)};start(false);await new Promise(r=>setTimeout(r,300));$('loop').checked=false;await new Promise(r=>setTimeout(r,2200));breath=was;return[n,playing]}""")
+    check("loop switched off during the last round: no further round", r == [4, False])
+    r = n2.evaluate("""()=>{const o=[];S('C D E F | G G |]','4/4',90,true);follow();hold(null,.2);for(const m of[60,62,64,65])pipe(m,.5);hold(67,1.1);for(const m of[60,62,64]){pipe(m,.5);o.push(pos)}waitStop();
+        S('!trill!D2 E2 | G4 |]','4/4',60);follow();hold(null,.3);for(let i=0;i<20;i++){hold(62,.12);hold(64,.12)}o.push(pos);hold(62,.3);hold(64,.6);o.push(pos);waitStop();return o}""")
+    check("follow mode: a missed repeated last note does not stop the next round; a trill may last as long as you like", r == [1, 2, 3, 1, 2])
+    r = n2.evaluate("""()=>{const o=[];S('C D E F | G A B c |]');store.set(calKey('12','6'),'{}');follow();$('holes').value='6';$('holes').dispatchEvent(new Event('change'));o.push(!!wm,!$('w_ask').hidden);waitStop();$('holes').value='12';$('holes').dispatchEvent(new Event('change'));
+        store.set('long-12-67','8.7');tm.target=67;$('t_oct').value='12';o.push(longBest());$('holes').value='6';o.push(longBest());$('holes').value='12';return o}""")
+    check("another number of holes: follow mode asks for the calibration, records stay apart", r == [False, True, 8.7, 0])
+    r = n2.evaluate("""()=>{const enc=s=>Uint8Array.from(s,c=>c.charCodeAt(0)).buffer,o=[songText(enc('T:F\xfcr')),songText(new TextEncoder().encode('T:Für').buffer)];
+        addSongs('X:1\\nT:Twin\\nK:C\\nC2|]\\n\\nX:2\\nT:Twin\\nK:C\\nD2|]\\n');addSongs('T:NoX\\nK:C\\nE2|]\\n');o.push(SONGS.filter(s=>/^(Twin|NoX)/.test(s.title)).map(s=>s.title).join());
+        let b;const d=download;download=(n,x)=>b=x;$('backup').onclick();download=d;o.push(splitTunes(b).length===SONGS.length);return o}""")
+    check("song files: old encodings are read, versions with one title are kept, the backup holds every song", r == ["T:Für", "T:Für", "Twin,Twin (2),NoX", True])
+    r = n2.evaluate("""()=>{const play=(f,d)=>{let t=0;return d.map((x,i)=>{const n={m:60+i%5,on:t,off:t+x*f*.9};t+=x*f;return n})},d=[2,1,1,3,1,2,2,4,1,1,2].concat([2,1,1,3,1,2,2,4,1,1,2]),len=s=>readBars('X:1\\nL:1/8\\nK:C\\n'+s).bars.flat();
+        unit='1/8';const o=[1,1.06,.94].map(f=>{const r=len(transcribe(play(.5*f,d.map(x=>x*2)),{tempo:60,meter:4,key:'C'})),out=[];for(let i=0;i<r.length;i++){if(r[i].midi===null)continue;let x=r[i].d;while(r[i].tie)x+=r[++i].d;out.push(x*2)}return out.slice(0,-1).join()===d.map(x=>x*2).slice(0,-1).join()});
+        rec={notes:play(2/3,[1,1,1]),base:'C2 D2 E2 F2 | G2 A2'};openEditor(null);const x=recText();rec.base='C2 D2 E2 F2';const y=recText();rec=null;$('editor').close();return[...o,x,y]}""")
+    check("playing in: note lengths follow the player's tempo, an open bar is continued", r[:3] == [True] * 3 and "G2 A2 C2 ^C2 |" in r[3] and "F2 |\n" in r[4])
+    r = n2.evaluate("""()=>{const o=[];S('C D E F | G2 A2 | c d e c | G4 |]');follow();hold(null,.2);for(const m of[60,62,64,65,67])pipe(m,.5);hold(null,2);for(const m of[60,62,64,65])pipe(m,.5);o.push(pos);
+        for(const m of[67,69])pipe(m,1);o.push(pos);hold(72,.2);$('w_back').onclick();hold(72,.4);o.push(pos,wm.missed);waitStop();
+        S('C D E F | C D E F | G A B c |]');follow();hold(null,.2);for(const m of[60,62,64,65])pipe(m,.5);hold(null,2);for(const m of[60,62,64,65])pipe(m,.5);o.push(pos);hold(67,.3);waitStop();
+        S('C D E F | C4 |]');follow();hold(null,.2);pipe(60,.5);hold(62,.3);setCursor(1);waitMoved(true);hold(62,.5);o.push(pos);hold(null,.06);hold(62,.3);o.push(pos);waitStop();return o}""")
+    check("follow mode: goes back with the player after a pause, not when a part is repeated; a tone still sounding does not count after a jump", r == [4, 6, 0, False, 8, 1, 2])
+    r = n2.evaluate("""()=>{const o=[];S('[GEC]2 [CEG]2 | {d}[AFD]4 |]');o.push(flat.map(n=>n.midi).join(),new Set(flat.slice(0,2).map(n=>n.step)).size);
+        o.push(ornamentAbc('X:1\\nL:1/4\\nK:C\\nC y D E|\\n',2,'trill').split('\\n')[3]);
+        S('C D E F|A4|A4|A4|\\nx4|x4|x4|x4|\\nG A B c|]');o.push(new Set(flat.map(n=>lineOf(n.el))).size);
+        o.push(parseSong('X:1\\nT:L\\nQ:"Largo"\\nK:C\\nC|').q);return o}""")
+    check("chords: the top note counts in any order; spacers, lines of invisible rests and a tempo in words are kept apart", r == ["67,67,69", 1, 'C y D !trill!E|', 3, 'Q:"Largo"'])
+    r = n2.evaluate("""()=>{const o=[],say=confirm;let asked=0;confirm=()=>{asked++;return false};S('C D E F |]');ornShow(ornamentAbc(cur.abc,1,'trill'));openEditor(null);$('f_title').value='Other';$('f_body').value='C4 |]';$('esave').onclick();o.push(asked,!!cur.from,$('editor').open);$('editor').close();
+        confirm=()=>true;loadSong(SONGS.findIndex(s=>s.title==='Case'));$('bpm').value=80;keepTempo();openEditor(cur);$('f_tempo').value=60;$('esave').onclick();confirm=say;o.push(cur.tempo,+$('bpm').value);return o}""")
+    check("editor: unsaved ornaments are asked about; a tempo typed in the editor counts", r == [1, True, True, 60, 60])
+    r = n2.evaluate("""()=>{const raw=store.get('userSongs'),n=userTexts().length,o=[];store.set('userSongs',raw.slice(0,-5));o.push(userTexts().length===n-1,store.get('userSongs-damaged')===raw.slice(0,-5));store.set('userSongs',raw);
+        const old=BUILTIN[0].replace(/^(X:.*)$/m,'$1\\n%%oca:tip old');let b;const d=download;download=(n,x)=>b=x;$('backup').onclick();download=d;const before=userTexts().length;
+        const k=SONGS.filter(s=>s.user).length;addSongs(b.replaceAll('%%oca:builtin 1\\n','%%oca:builtin 1\\n%%oca:tip old\\n'));o.push(SONGS.filter(s=>s.user).length===k,!SONGS.some(s=>s.text.includes('oca:builtin')||s.tips.includes('old')));return o}""")
+    check("damaged storage gives back the whole songs; an older backup does not bring back older versions of the app's own songs", r == [True] * 4)
+    n2.evaluate("$('pick').click()"); n2.focus("#songs .song:nth-child(3) .fav"); n2.keyboard.press("Space")
+    check("library: the keyboard stays on the heart that was switched", n2.evaluate("document.activeElement===document.querySelectorAll('#songs .fav')[2]"))
+    r = n2.evaluate("""()=>{$('lib').close();$('under').checked=false;S('C D E F | '.repeat(24)+'|]');return document.querySelectorAll('#score .abcjs-staff-wrapper').length}""")
+    check("a melody written on one line is broken into several", r > 3)
+    n2.close()
+
     # --- calibrations: one instrument everywhere, saved list, file ---
     cl = browser.new_page()
     cl.on("pageerror", lambda e: errors.append(str(e)))

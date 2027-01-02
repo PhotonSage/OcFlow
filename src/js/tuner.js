@@ -69,8 +69,10 @@ function chartSvg(res,before){const cal=tm.mode==="measure"&&isCal($("t_oct").va
    (cal?`<line x1="${x-11}" x2="${x+11}" y1="${y(r.exp)}" y2="${y(r.exp)}" class="cal"/>`:"")+
    (old!==undefined?`<circle cx="${x}" cy="${y(old)}" r="5" class="old"/>`:"")+
    (r.wrong?`<text x="${x}" y="84" class="x">✕</text>`:`<line x1="${x}" x2="${x}" y1="${y(r.cents-r.spread)}" y2="${y(r.cents+r.spread)}" class="spread"/><circle cx="${x}" cy="${y(r.cents)}" r="7" class="${advice(r.cents)[0]}"/>`)}).join("")+`</svg>`}
+// Records belong to one instrument: a 6-hole ocarina of the same pitch has its own
+const holesKey=()=>kind()==="12"?"":kind()+"h-";
 const history_=()=>{try{return JSON.parse(store.get("tuneruns"))||{}}catch(e){return{}}};
-function report(){tm.running=false;const res=tm.results,good=res.filter(r=>!r.wrong),key=$("t_oct").value+"/"+refA()+"/"+tm.mode,all=history_(),before=all[key];
+function report(){tm.running=false;const res=tm.results,good=res.filter(r=>!r.wrong),key=holesKey()+$("t_oct").value+"/"+refA()+"/"+tm.mode,all=history_(),before=all[key];
  const off=median(good.map(r=>r.cents)),out=good.filter(r=>Math.abs(r.cents-off)>15),L=[];
  if(!good.length)L.push(T("No note matched its fingering. Is the right ocarina selected above?"));
  else{L.push(T("{i} of {n} notes spot on.",{i:good.filter(r=>Math.abs(r.cents)<=10).length,n:res.length}));
@@ -108,7 +110,7 @@ function longOptions(){const box=$("t_long"),v=box.value;for(const o of [...box.
 longOptions();
 $("t_long").value=67;
 const secs=s=>s.toFixed(1).replace(".",LANG==="de"?",":".");
-const longBest=()=>+store.get("long-"+$("t_oct").value+"-"+tm.target)||0;
+const longKey=()=>"long-"+holesKey()+$("t_oct").value+"-"+tm.target,longBest=()=>+store.get(longKey())||0;
 function longChart(pts){const w=Math.max(LONG_GOAL,pts.length?pts.at(-1)[0]:0),x=t=>30+t/w*322,y=c=>66-Math.max(-50,Math.min(50,c))*1.15;
  return `<svg viewBox="0 0 360 132" class="tchart long"><rect x="30" y="${y(10)}" width="322" height="${y(-10)-y(10)}" class="zone"/>`+
   [-50,0,50].map(v=>`<line x1="30" x2="352" y1="${y(v)}" y2="${y(v)}"/><text x="24" y="${y(v)+4}" class="ax">${v>0?"+":""}${v}</text>`).join("")+
@@ -121,7 +123,7 @@ function longFinish(){tm.done=true;const c=tm.pts.map(p=>p[1]),mid=median(c),wob
  const [cls,text]=wobble>10?["mid",T("Wobbly: blow from your belly, evenly, as if blowing bubbles.")]:
   drift<-12?["mid",T("Sagged at the end: pace your air and support it to the last moment.")]:drift>12?["mid",T("Rose towards the end: don't increase the pressure.")]:
   mid>10?["mid",T("Steady but sharp: a little less air.")]:mid<-10?["mid",T("Steady but flat: a little more air.")]:["ok",T("Steady and in tune. Just like that!")];
- if(cls==="ok"&&dur>longBest())store.set("long-"+$("t_oct").value+"-"+tm.target,dur.toFixed(1));
+ if(cls==="ok"&&dur>longBest())store.set(longKey(),dur.toFixed(1));
  longShow(`${secs(dur)} s · ${text}`,cls,mid)}
 function longStep(f,dt){const raw=f?(fingered(f)-tm.target)*100:null,on=raw!==null&&Math.abs(raw)<=80;
  if(tm.done){if(!on){tm.quiet+=dt;return}if(tm.quiet<.3)return;tm.done=false;tm.pts=[];tm.held=0}   // new attempt after stopping

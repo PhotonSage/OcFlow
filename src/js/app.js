@@ -1,7 +1,10 @@
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch(e){return false}}};
 const songKey=s=>(s.title+"|"+s.composer).toLowerCase();
 let SONGS=[],songIndex=0,cur,order=[];
-const userTexts=()=>{try{const a=JSON.parse(store.get("userSongs"));return Array.isArray(a)?a.filter(t=>typeof t==="string"):[]}catch(e){return[]}};
+const userTexts=()=>{const raw=store.get("userSongs");try{const a=JSON.parse(raw);return Array.isArray(a)?a.filter(t=>typeof t==="string"):[]}catch(e){
+ // damaged: keep a copy, and go on with every song that is still whole
+ if(!store.get("userSongs-damaged"))store.set("userSongs-damaged",raw);
+ return(raw.match(/"(?:[^"\\]|\\.)*"/g)||[]).flatMap(t=>{try{return[JSON.parse(t)]}catch(e){return[]}})}};
 function loadLibrary(){const map=new Map();
  const add=(text,user,file)=>{for(const t of splitTunes(text))try{const s=parseSong(t);s.user=user;s.file=file;map.set(songKey(s),s)}catch(e){console.warn(e)}};
  BUILTIN.forEach(t=>add(t,false));userTexts().forEach(t=>add(t,true));folder.files.forEach((t,name)=>add(t,false,name));SONGS=[...map.values()]}
@@ -36,11 +39,14 @@ function lineEnds(abc,avail,least){const lines=ABCJS.parseOnly(abc)[0].lines,seg
 function drawnNotes(tune){const all=[];
  for(const l of tune.lines)for(const s of(l.staff||[]).slice(0,1)){const row=s.voices[0].filter(e=>e.el_type==="note"&&e.rest?.type!=="spacer");
   for(const e of row)e.g=e.abselem?.elemset?.[0]||null;
-  const near=row.find(e=>e.g)?.g||all.findLast(e=>e.g)?.g;
-  for(const e of row)if(!e.g&&near){const b=staffBox(near);e.g=svgEl("g",{class:"abcjs-rest"});e.g.appendChild(svgEl("rect",{x:e.abselem?.x||b.x,y:b.y+b.height/2,width:8,height:1,fill:"none"}));near.parentNode.appendChild(e.g)}
+  // the group of this line: from a note, or else (nothing but invisible rests) from its clef or bar lines
+  const near=row.find(e=>e.g)?.g||s.voices[0].map(e=>e.abselem?.elemset?.[0]).find(Boolean)||s.clef?.abselem?.elemset?.[0]||all.findLast(e=>e.g)?.g;
+  for(const e of row)if(!e.g&&near){const b=staffBox(near);e.g=svgEl("g",{class:"abcjs-rest"});e.g.appendChild(svgEl("rect",{x:e.abselem?.x||b.x,y:b.y+b.height/2,width:8,height:1,fill:"none",stroke:"none"}));near.parentNode.appendChild(e.g)}
   all.push(...row)}
  // a line of nothing but invisible rests at the start borrows the place of the next note
  all.forEach((e,i)=>e.g||=all.slice(i).find(x=>x.g)?.g);return all}
+// A melody written on one endless line (pasted, or played in) has to be broken
+const longLine=abc=>/^(?![A-Za-z]:|%).*$/gm[Symbol.match](abc).some(l=>(l.replace(/"[^"]*"|![^!]*!|\[[A-Za-z]:[^\]]*\]|\{[^}]*\}/g,"").match(/[A-Ga-gz]/g)||[]).length>60);
 function build(sep=105){const small=$("score").clientWidth<620,big=$("under").checked||small;
  // Without fingerings under the notes, phones only need tight staff spacing
  const tight=small&&!$("under").checked;if(tight)sep=48;
@@ -50,9 +56,9 @@ function build(sep=105){const small=$("score").clientWidth<620,big=$("under").ch
   // "~" is a space that belongs to the word: without it, words on a crowded line touch each other
   .replace(/^w:(.*)$/gm,(_,l)=>"w:"+l.replace(/([^\s~*_|-])(?=\s|$)/g,"$1~"));
  const wide=small?Math.max(300,$("score").clientWidth-20):900,ends=$("under").checked&&!small&&gripSize()<=1?lineEnds(shownAbc,wide-85,46*gripSize()):null;
- const vo=ABCJS.renderAbc("score",big?shownAbc.replace("\nM:",`\n%%staffsep ${sep}${ends?"\n%%stretchlast 1":""}\nM:`):shownAbc,{...(ends?{lineBreaks:[ends]}:tight?{wrap:{minSpacing:1.2,maxSpacing:2.7,preferredMeasuresPerLine:4}}:big?{wrap:{minSpacing:1.8*($("under").checked?gripSize():1),maxSpacing:2.8*($("under").checked?gripSize():1),preferredMeasuresPerLine:$("under").checked&&gripSize()<1?3:2}}:{}),add_classes:true,responsive:"resize",staffwidth:tight?Math.round(Math.max(300,$("score").clientWidth-20)*1.4):wide,selectTypes:false,visualTranspose:trans})[0];
+ const vo=ABCJS.renderAbc("score",big?shownAbc.replace("\nM:",`\n%%staffsep ${sep}${ends?"\n%%stretchlast 1":""}\nM:`):shownAbc,{...(ends?{lineBreaks:[ends]}:tight||!big&&longLine(shownAbc)?{wrap:{minSpacing:1.2,maxSpacing:2.7,preferredMeasuresPerLine:4}}:big?{wrap:{minSpacing:1.8*($("under").checked?gripSize():1),maxSpacing:2.8*($("under").checked?gripSize():1),preferredMeasuresPerLine:$("under").checked&&gripSize()<1?3:2}}:{}),add_classes:true,responsive:"resize",staffwidth:tight?Math.round(Math.max(300,$("score").clientWidth-20)*1.4):wide,selectTypes:false,visualTranspose:trans})[0];
  const drawn=drawnNotes(vo);els=drawn.map(e=>e.g);bars=readBars(cur.abc).bars;
- bars.flat().forEach((n,i)=>{n.el=els[i];n.step=drawn[i]&&drawn[i].pitches?drawn[i].pitches[0].pitch:null});}
+ bars.flat().forEach((n,i)=>{n.el=els[i];n.step=drawn[i]&&drawn[i].pitches?Math.max(...drawn[i].pitches.map(p=>p.pitch)):null});}
 let sel=null,ctx,master,timer,raf,events=[],playing=false,endT=0;
 const $=id=>document.getElementById(id);
 // One output gain for everything the app plays (song, metronome, single notes, editor)
@@ -64,9 +70,9 @@ const audioMode=type=>{if(navigator.audioSession)navigator.audioSession.type=typ
 // Call from a tap or click: creates the audio context and wakes it up (iOS also has "interrupted")
 function audio(){audioMode(mics?"play-and-record":"playback");ctx=ctx||new(window.AudioContext||window.webkitAudioContext)();if(ctx.state!=="running")ctx.resume()}
 function output(){if(!outGain){outGain=ctx.createGain();outGain.gain.value=volume();outGain.connect(ctx.destination)}return outGain}
-const nr=i=>barLen(bars[i])<cur.meter-.01?T("pickup"):i+cur.firstBar;
+const nr=i=>!i&&bars.length>1&&barLen(bars[0])<cur.meter-.01?T("pickup"):barNumbers(bars,cur.meter,cur.firstBar)[i];
 let flat=[],pos=0;
-const barLen=b=>b.reduce((s,n)=>s+n.d,0);
+const barLen=barSum;
 const seq=()=>sel?range(sel[0],sel[1]):order.flatMap(b=>{const s=flat.indexOf(bars[b][0]);return range(s,s+bars[b].length-1)});
 const curNote=()=>seq()[pos]??0;
 const barNo=i=>nr(flat[i].bar);
@@ -74,7 +80,8 @@ const barNo=i=>nr(flat[i].bar);
 function info(){document.querySelector(".bar").classList.toggle("empty",!sel);
  $("info").textContent=sel?`${T("Selection: {n} notes",{n:sel[1]-sel[0]+1})} (${T("bar ")}${barNo(sel[0])}${flat[sel[1]].bar>flat[sel[0]].bar?T("–")+barNo(sel[1]):""})`:""}
 // Click area per note: reaches halfway to the neighbouring note
-const head=el=>el.querySelector(".abcjs-notehead")||el;
+// The note head; in a chord the top one, which is the one that is played
+const head=el=>{const h=[...el.querySelectorAll(".abcjs-notehead")];return h.length>1?h.map(x=>[x.getBBox().y,x]).reduce((a,b)=>b[0]<a[0]?b:a)[1]:h[0]||el};
 const staffBox=el=>(el.closest(".abcjs-staff-wrapper")||el.parentNode).getBBox();
 const svgEl=(tag,attr)=>{const e=document.createElementNS("http://www.w3.org/2000/svg",tag);for(const[a,v]of Object.entries(attr))e.setAttribute(a,v);return e};
 function hits(){flat=bars.flatMap((b,bi)=>b.map(n=>(n.bar=bi,n)));drawOrnaments();
@@ -238,23 +245,29 @@ const leadsOn=(list,j)=>!!(list[j].slur&&list[j+1]&&list[j+1].midi!==null);
 // Fermata: how many extra beats to hold
 const holdOf=n=>n.fermata?n.d*.75:0;
 const swing=p=>{const beat=60/+$("bpm").value;if(!cur.swing)return p*beat;const w=Math.floor(p),f=p-w;return(w+(f<=.5?f*4/3:2/3+(f-.5)*2/3))*beat};
+// Does a short bar lead into the next one? The pickup of the piece or of a part does, the last bar of a part does not
+const leadsIn=(k,len)=>len<cur.meter-.01&&(k===0?bars.length>1:splitBar(bars,k,cur.meter)||len<=cur.meter/2&&!bars[k].endRepeat&&!!bars[k+1]&&!bars[k+1].startRepeat);
 // Beat of a note within its bar (a pickup counts from the end)
-const offset=i=>{const n=flat[i],b=bars[n.bar];const len=barLen(b);return (len<=cur.meter/2?cur.meter-len:0)+b.slice(0,b.indexOf(n)).reduce((s,x)=>s+x.d,0)};
+const offset=i=>{const n=flat[i],b=bars[n.bar];const len=barLen(b);return (leadsIn(n.bar,len)?cur.meter-len:0)+b.slice(0,b.indexOf(n)).reduce((s,x)=>s+x.d,0)};
 /* Every sound that exists costs computing power, also one that is not due yet: a long piece would keep a phone busy
    with hundreds of them. So they are made shortly before; all at once only when the page goes to the background,
    where timers may stop. */
+// What the metronome clicks, in quarter notes: three eighths in 6/8, 9/8 and 12/8, single eighths in 3/8, 5/8 and 7/8
+const clickUnit=()=>{const m=/^(\d+)\/(\d+)/.exec(cur.sig||"");if(!m||m[2]<8)return 1;const u=4/m[2];return m[1]%3===0&&m[1]>3?3*u:cur.meter%1?u:1};
 let due=[];const SOON=12;
 function makeDue(until=ctx.currentTime+SOON){if(!due.length)return;const now=due.filter(x=>x[0]<until);if(!now.length)return;due=due.filter(x=>x[0]>=until);for(const x of now)x[1]()}
-document.addEventListener("visibilitychange",()=>{if(document.hidden&&playing)makeDue(Infinity)});
+document.addEventListener("visibilitychange",()=>{if(document.hidden&&playing){makeDue(Infinity);nextRound()}});
+// With Loop: plan the next round, as late as possible so that Loop can still be switched off. Timers are slow in the background
+function nextRound(){if($("loop").checked&&ctx.currentTime>endT-(document.hidden?1.5:.3))endT=schedule(endT,0,false)}
 function schedule(t0,from,countIn){
  const click=(...a)=>due.push([a[1],()=>tone(...a)]);
  const beat=60/+$("bpm").value,metro=$("metro").checked,mult=2**((+$("oct").value-12+trans)/12);
  const list=seq().slice(from),off=offset(list[0]);let p=countIn?cur.meter+off:off%1;const origin=t0-swing(p);
- const six=cur.sig=="6/8",unit=six?1.5:1;
- if(countIn)for(let i=0;i*unit<p;i++)click(i%(six?2:cur.meter)?1200:1800,origin+i*unit*beat,.04,.25);
+ const unit=clickUnit(),per=Math.round(cur.meter/unit)||1;   // clicks in a bar
+ if(countIn)for(let i=0;i*unit<p-1e-6;i++)click(i%per?1200:1800,origin+i*unit*beat,.04,.25);
  const ns=list.map(i=>flat[i]),sing=singer(x=>440*2**((x+12-69)/12)*mult,$("trills").checked,(parts,t)=>due.push([t,()=>breath(parts,t)]));let shift=0;   // time gained by fermatas
  for(let i=0;i<ns.length;i++){const n=ns[i];const s=origin+shift+swing(p),e=origin+shift+swing(p+n.d)+holdOf(n)*beat;events.push({el:n.el,s,e,pos:from+i,m:n.midi===null?null:n.midi+trans});
-  if(metro){const o=offset(list[i]);for(let k=Math.ceil(o/unit-1e-6);k*unit<o+n.d-1e-6;k++)click(k%(six?2:cur.meter)?1200:1800,origin+shift+swing(p+k*unit-o),.04,.18)}
+  if(metro){const o=offset(list[i]);for(let k=Math.ceil(o/unit-1e-6);k*unit<o+n.d-1e-6;k++)click(k%per?1200:1800,origin+shift+swing(p+k*unit-o),.04,.18)}
   if(n.midi!==null&&!tiedTo(ns[i-1],n)){let d=n.d,h=holdOf(n),j=i;while(tiedTo(ns[j],ns[j+1])){d+=ns[++j].d;h+=holdOf(ns[j])}
    const on=leadsOn(ns,j);sing(n,s,swing(p+d)-swing(p)+h*beat-(on?0:.02),on)}
   shift+=holdOf(n)*beat;p+=n.d}
@@ -267,7 +280,7 @@ function start(countIn=$("cnt").checked){if(!flat.length)return;if(wm)waitStop()
  master=ctx.createGain();master.connect(output());playing=true;awake();setBtn($("play"),"pause");
  const lead=countIn?swing(cur.meter+offset(curNote())):0;
  endT=schedule(ctx.currentTime+.1+lead,pos,countIn);
- timer=setInterval(()=>{makeDue();if(ctx.currentTime>endT-1.5){if($("loop").checked)endT=schedule(endT,0,false);else if(ctx.currentTime>endT){const room=master;master=null;stop();setTimeout(()=>room.disconnect(),1500);pos=0;mark()}}},50);
+ timer=setInterval(()=>{makeDue();nextRound();if(!$("loop").checked&&ctx.currentTime>endT){const room=master;master=null;stop();setTimeout(()=>room.disconnect(),1500);pos=0;mark()}},50);
  let last=null;(function draw(){const t=ctx.currentTime;while(events.length&&events[0].e<t)events.shift();
   const ev=events.length&&events[0].s<=t?events[0]:null,el=ev?ev.el:null;
   if(el!==last){last&&last.classList.remove("now");if(el){el.classList.add("now");pos=ev.pos;drawCursor();if(ev.m!==null)lit(ev.m);if(performance.now()-scrolledAt>3000)inSight(el)}last=el}

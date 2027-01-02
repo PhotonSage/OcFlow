@@ -32,7 +32,7 @@ E E F G | G F E D |]
 | `%%oca:tip`, `%%oca:tip_de` | practice tips, English and German; one language alone is shown in both |
 | `%%oca:note` | private note, one per line; only for you, not allowed in `songs/` |
 | `%%oca:order` | play order of the bars, counted from 0; without it `\|:` `:\|` `[1` `[2` apply |
-| `%%oca:firstbar` | number of the first bar (0 with a pickup) |
+| `%%oca:firstbar` | number of the first full bar if it is not 1 (an excerpt); a pickup is not counted |
 | `%%oca:swing` | eighths long-short |
 
 **Limits:** one voice; in chords the top note counts. Music is written as for a C ocarina

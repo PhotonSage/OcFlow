@@ -7,7 +7,7 @@ const waitable=(p,s=seq())=>flat[s[p]].midi!==null&&!(p&&tiedTo(flat[s[p-1]],fla
 function waitFrom(p){const s=seq();while(p<s.length&&!waitable(p,s))p++;return p<s.length?p:-1}
 const waitNote=()=>flat[seq()[pos]];
 // A note counts after a tenth of a second, very short ones (sixteenths in a dance) after about a third of their length
-const beatLen=()=>ownSpb()??60/+$("bpm").value,holdFor=p=>Math.max(.05,Math.min(.1,.35*lengths(p).note*beatLen()));
+const beatLen=()=>ownSpb()??60/+$("bpm").value,holdFor=p=>Math.max(.05,Math.min(.1,.35*lengths(p%seq().length).note*beatLen()));
 // A wrong tone on the sheet: the expected note turns red, a ghost note shows what was heard instead
 let missTimer;
 function unmiss(){clearTimeout(missTimer);document.querySelectorAll("#score .miss").forEach(e=>e.remove());
@@ -115,8 +115,21 @@ function align(notes,k){const H=wm.heard,tail=tailAt(notes,k);
  let prev=new Array(k+2).fill(0);   // row = heard tones so far, column = notes of the piece so far; it may start anywhere
  for(let h=0;h<H.length;h++){const row=[0];for(let j=0;j<=k;j++)row.push(Math.max(0,prev[j]+(hit(h,notes[j])?1:-1),prev[j+1]-1,row[j]-1));
   if(h===H.length-1)return{score:prev[k]+1,tail};prev=row}}
-// A trill or turn still going on: its tones belong to the note that was counted, not to the ones that follow
-const ornTone=x=>{const c=wm.cur;return!!c&&c.orn.some(m=>Math.abs(x-m)<=NEAR)&&wm.t-c.t0<.9*c.note*beatLen()};
+// A trill or turn still going on: its tones belong to the note that was counted, not to the ones that follow.
+// How long it lasts is up to the player: it goes on as long as the tones keep changing quickly
+const ornTone=x=>{const c=wm.cur;return!!c&&c.orn.some(m=>Math.abs(x-m)<=WTOL)&&(c.going||wm.t-c.t0<.9*c.note*beatLen())};
+function ornFollow(c,x){if(!c?.orn.length)return;
+ if(Math.abs(x-c.m)<=NEAR){if(c.away){c.back=wm.t;wm.held=0}c.away=false}
+ else if(c.orn.some(m=>Math.abs(x-m)<=NEAR)){if(!c.away)c.going=wm.t-(c.back??-9)<.35;c.away=true}}
+/* After a pause the player started again further up: every tone since then fits there, one after the other, and does not
+   fit where the piece would have gone on. Without this the app would take the tones one by one for later notes. */
+function wentBack(){const n=wm.after;if(wm.pausedAt<0||n<4||n>HEARD-1)return false;
+ const all=merged(0,seq().length-1),was=all.findLastIndex(x=>x.p<=wm.pausedAt),from=[];
+ for(let k=n-1;k<all.length;k++)if(tailAt(all,k)>=n)from.push(k-n+1);
+ const on=more=>from.some(a=>a>=was-1&&a<=was+more),top=from[0]===0&&was>1&&!on(4),a=top?0:n>4&&!on(4)?from.findLast(a=>a<was-1):undefined;
+ if(a===undefined)return false;
+ if(top){Object.assign(wm,{done:n-1,first:n-1,hard:{},joined:0,rated:0,inTime:0});wm.off.clear()}
+ unmiss();wm.pausedAt=-1;pos=all[a+n-1].p;waitAdvance(true,T("Going back with you."));return true}
 function waitTrack(x,dt){x-=drift();
  if(wm.tone===null||Math.abs(x-wm.tone)>.5)Object.assign(wm,{tone:x,toneFor:0,toneN:0,counted:false});
  wm.toneFor+=dt;wm.toneN++;if(ornTone(x))return;wm.tone+=(x-wm.tone)/Math.min(wm.toneN,8);const m=wm.tone,due=waitNote().midi+trans;
@@ -125,26 +138,35 @@ function waitTrack(x,dt){x-=drift();
    // no break in the breath before the one that leads to this tone: both notes sounded as one
    if(wm.cur&&(wm.gapAt===null||wm.gapAt>wm.t-wm.toneFor-.13))wm.joined++;wm.cur?.g.remove();wm.cur=null;pos=next.p%seq().length;wm.again=false;const held=wm.toneFor;waitArm();wm.stale=false;wm.held=held;waitAdvance();return}}
  if(wm.toneN<2||wm.toneFor<.06)return;
- if(wm.heard.length&&Math.abs(wm.heard.at(-1)-m)<=NEAR){wm.heard[wm.heard.length-1]=m;if(wm.counted)return}
- else{wm.heard=[...wm.heard,m].slice(-HEARD);if(wm.strays||wm.prev===null||Math.abs(m-wm.prev)>NEAR)wm.strays++}
- wm.counted=true;if(wm.strays<2||Math.abs(m-due)<=NEAR)return;
+ if(wm.heard.length&&Math.abs(wm.heard.at(-1)-m)<=NEAR){wm.heard[wm.heard.length-1]=m;if(wm.counted)return;wm.after||=1}
+ else{wm.heard=[...wm.heard,m].slice(-HEARD);wm.after++;if(wm.strays||wm.prev===null||Math.abs(m-wm.prev)>NEAR)wm.strays++}
+ wm.counted=true;if(wm.paused&&wentBack())return;if(wm.strays<2||Math.abs(m-due)<=NEAR)return;
  const notes=merged(pos-AHEAD,pos+AHEAD),here=notes.findLastIndex(x=>x.p<=pos),s=seq(),lastNote=$("loop").checked?-1:merged(pos,s.length).at(-1).p;let best=null;
- for(let k=here+1;k<notes.length;k++){const{score,tail}=align(notes,k),more=Math.floor((k-here)/4),end=notes[k].p===lastNote;   // in the last bar no third tone may follow
-  if((tail>=3+more||tail>=2&&(end||k-here<=2&&score>=4+more))&&score>(best?.score||0))best={p:notes[k].p,score,tail}}
+ const ahead=()=>{best=null;for(let k=here+1;k<notes.length;k++){const{score,tail}=align(notes,k),more=Math.floor((k-here)/4),end=notes[k].p===lastNote;   // in the last bar no third tone may follow
+  if((tail>=3+more||tail>=2&&(end||k-here<=2&&score>=4+more))&&score>(best?.score||0))best={p:notes[k].p,score,tail}}};
+ ahead();
+ // After a pause the player may have gone back: unless the tones go on across it, only those after it count
+ const all_=wm.heard,anew=wm.paused&&best&&best.tail<=wm.after;if(anew){wm.heard=all_.slice(-wm.after);ahead()}
  // A passage just played, practised once more, fits better there than further on: wait for the player
- if(best&&best.tail<6){const old=merged(0,pos-1);for(let k=0;k<old.length;k++)if(align(old,k).score>best.score+(wm.paused?-1:1))return}
+ const old=best&&best.tail<6?merged(0,pos-1):[],again=old.some((x,k)=>align(old,k).score>best.score+(anew?-1:1));wm.heard=all_;if(again)return;
  // Further on (a repeat or a whole line left out): only after many right ones in a row, and not when the tones
  // are a passage played before once more, practising it again
  if(!best&&wm.heard.length>=FAR){const all=merged(0,s.length-1),now=all.findLastIndex(x=>x.p<=pos);let behind=0;
   for(let k=0;k<all.length;k++){const tail=tailAt(all,k);if(k<=now)behind=Math.max(behind,tail);else if(tail>=FAR&&tail>behind){best={p:all[k].p,score:tail};break}}}
  if(best){unmiss();if(best.p>=s.length)durSummary();pos=best.p%s.length;waitAdvance(true,T("Caught up with you."))}}
 // f = detected frequency or null, level = loudness of the window, dt = seconds, dip = quietest moment since the last call
-function waitStep(f,level,dt,dip=level){if(!wm)return;const run=wm;waitHear(f,level,dt,dip);
+function waitStep(f,level,dt,dip=level){if(!wm)return;const run=wm,x=f?fingered(f,+$("oct").value):null;
+ // moved to another note while blowing: that tone belongs to the old place until it ends
+ if(wm.ring!=null){if(f&&Math.abs(x-wm.ring)<.6){wm.t+=dt;wm.ringPeak=Math.max(level,wm.ringPeak*.98);
+   if(dip<wm.ringPeak*.45)wm.ringEnd??=wm.t;if(level<wm.ringPeak*.6)wm.ringLow=true;
+   if(wm.ringEnd===undefined||wm.t-wm.ringEnd<.15&&!(wm.ringLow&&level>wm.ringPeak*.7))return}   // dying away, not blown anew
+  wm.ring=null}
+ wm.x=x;waitHear(f,level,dt,dip);
  if(wm!==run)return;if(!f){wm.tone=null;return}
- waitTrack(fingered(f,+$("oct").value),dt)}
+ waitTrack(x,dt)}
 function waitHear(f,level,dt,dip){wm.t+=dt;wm.level=level;wm.on=!!f;
  // after a pause the player may start anywhere: what was heard before says nothing about it
- wm.quiet=f?0:wm.quiet+dt;if(wm.quiet>1.2&&wm.heard.length){wm.heard=[];wm.paused=true;wm.since=0}
+ wm.quiet=f?0:wm.quiet+dt;if(wm.quiet>1.2&&wm.heard.length){if(wm.quiet>5)wm.heard=[];wm.paused=true;wm.since=wm.after=0;wm.pausedAt=wm.strays?-1:pos}
  // New attack: the breath (nearly) stops and the tone comes back. Wavering breath or a pitch
  // the detector loses for a moment must not count, or one long note would pass as two.
  if(dip<wm.peak*.45){wm.gapAt??=wm.t;wm.gap=Math.min(wm.gap??dip,dip);wm.peak*=.98}
@@ -159,6 +181,7 @@ function waitHear(f,level,dt,dip){wm.t+=dt;wm.level=level;wm.on=!!f;
  // how long the last note is held: up to the last moment its pitch is heard. Short dips in the
  // breath or a lost pitch in between do not end it.
  const c=wm.cur;const off=c&&!c.done&&f?fingered(f,+$("oct").value)-c.m:9;
+ if(f)ornFollow(c,fingered(f,+$("oct").value));
  if(Math.abs(off)<=WTOL){c.sound=wm.t-c.t0;c.cents.push(rawFingered(f,+$("oct").value)-c.m);durGrow()}
  const n=waitNote(),m=n.midi+trans,x=f?fingered(f,+$("oct").value):null;
  const ok=f&&(Math.abs(x-m)<=WTOL||((n.trill||n.orn)&&Math.abs(x-(n.up+trans))<=WTOL));
@@ -190,7 +213,7 @@ $("wait").onclick=()=>wm||!$("w_ask").hidden?waitStop():waitStart();
 $("w_cal").onclick=()=>{waitStop();calStart(true)};
 $("w_nocal").onclick=()=>{calSkipped=true;waitStart()};
 $("w_stop").onclick=waitStop;
-$("w_back").onclick=()=>{if(wm&&wm.done!==undefined){pos=0;waitBegin()}};
+$("w_back").onclick=()=>{if(wm&&wm.done!==undefined){const{x,level}=wm;pos=0;waitBegin();if(wm)Object.assign(wm,{ring:x,ringPeak:level})}};
 // Note lengths can be switched off; they are still measured, just not shown
 const showLengths=on=>{$("w_len").setAttribute("aria-pressed",on);document.body.classList.toggle("nolen",!on)};
 showLengths(store.get("wlen")!=="0");
@@ -199,11 +222,12 @@ $("w_skip").onclick=()=>wm&&wm.done!==undefined&&waitAdvance(true);
 $("w_hear").onclick=()=>{if(!wm||wm.done===undefined)return;wm.mute=performance.now()+800;ping(waitNote().midi+trans)};
 // Clicking or selecting in the sheet also jumps there in follow mode
 const waitLive=()=>!!wm&&wm.done!==undefined;
-function waitMoved(force){if(!waitLive()||!force&&waitNote()===wm.shown)return;wm.cur?.g.remove();wm.cur=null;wm.prev=null;wm.again=false;wm.heard=[];
+function waitMoved(force){if(!waitLive()||!force&&waitNote()===wm.shown)return;wm.cur?.g.remove();wm.cur=null;wm.prev=null;wm.again=false;wm.heard=[];wm.ring=wm.x;wm.ringPeak=wm.level;wm.ringEnd=wm.ringLow=undefined;
  let p=waitFrom(pos);if(p<0)p=waitFrom(0);
  if(p<0){const i=curNote();sel=null;p=waitFrom(Math.max(0,seq().indexOf(i)));if(p<0)p=waitFrom(0);pos=p;mark()}   // nothing but rests selected
  if(p<0)return waitStop();pos=p;waitArm();waitShow()}
 addEventListener("pointerup",()=>setTimeout(waitMoved));
 // Another ocarina: ask for its calibration, or go on if it has one
-for(const id of["oct","holes"])$(id).addEventListener("change",()=>{const asking=!$("w_ask").hidden;if(!asking&&!waitLive())return;
- if(isCal($("oct").value)&&!calUneven($("oct").value))return asking?waitStop():waitMoved(true);waitStop();waitStart()});
+const waitOn=()=>waitLive()||!$("w_ask").hidden;
+function waitOther(was){if(!was)return;if(isCal($("oct").value)&&!calUneven($("oct").value))return waitLive()?waitMoved(true):waitStop();waitStop();waitStart()}
+$("oct").addEventListener("change",()=>waitOther(waitOn()));   // the number of holes: in main.js, once the fingerings are known

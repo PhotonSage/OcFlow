@@ -7,7 +7,7 @@ function folderStore(mode,run){return new Promise((ok,no)=>{const q=indexedDB.op
  q.onupgradeneeded=()=>q.result.createObjectStore("handles");q.onerror=()=>no(q.error);
  q.onsuccess=()=>{const db=q.result,tx=db.transaction("handles",mode),r=run(tx.objectStore("handles"));
   tx.oncomplete=()=>{db.close();ok(r.result)};tx.onerror=tx.onabort=()=>{db.close();no(tx.error)}}})}
-const fileText=async h=>(await h.getFile()).text();
+const fileText=async h=>readText(await h.getFile());
 async function readFolder(dir){const files=new Map;
  for await(const h of dir.values())if(h.kind==="file"&&/\.abc$/i.test(h.name))files.set(h.name,await fileText(h));
  return files}
@@ -21,14 +21,17 @@ async function useFolder(dir){const files=await readFolder(dir);folder.dir=folde
  const now=songKey(cur);folderSongs(now===openedFirst&&openedLast?openedLast:now);openedFirst=null;
  const inFolder=new Map(SONGS.filter(s=>s.file).map(s=>[songKey(s),s.text]));
  const twice=userTexts().flatMap(splitTunes).filter(t=>inFolder.has(keysOf(t)[0])&&inFolder.get(keysOf(t)[0])!==t).map(t=>parseSong(t).title);
+ const all=[...files.values()].flatMap(splitTunes),seen=new Set,same=new Set;
+ for(const t of all)try{const s=parseSong(t),k=songKey(s);seen.has(k)?same.add(s.title):seen.add(k)}catch(e){}
  folderState(T("Songs in the folder: {n}. Saving writes to the file.",{n:inFolder.size})
-  +(twice.length?" "+T("Also saved in this browser; the file is shown: {t}.",{t:twice.join(", ")}):""))}
+  +(twice.length?" "+T("Also saved in this browser; the file is shown: {t}.",{t:twice.join(", ")}):"")
+  +(same.size?" "+T("More than once with the same title and composer, only one of them is shown: {t}.",{t:[...same].join(", ")}):""))}
 // At the start: open the last folder without a question if the browser still allows it
 async function startFolder(last){openedFirst=songKey(cur);openedLast=last;folderState();if(!canFolder)return;
  try{folder.known=await folderStore("readonly",s=>s.get("dir"))||null;folderState();
   if(folder.known&&await folder.known.queryPermission({mode:"readwrite"})==="granted")await useFolder(folder.known)}
  catch(e){console.warn(e)}}
-$("folder").onclick=async()=>{try{
+$("folder").onclick=async()=>{if(!leaveVersion())return;try{
  if(folder.dir){const k=songKey(cur);folder.dir=folder.known=null;folder.files=new Map;await folderStore("readwrite",s=>s.delete("dir"));folderSongs(k);return folderState()}
  if(folder.known&&await folder.known.requestPermission({mode:"readwrite"})==="granted")try{return await useFolder(folder.known)}catch(e){console.warn(e)}   // moved or deleted: choose again
  const dir=await showDirectoryPicker({id:"songs",mode:"readwrite"});await useFolder(dir);

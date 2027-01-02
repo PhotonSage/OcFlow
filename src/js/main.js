@@ -28,7 +28,7 @@ function ownMenus(e){for(const id of["oct","t_oct"]){const s=$(id),had=s.querySe
 function setHoles(){if(!["6","8"].includes(kind()))$("holes").value="12";   // unknown stored value
  const e=eight()?calActive():null;ownMenus(e);COVER=eight()?ownCover(e):kind()==="6"?COVER6:COVER12;LO=eight()?60:+$("lo").value;HI=Math.max(...Object.keys(COVER).map(Number),72);
  for(const b of $("dockkeys").children)b.hidden=COVER[+b.dataset.m]===undefined;longOptions()}
-$("holes").addEventListener("change",()=>{setHoles();low?$("low").onclick():transpose(trans);if($("vo").checked)showNote(shown??60);calPanel()});
+$("holes").addEventListener("change",()=>{const was=waitOn();setHoles();low?$("low").onclick():transpose(trans);if($("vo").checked)showNote(shown??60);calPanel();waitOther(was)});
 $("lyrics").addEventListener("change",()=>redraw());
 /* Start: only once all modules are loaded */
 setHoles();calPanel();

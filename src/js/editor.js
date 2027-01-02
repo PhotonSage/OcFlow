@@ -38,7 +38,7 @@ function fill(s){edSong=s;const src=s?s.text:"";const get=re=>(src.match(re)||[]
  $("egrip").innerHTML=""}
 // Typical mistakes made while typing a song in
 function problems(song,read){const out=[...read.warnings.slice(0,3)],bars=read.bars;
- const wrong=wrongBars(bars,song.meter).map(i=>i+song.firstBar);
+ const wrong=wrongBars(bars,song.meter).map(i=>barNumbers(bars,song.meter,song.firstBar)[i]);
  if(wrong.length)out.push(T("Wrong bar length in bar {n}.",{n:wrong.slice(0,8).join(", ")}));
  const bad=unmeasured()?0:bars.flat().filter(n=>n.midi!==null&&(n.midi<57||n.midi>HI||COVER[n.midi]===undefined)).length;
  if(bad)out.push(T("{n} notes cannot be played on the selected ocarina.",{n:bad}));
@@ -117,7 +117,8 @@ function edPlay(){
  let last;const follow=()=>{if(!edPlaying)return;const el=times.findLast(x=>x[0]<=ctx.currentTime)?.[1];
   if(el!==last){last?.classList.remove("now");el?.classList.add("now");el?.scrollIntoView({block:"nearest"});last=el}
   eraf=requestAnimationFrame(follow)};follow();
- edStop=setTimeout(()=>$("eloop").checked?edPlay():edHalt(),(t-ctx.currentTime)*1000)}
+ edStop=setTimeout(()=>{const room=master;master=null;$("eloop").checked?edPlay():edHalt();   // let the last note ring out
+  setTimeout(()=>room.disconnect(),1500)},(t-ctx.currentTime)*1000)}
 $("eplay").onclick=()=>edPlaying?edHalt():edPlay();
 let graceNext=false;   // Grace note chosen: the next note gets the note above as a grace note
 for(const[n,label]of[...KEYNOTES,["z",T("Rest")],[" |",T("Bar |")],["(",T("Slur (")],[")",T(") End")],["-",T("Tie")],["(3",T("Triplet")],["!trill!",T("Trill")],["{d}",T("Grace note")],["!mordent!",T("Mordent")],["!pralltriller!",T("Upper mordent")],["!turn!",T("Turn")],["!slide!",T("Slide")],['"^vib."',T("Vibrato")],[".",T("Staccato")],["!fermata!",T("Fermata")],[" |:","|:"],[" :|",":|"]]){
@@ -153,9 +154,12 @@ $("eclose").onclick=()=>{if(mayLeave())$("editor").close()};
 $("editor").addEventListener("cancel",e=>{if(!mayLeave())e.preventDefault()});   // Esc key
 $("edl").onclick=()=>download(fileName($("f_title").value),withoutNotes(editorText()));
 $("esave").onclick=async()=>{if(!$("f_title").value.trim()){edTab(false);$("emsg").textContent=T("Please enter a title.");$("emsg").className="warn";$("f_title").focus();return}
+ if(edSong!==cur&&!leaveVersion())return;
  const text=editorText();edHalt();
  // a version with ornaments, or a song with a new title, keeps its key and tempo
- if(edSong){const was=songKey(edSong),now=songKey(parseSong(text));if(was!==now)for(const k of["tr-","bpm-"]){const v=edSong===cur&&cur.from?(k==="tr-"?trans||"":+$("bpm").value===cur.tempo?"":$("bpm").value):store.get(k+was);if(v)store.set(k+now,v)}}
+ if(edSong){const was=songKey(edSong),now=songKey(parseSong(text));if(was!==now)for(const k of["tr-","bpm-"]){const v=edSong===cur&&cur.from?(k==="tr-"?trans||"":+$("bpm").value===cur.tempo?"":$("bpm").value):store.get(k+was);if(v)store.set(k+now,v)}
+  // a tempo typed here counts, not the one the slider was left at
+  if(parseSong(text).tempo!==edSong.tempo){store.set("bpm-"+now,"");if(folder.dir)store.set("bpm-"+was,"")}}
  if(folder.dir){$("esave").disabled=true;const why=await saveToFolder(text,edSong);$("esave").disabled=false;
   if(why){edTab(false);$("emsg").className="warn";$("emsg").textContent=why}else $("editor").close();return}
  if(addSongs(text))$("editor").close();else{$("emsg").className="warn";$("emsg").textContent=T("Not saved: the song has no notes yet, or your browser does not allow saving.")}};

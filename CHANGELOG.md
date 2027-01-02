@@ -42,6 +42,20 @@ The version number lives in `VERSION`.
 - Ornaments you have not kept yet are no longer lost without a question
 - Follow mode: trills and turns no longer run ahead; a missed last note no longer costs the next round of a loop; changing the key or jumping keeps it running; what was off stays on the sheet when you turn the phone
 - Fingering quiz no longer hangs when only one note of an 8-hole ocarina is known
+- Follow mode: keeps up when you pause for breath after every phrase; a trill may last as long as you like; a missed last note no longer stops the next round of a loop; another number of holes asks for the calibration
+- Follow mode: goes back with you when you pause and start again from the top or from an earlier phrase; a tone still sounding when you jump to another note no longer counts there
+- Chords: the top note counts in whatever order the chord is written
+- Ornaments are added to the right note in tunes with spacers; opening a song folder or saving another song asks before ornaments you have not kept are lost
+- Editor: a tempo typed there counts, not the one the slider was left at; a tempo in words stays
+- Backup: songs that come with OcFlow no longer come back as older copies of your own; damaged browser storage gives back every song that is still whole
+- Metronome: even clicks in 3/8, 5/8, 7/8 and 9/8, the accent is on every bar line, also after a long pickup
+- Bar numbers as in printed music: the pickup is not counted, so “bar 13” in a practice tip is bar 13 on the sheet
+- Play in: note lengths follow your own tempo, a new line every four bars, an open bar is continued, the cursor stays where you write
+- Loop switched off shortly before the end: no further round; the last note rings out in the editor too
+- Song files in old encodings (Latin-1) keep their umlauts; several versions of one tune in a file are all imported; the backup holds songs without a number too
+- Best times and earlier intonation runs are kept apart for 12, 6 and 8 holes
+- Library: the keyboard stays on the heart or filter just used
+- A melody written on one endless line is broken into several
 - Sound of the playback can be chosen under “Instrument”: clear (least battery), soft, or wide like in a church
 - Playback of long pieces needs only a fraction of the computing power: sounds are made shortly before they are due
 - PDF button: saves the sheet straight as a PDF file (A4) instead of opening the print dialog; page breaks fall between the staff lines. Printing still works with Ctrl+P

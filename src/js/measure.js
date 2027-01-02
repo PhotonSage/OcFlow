@@ -73,7 +73,7 @@ function msBegin(){const p=msPlan;msPlan=null;
 function msNext(){if(ms.queue.length)return ms.queue.shift();if(ms.round!=="notes")return null;
  for(const[m,r]of Object.entries(ownGrips(ms.meas,ms.pick)))if(!r.sure&&(ms.tries[m]||0)<2&&!ms.skip.has(r.c)){ms.tries[m]=(ms.tries[m]||0)+1;return{c:r.c,m:+m}}
  return null}
-function msAdvance(){const q=msNext();if(!q)return msEnd();if(!q.again)ms.nr++;ms.now=q;msAsk()}
+function msAdvance(){const q=msNext();if(!q)return msEnd();if(!q.again)ms.total=Math.max(ms.total,++ms.nr);ms.now=q;msAsk()}
 function msReset(){Object.assign(ms,{vals:[],held:0,quiet:0,stray:0,wait:false})}
 function msAsk(){msReset();const{c,m}=ms.now,next=ms.round==="row"?ORDER8[ROW8.indexOf(c)-1]:undefined;
  show_(null,null,c===FULL8?T("Close all holes and play the lowest note, gently and steadily."):next?T("Open this hole too. Those before it stay open."):T("Play this fingering and hold the note."));

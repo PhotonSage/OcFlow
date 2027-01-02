@@ -20,6 +20,7 @@ function parseSong(text){
    if(m=line.match(/^C:\s*(.*)/)){s.composer=m[1].trim();continue}
    if(m=line.match(/^S:\s*(.*)/)){s.source=m[1].trim();continue}
    if(m=line.match(/^Q:\s*(?:"[^"]*"\s*)?(?:(\d+)\/(\d+)\s*=\s*)?(\d+)/)){s.q=line;s.tempo=Math.max(40,Math.min(140,Math.round(m[3]*(m[1]?4*m[1]/m[2]:1))));continue}
+   if(/^Q:\s*"/.test(line)){s.q=line;continue}   // only words: kept as they are
    if(line.startsWith("X:")||line.startsWith("%"))continue;
    if(line.startsWith("M:"))M=line.slice(2).trim();
    if(line.startsWith("L:"))L=true;
@@ -55,7 +56,7 @@ function readBars(abc){
     if(e.startEnding)ending=parseInt(e.startEnding)||0;else if(e.endEnding||right)ending=0;continue}
    if(e.el_type!="note"||e.rest?.type=="spacer")continue;
    if(e.startTriplet)fac=e.tripletMultiplier;
-   const p=e.pitches&&e.pitches[e.pitches.length-1];
+   const p=e.pitches&&e.pitches.reduce((a,b)=>b.pitch>a.pitch?b:a);   // in a chord the top note counts, in whatever order it is written
    const n={d:e.duration*4*fac,midi:null,up:null,lo:null,tie:false,slur:false,trill:(e.decoration||[]).some(d=>d=="trill"||d=="trillh")};
    // Further ornaments: mordent (down), upper mordent (up), turn, slide, vibrato, staccato, fermata, grace note
    const deco=e.decoration||[],has=(...x)=>x.some(y=>deco.includes(y));
@@ -82,6 +83,11 @@ function readBars(abc){
 function wrongBars(bars,meter){const len=b=>b.reduce((s,n)=>s+n.d,0),full=x=>Math.abs(x-meter)<.01;
  const split=i=>i>=0&&i+1<bars.length&&bars[i].endRepeat&&full(len(bars[i])+len(bars[i+1]));
  return bars.map((b,i)=>i).filter(i=>i>0&&i<bars.length-1&&!full(len(bars[i]))&&!split(i)&&!split(i-1))}
+// Numbers of the bars as on printed music: a pickup does not count (with first = 1 it is 0), a bar split by a repeat sign counts once
+const barSum=b=>b.reduce((s,n)=>s+n.d,0);
+const splitBar=(bars,i,meter)=>i>0&&!!(bars[i-1].endRepeat||bars[i].startRepeat)&&barSum(bars[i-1])<meter-.01&&Math.abs(barSum(bars[i-1])+barSum(bars[i])-meter)<.01;
+function barNumbers(bars,meter,first){const out=[];let n=bars.length>1&&barSum(bars[0])<meter-.01&&first===1?0:first;
+ bars.forEach((b,i)=>{if(i&&!splitBar(bars,i,meter))n++;out.push(n)});return out}
 // Play order: %%oca:order "a-b,c" (bars from 0), otherwise from repeat signs
 function playOrder(bars,order){
  if(order){const list=order.split(",").flatMap(x=>{const[a,b=a]=x.split("-").map(Number);return range(Math.max(0,a||0),Math.min(bars.length-1,b))}).slice(0,5000);if(list.length)return list}
