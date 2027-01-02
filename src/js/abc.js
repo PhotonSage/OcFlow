@@ -6,13 +6,13 @@ const range=(a,b)=>Array.from({length:Math.max(0,b-a+1)},(_,i)=>a+i);
 const splitTunes=text=>String(text).replace(/^\uFEFF/gm,"").replace(/\r\n?/g,"\n").split(/\n(?=X:)/).filter(t=>/(^|\n)K:/.test(t)).map(t=>t.trim()+"\n");
 
 // Private notes stay out of everything that is meant for sharing
-const withoutNotes=text=>text.replace(/^%%oca:note(?!\w).*\n?/gm,"");
+const withoutNotes=text=>text.replace(/^%%oca:note(?!\w)[^\n]*\n?/gm,"");
 
 function parseSong(text){
  const s={title:"",artist:"",composer:"",arranger:"",year:"",genre:"",source:"",tips:[],tips_de:[],notes:[],title_de:"",tempo:90,swing:false,firstBar:1,order:null,text};
  const head=[],body=[];let inBody=false,L=false,M="none";   // without M: no meter, as the ABC standard says
  for(const line of text.split("\n")){let m;
-  if(m=line.match(/^%%oca:(\w+)\s*(.*)$/)){const[,k,v]=m;
+  if(m=line.match(/^%%oca:(\w+)\s*(.*)$/s)){const[,k,v]=m;
    if(k=="tip")s.tips.push(v);else if(k=="tip_de")s.tips_de.push(v);else if(k=="note")s.notes.push(v);else if(k=="swing")s.swing=v!="0";else if(k=="firstbar")s.firstBar=+v||0;
    else if(k=="order")s.order=v.trim();else if(["artist","composer","arranger","year","genre","source","title_de","level"].includes(k))s[k]=v.trim();continue}
   if(!inBody){
@@ -62,7 +62,7 @@ function readBars(abc){
    // Further ornaments: mordent (down), upper mordent (up), turn, slide, vibrato, staccato, fermata, grace note
    const deco=e.decoration||[],has=(...x)=>x.some(y=>deco.includes(y));
    n.orn=has("mordent","lowermordent")?"mordent":has("uppermordent","pralltriller")?"prall":has("turn")?"turn":null;
-   n.slide=has("slide");n.vib=(e.chord||[]).some(c=>/^vib/i.test(c.name));
+   n.slide=has("slide");n.vib=(e.chord||[]).some(c=>/^vib/im.test(c.name));
    n.staccato=has("staccato");n.fermata=has("fermata");n.grace=[];
    if(p){const st7=mod(p.pitch,7);
     // grace notes come first: the accidental of the main note does not hold for them yet

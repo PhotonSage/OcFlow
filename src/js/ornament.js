@@ -59,9 +59,9 @@ function drawOrnaments(){const marks=[...document.querySelectorAll("#score .abcj
 
 /* Writing into the notation */
 const SIGN={trill:"!trill!",slide:"!slide!",vibrato:'"^vib."'};
-const SIGNS={trill:/^(!trillh?!|T)$/,grace:/^\{/,slide:/^!slide!$/,vibrato:/^"\^vib/i,prall:/^(!(uppermordent|pralltriller)!|P)$/,mordent:/^(!(lower)?mordent!|M)$/,turn:/^!turn!$/};
+const SIGNS={trill:/^(!trillh?!|T)$/,grace:/^\{/,slide:/^(!slide!|J)$/,vibrato:/^"[\^_<>@\d.,-]*vib/i,prall:/^(!(uppermordent|pralltriller)!|P)$/,mordent:/^(!(lower)?mordent!|M)$/,turn:/^!turn!$/};
 // What may stand before the pitch of a note: labels, signs (also as one letter), grace notes, triplet, slur
-const BEFORE=/\s+|"[^"]*"|![^!]*!|\{[^}]*\}|\(\d(?::\d*)*|\(|[.~HLMOPSTuv]/;
+const BEFORE=/\s+|"(?:\\"|[^"])*"|![^!]*!|\{[^}]*\}|\(\d(?::\d*)*|\(|[.~HJLMOPRSTuv]/;
 const abcLetter=step=>{const l="CDEFGAB"[((step%7)+7)%7],o=Math.floor(step/7);return o>0?l.toLowerCase()+"'".repeat(o-1):l+",".repeat(-o)};
 // Puts ornament k (null: none) on note i; the ornaments of the kinds in remove go. Returns the new notation.
 function ornamentAbc(abc,i,k,remove=Object.keys(SIGNS)){const e=ABCJS.parseOnly(abc)[0].lines.flatMap(l=>(l.staff||[]).slice(0,1).flatMap(s=>s.voices[0].filter(e=>e.el_type==="note"&&e.rest?.type!=="spacer")))[i];

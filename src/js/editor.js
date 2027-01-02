@@ -14,13 +14,13 @@ function step(from,to){const now=$("f_body").value;while(from.length&&from.at(-1
 const undo=()=>step(past,future),redo=()=>step(future,past);
 // The Q: line of the song stays as it is (with its words, or a tempo beyond the slider) until the tempo is changed
 const tempoLine=bpm=>tempoOf?.q&&tempoOf.tempo===bpm?tempoOf.q:"Q:1/4="+bpm;
-function editorText(){const v=id=>$("f_"+id).value.replace(/\n/g," ").trim(),L=["X:1","T:"+(v("title")||T("Untitled"))];
+function editorText(){const v=id=>$("f_"+id).value.replace(/[\n\u2028\u2029]/g," ").trim(),L=["X:1","T:"+(v("title")||T("Untitled"))];
  if(v("composer"))L.push("C:"+v("composer"));if(v("source"))L.push("S:"+v("source"));
  for(const k of["artist","arranger","year","genre","level"])if(v(k))L.push(`%%oca:${k} ${v(k)}`);
  if($("f_swing").checked)L.push("%%oca:swing 1");
  L.push("%%oca:firstbar "+(v("firstbar")||1));if(v("order"))L.push("%%oca:order "+v("order"));
- for(const t of $("f_tips").value.split("\n"))if(t.trim())L.push(`%%oca:${tipKey} ${t.trim()}`);
- for(const t of $("f_notes").value.split("\n"))if(t.trim())L.push("%%oca:note "+t.trim());
+ for(const t of $("f_tips").value.split(/[\n\u2028\u2029]/))if(t.trim())L.push(`%%oca:${tipKey} ${t.trim()}`);
+ for(const t of $("f_notes").value.split(/[\n\u2028\u2029]/))if(t.trim())L.push("%%oca:note "+t.trim());
  L.push(...otherLines);
  L.push("M:"+v("meter"),"L:"+unit,tempoLine(+v("tempo")||90),"K:"+v("key"),$("f_body").value.replace(/\n\s*\n/g,"\n").replace(/^X:.*\n?/gm,"").trim());   // an X: in the middle would make two songs of it
  return L.join("\n")+"\n"}

@@ -9,6 +9,8 @@ import pathlib, sys
 from playwright.sync_api import sync_playwright
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from build import song_text  # noqa: E402
 
 CHECK = r"""text=>{const out=[];
  for(const tune of splitTunes(text)){const s=parseSong(tune),r=readBars(s.abc),say=m=>out.push(s.title+": "+m);
@@ -32,7 +34,7 @@ def check_folder(page, folder):
     public = pathlib.Path(folder).resolve() == ROOT / "songs"
     problems = []
     for f in sorted(pathlib.Path(folder).glob("*.abc")):
-        text = f.read_text(encoding="utf-8-sig")
+        text = song_text(f)
         if public and "%%oca:note" in text:
             problems.append(f"{f.name}: private note (%%oca:note) in a public song")
         try:
@@ -44,8 +46,7 @@ def check_folder(page, folder):
 
 
 if __name__ == "__main__":
-    sys.path.insert(0, str(ROOT))
-    from build import build  # noqa: E402
+    from build import build
 
     folder = ROOT / (sys.argv[1] if len(sys.argv) > 1 else "songs")
     if not any(folder.glob("*.abc")):

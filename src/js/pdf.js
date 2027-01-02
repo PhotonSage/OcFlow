@@ -111,10 +111,10 @@ function pdfLines(svg){const toRoot=svg.getScreenCTM().inverse(),own=e=>toRoot.m
   if(i.text)pdf.text(i.text,x+i.x*k-pdf.width(i.text,i.size*k,i.font)*i.align,y+(i.y-l.top)*k,i.size*k,i.font,pdf.color(i.fill)||"0 0 0");
   else pdf.shape(i.d,new DOMMatrix([k,0,0,k,x,y-l.top*k]).multiply(i.m),{...i,fill:pdf.color(i.fill),stroke:i.width?pdf.color(i.stroke):null})}}))}
 
-// Breaks a line of text where it gets too wide; languages without spaces break anywhere
+// Breaks a line of text where it gets too wide; languages without spaces, and words wider than the line, break anywhere
 function pdfWrap(pdf,text,size,font,max){const out=[];
  for(const line of text.split("\n")){let now="";
-  for(const word of line.match(/\s+|[^\s\u3000-\u9fff\uff00-\uffef]+|./gu)||[""]){if(now&&pdf.width((now+word).trimEnd(),size,font)>max){out.push(now.trimEnd());now=word.trimStart()}else now+=word}
+  for(const word of line.match(/\s+|[^\s\u3000-\u9fff\uff00-\uffef]+|./gu)?.flatMap(w=>pdf.width(w,size,font)>max?[...w]:w)||[""]){if(now&&pdf.width((now+word).trimEnd(),size,font)>max){out.push(now.trimEnd());now=word.trimStart()}else now+=word}
   out.push(now.trimEnd())}
  return out}
 

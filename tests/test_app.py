@@ -526,8 +526,16 @@ with sync_playwright() as p:
     check("folder: import does not create a hidden copy", fo.evaluate("userTexts().length") == 0 and len(asked) == 1)
     fo.reload(); opened()
     check("folder: opened again after a reload, with the last song", fo.evaluate("cur.title+cur.file") == "Oneone-2.abc")
+    fo.evaluate(WRITE, ["joined.abc", "X:1\rT:Mac A\rK:C\rCDEF|]\r\rX:2\rT:Mac B\rK:C\rGABc|]\r\n\ufeffX:3\nT:Mac C\nK:C\nc4|]\n"])
+    fo.evaluate(WRITE, ["twins.abc", "X:1\nT:Twin\nK:C\nCDEF|]\n\nX:2\nT:Twin\nK:C\nGABc|]\n"])
+    fo.evaluate("useFolder(folder.dir)"); asked.clear()
+    edit("Mac A", "$('f_body').value='E4|]'"); edit("Twin", "$('f_body').value='D4|]'")
+    got = fo.evaluate(READ)
+    check("folder: no tune gets lost in joined files with old line ends, and the shown one of two alike is saved",
+          all(x in got["joined.abc"] for x in ("E4|]", "GABc|]", "c4|]")) and "CDEF|]" in got["twins.abc"] and "D4|]" in got["twins.abc"] and "GABc" not in got["twins.abc"] and not asked)
+    check("folder: names Windows does not allow", fo.evaluate("newFile('Con')") == "con-song.abc")
     fo.evaluate("$('folder').onclick()")
-    check("folder: closing hides its songs and keeps the files", fo.evaluate("!SONGS.some(s=>s.file)") and len(fo.evaluate(READ)) == 4)
+    check("folder: closing hides its songs and keeps the files", fo.evaluate("!SONGS.some(s=>s.file)") and len(fo.evaluate(READ)) == 6)
     fo.context.close(); profile.cleanup()
     with tempfile.TemporaryDirectory() as tmp:   # the check itself: a note must not get into songs/
         import check_songs
@@ -535,6 +543,10 @@ with sync_playwright() as p:
         (fake / "songs").mkdir(); (fake / "songs" / "a.abc").write_text("X:1\nT:A\n%%oca:note x\nK:C\nCDEF|\n", encoding="utf-8")
         real, check_songs.ROOT = check_songs.ROOT, fake
         found = check_folder(page, fake / "songs"); check_songs.ROOT = real
+        from build import build as make
+        (fake / "b.abc").write_bytes("X:1\nT:Gr\u00fc\u00dfe\n%%oca:tip <!-- <script> /*APP*/ {{NAME}}\nK:C\nCDEF|]\n".encode("cp1252"))
+        make(None, fake / "odd.html", fake); odd = browser.new_page(); odd.goto((fake / "odd.html").as_uri())
+        check("build: an old encoding and odd signs in a song do no harm", odd.evaluate("[cur.title,cur.tips[0]]") == ["Gr\u00fc\u00dfe", "<!-- <script> /*APP*/ {{NAME}}"]); odd.close()
         check("a private note in songs/ is reported", len(found) == 1 and "private note" in found[0])
 
     # --- key picker, facts line, names and size of the fingerings ---
@@ -631,6 +643,8 @@ with sync_playwright() as p:
     check("phone: library opens without the keyboard, focus returns to the menu button, a chosen key keeps it", fo.evaluate("""(async()=>{const wait=()=>new Promise(r=>setTimeout(r,60)),out=[];$('pick').click();out.push(document.activeElement.id);$('libclose').click();
         $('more').click();$('test').focus();$('test').click();$('tuner').close();await wait();out.push(document.activeElement.id);if($('keygrid').offsetParent===null)document.querySelector('[data-p=key]')?.click();
         const b=$('keygrid').querySelectorAll('button')[3];b.focus();const on=document.activeElement===b;b.click();out.push(!on||$('keygrid').contains(document.activeElement));return out})()""") == ["lib", "more", True])
+    check("a private note with an odd line separator stays out of a shared song", fo.evaluate("withoutNotes('T:A\\n%%oca:note one\\u2028two\\nK:C\\n')") == "T:A\nK:C\n")
+    check("vibrato beside another text is known", fo.evaluate("""readBars('X:1\\nL:1/4\\nK:C\\n"^hi""^vib."C D|]').bars[0].map(n=>!!n.vib).join()""") == "true,false")
     fo.close()
     lay = browser.new_page(viewport={"width": 852, "height": 393})
     lay.goto(URL)

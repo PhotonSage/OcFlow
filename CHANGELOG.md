@@ -14,6 +14,7 @@ The version number lives in `VERSION`.
 - Song folder (Chrome and Edge): open a folder with `.abc` files; the editor saves straight into the file, also under a new title
 - Library: genres as coloured tiles instead of a long list of checkboxes, sorting by title, difficulty or artist, number of songs found, and the list uses the whole window
 - Library: filter by artist (composer or band); the search takes several words and ignores accents; difficulty is shown as a quarter, eighth or sixteenth note
+- Song folder: joined files and old line ends keep every tune when one of them is saved; of two tunes with the same title the one shown is saved; one unreadable file no longer keeps the folder shut
 - Private notes per song, shown under the practice tips; left out when you save a single song
 - Editor: short help with the most important ABC signs and an example to try
 - “Tune & train” fits on the screen without scrolling: note and pitch curve sit side by side, all exercises are in one row

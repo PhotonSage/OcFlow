@@ -344,6 +344,7 @@ const DE={
  "Hardly any sound is arriving. Check the microphone and its input volume.": "Es kommt kaum Ton an. Prüfe das Mikrofon und seine Eingangslautstärke.",
  "Going back with you.": "Ich gehe mit dir zurück.",
  "This browser has no room left or does not allow saving. The calibration is not in use.": "Dieser Browser hat keinen Platz mehr oder erlaubt kein Speichern. Die Kalibrierung wird nicht verwendet.",
+ "Could not be read: {t}.": "Nicht lesbar: {t}.",
  "More than once with the same title and composer, only one of them is shown: {t}.": "Mehrfach mit gleichem Titel und Komponisten, nur eins davon wird gezeigt: {t}.",
  "Selection: {n} notes": "Auswahl: {n} Noten",
  "Click sets the cursor, drag selects notes, double-click selects a bar.": "Klick setzt den Cursor, Ziehen wählt Noten, Doppelklick einen Takt.",
