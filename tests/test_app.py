@@ -54,6 +54,9 @@ with sync_playwright() as p:
         const f=x=>{const b=readBars(x.abc).bars;return JSON.stringify([b,playOrder(b,x.order),x.tempo,x.tips])};return f(s)===f(t)})"""))
     check("repeat with 1st/2nd ending", page.evaluate("""(()=>{const b=readBars('X:1\\nM:4/4\\nL:1/4\\nK:G\\n|: CDEF |1 G4 :|2 A4 |]\\n').bars;
         return JSON.stringify([playOrder(b),b[0].map(n=>n.midi)])})()""") == "[[0,1,0,2],[60,62,64,66]]")
+    page.evaluate("pos=2;$('bpm').focus()"); page.keyboard.press("ArrowRight")
+    check("arrow keys on the tempo slider move the slider, not the piece", page.evaluate("pos") == 2)
+    page.evaluate("loadSong(0)")
     evil = "X:1\nT:<img src=x onerror=window.pwned=1>\nC:<b>x</b>\n%%oca:tip <script>window.pwned=1</script>\nM:4/4\nL:1/4\nK:C\nCDEF|\n"
     check("import works", page.evaluate("t=>addSongs(t)", evil) == 1)
     check("song files cannot inject HTML", page.evaluate("!window.pwned && !document.querySelector('main img, #tips img')"))
@@ -596,10 +599,22 @@ with sync_playwright() as p:
     check("follow mode: catches up after a missed note, not before three tones in a row", r[1:3] == [1, 5])
     check("follow mode: trying out other notes does not move on", r[3] == 1 and r[4] == 2)
     check("follow mode: goes on after a wrong note", r[5] >= 6)
-    check("follow mode: a repeated note played too short does not stop it", r[6] == 6)
+    check("follow mode: a repeated note played too short does not stop it, the next one counts at once", r[6] == 7)
     check("follow mode: breath wavering right after the attack is no second note", r[7] == 5)
+    check("ties: the accidental holds over the bar line, another pitch is played anew", cu.evaluate("""(()=>{addSongs('X:1\\nT:Ties\\nM:2/4\\nL:1/4\\nK:C\\n|: C ^F- |1 F F- :|2 G E |]\\n');loadSong(SONGS.length-1);
+        const at=[...Array(SONGS.length).keys()].find(i=>SONGS[i].title==='Ties');loadSong(at);return JSON.stringify([seq().map(i=>flat[i].midi),seq().map((_,p)=>waitable(p))])})()""")
+        == "[[60,66,66,65,60,66,67,64],[true,true,false,true,true,true,true,true]]")
+    r = cu.evaluate("""(()=>{addSongs(`X:1\\nT:Two Parts\\nM:4/4\\nL:1/4\\nQ:1/4=120\\nK:C\\n|: C E G c | A F D C | E/E/ D/D/ C2 :| G A B c | d B G E | F A G F | E D C2 |]\\n`);loadSong(SONGS.findIndex(s=>s.title==='Two Parts'));
+        store.set(calKey($('oct').value),'{"60":0}');const hz=m=>440*2**((m+ +$('oct').value-69)/12),s=seq(),N=s.map(i=>flat[i].midi),
+          play=(ps,len=.4)=>{for(const p of ps){for(let i=0;i<Math.round((N[p]===N[p+1]||flat[s[p]].d<1?.12:len)/.034);i++)waitStep(hz(N[p]),.2,.034);waitStep(null,0,.034,0)}},R=(a,b)=>Array.from({length:b-a},(_,i)=>a+i),
+          go=f=>{sel=null;pos=0;wm={close(){}};waitBegin();f();const p=wm?pos:'end';waitStop();return p};
+        const part=N.length-15,len=part/2;
+        return [len,part,go(()=>play(R(0,len))),go(()=>{play(R(0,len));play(R(part,part+9))}),go(()=>{play(R(0,len+3));play(R(0,len))})]})()""")
+    check("follow mode: sixteenths-like repeated notes count", r[2] == r[0])
+    check("follow mode: finds the player again when a repeat is left out", r[3] == r[1] + 9)
+    check("follow mode: waits while a passage from before is practised again", r[4] == r[0] + 3 or r[4] == 2 * r[0])
     r = cu.evaluate("""(()=>{loadSong(SONGS.findIndex(s=>s.title==='All My Little Ducklings'));const hz=m=>440*2**((m+ +$('oct').value-69)/12),loop=$('loop').checked;
-        const s=seq(),last=s.length-1-[...s].reverse().findIndex(i=>waitable(i)),m=flat[s[last]].midi+trans,out=[flat[s[0]].midi+trans===m];$('loop').checked=true;
+        const s=seq(),last=s.findLastIndex((_,p)=>waitable(p)),m=flat[s[last]].midi+trans,out=[flat[s[0]].midi+trans===m];$('loop').checked=true;
         const play=(l,f=m)=>{for(const x of l)waitStep(f&&hz(f),x,.05,x)};
         for(const wave of[[.01,.06,.06,.06,.06,.06,.06,.06],[.06,.06,.06,.06,.022,.06,.06,.06],[.06,.06,.06,.06,.003,.06,.06,.06]]){
           sel=null;wm={close(){}};waitBegin();pos=last;waitArm();waitShow();play([.12,.12,.12,.12],m+2);play(wave);out.push(pos)}

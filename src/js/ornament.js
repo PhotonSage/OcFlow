@@ -46,7 +46,7 @@ function highest(el,x,end){const line=lineOf(el);let top=line.querySelector(".ab
   const n=o.getTotalLength();for(let k=0;k<=24;k++){const p=o.getPointAtLength(n*k/24);if(p.x>=x-4&&p.x<=end+4)top=Math.min(top,p.y)}}
  return top}
 function drawOrnaments(){const marks=[...document.querySelectorAll("#score .abcjs-annotation")].filter(t=>/^vib/i.test(t.textContent.trim()));
- flat.filter(n=>n.vib).forEach((n,k)=>{const t=marks[k];if(!t)return;let i=flat.indexOf(n);while(flat[i].tie&&flat[i+1])i++;
+ flat.filter(n=>n.vib).forEach((n,k)=>{const t=marks[k];if(!t)return;let i=flat.indexOf(n);while(tiedTo(flat[i],flat[i+1]))i++;
   const next=flat[i+1],st=staffBox(n.el),x=head(n.el).getBBox().x,
    end=Math.max(x+30,next&&lineOf(next.el)===lineOf(n.el)?head(next.el).getBBox().x-(next.bar!==flat[i].bar?22:8):st.x+st.width-8);
   let d=`M${x} ${highest(n.el,x,end)-8}`;for(let c=x,up=-1;c+6<=end;c+=6,up=-up)d+=`q3 ${up*7} 6 0`;
@@ -92,7 +92,7 @@ function ornEdit(i,k){ornShow(ornamentAbc(cur.abc,i,k));noteBox(i);if(k)hear(i)}
 function hear(i){const n=flat[i];audio();master=ctx.createGain();master.connect(output());
  singer(m=>440*2**((m-57+trans+ +$("oct").value-12)/12),true)(n,ctx.currentTime+.03,Math.max(1.2,n.d*60/$("bpm").value),false)}
 function noteBox(i){const box=$("notebox");if(i===null||!flat[i]||flat[i].midi===null)return void(box.hidden=true);
- while(i&&flat[i-1].tie)i--;const n=flat[i],has=melodic(n);
+ while(tiedTo(flat[i-1],flat[i]))i--;const n=flat[i],has=melodic(n);
  const button=(text,fn)=>{const b=document.createElement("button");b.textContent=text;b.onclick=fn;return b};
  const row=OFFERED.map(k=>{const to=partner(k,n),b=button(T(ORNAMENTS[k][0]),()=>ornEdit(i,has.includes(k)?null:k));b.dataset.kind=k;b.setAttribute("aria-pressed",has.includes(k));
   b.disabled=to!==null&&!hasGrip(to);b.title=b.disabled?T("The ocarina has no fingering for the neighbouring note."):howTo(k,n);return b});

@@ -81,7 +81,7 @@ function hits(){flat=bars.flatMap((b,bi)=>b.map(n=>(n.bar=bi,n)));drawOrnaments(
 // Returns how many pixels are missing to the next staff line.
 function underGrips(){if(!$("under").checked||unmeasured())return 0;let missing=0;
  const k=gripSize(),names=$("names").checked,tall=names?450:330,narrow=$("score").clientWidth<620;
- const lines=[];flat.forEach((n,i)=>{if(n.midi===null||(i&&flat[i-1].tie))return;const y=staffBox(n.el).y;
+ const lines=[];flat.forEach((n,i)=>{if(n.midi===null||tiedTo(flat[i-1],n))return;const y=staffBox(n.el).y;
   let l=lines.find(l=>Math.abs(l.y-y)<5);if(!l)lines.push(l={y,items:[]});const b=head(n.el).getBBox();l.items.push({i,n,x:b.x+b.width/2})});
  for(const l of lines){const gap=Math.min(70,...l.items.slice(1).map((o,k)=>o.x-l.items[k].x)),two=Math.max(34,Math.min(62,gap*1.7)),one=Math.min(84,gap-2),w=k*(narrow?Math.max(one,two):gap>=42?one:two),h=w*tall/380;
   const base=Math.max(...flat.filter(n=>Math.abs(staffBox(n.el).y-l.y)<5).map(n=>{const b=n.el.getBBox();return b.y+b.height}))+10;
@@ -106,7 +106,7 @@ function drawCursor(){document.getElementById("cursor")?.remove();const n=flat[c
  g.appendChild(svgEl("circle",{cx:x,cy:s.y-12,r:7,class:"knob"}));
  n.el.ownerSVGElement.appendChild(g);
  if(n.midi!==null)showNote(n.midi+trans,n.step);
- let j=curNote();while(j&&flat[j-1].tie)j--;
+ let j=curNote();while(tiedTo(flat[j-1],flat[j]))j--;
  document.querySelectorAll(".ug").forEach(u=>u.classList.toggle("cur",+u.dataset.i===j));info()}
 function setCursor(i){if(sel&&(i<sel[0]||i>sel[1]))sel=null;pos=Math.max(0,seq().indexOf(i));mark()}
 function setSel(a,b){const c=curNote();sel=[Math.min(a,b),Math.max(a,b)];pos=c>=sel[0]&&c<=sel[1]?c-sel[0]:0;mark()}
@@ -237,7 +237,7 @@ function schedule(t0,from,countIn){
  const ns=list.map(i=>flat[i]),sing=singer(x=>440*2**((x+12-69)/12)*mult,$("trills").checked);let shift=0;   // time gained by fermatas
  for(let i=0;i<ns.length;i++){const n=ns[i];const s=origin+shift+swing(p),e=origin+shift+swing(p+n.d)+holdOf(n)*beat;events.push({el:n.el,s,e,pos:from+i,m:n.midi===null?null:n.midi+trans});
   if(metro){const o=offset(list[i]);for(let k=Math.ceil(o/unit-1e-6);k*unit<o+n.d-1e-6;k++)tone(k%(six?2:cur.meter)?1200:1800,origin+shift+swing(p+k*unit-o),.04,.18)}
-  if(n.midi!==null&&!(i&&ns[i-1].tie)){let d=n.d,h=holdOf(n),j=i;while(ns[j].tie&&ns[j+1]){d+=ns[++j].d;h+=holdOf(ns[j])}
+  if(n.midi!==null&&!tiedTo(ns[i-1],n)){let d=n.d,h=holdOf(n),j=i;while(tiedTo(ns[j],ns[j+1])){d+=ns[++j].d;h+=holdOf(ns[j])}
    const on=leadsOn(ns,j);sing(n,s,swing(p+d)-swing(p)+h*beat-(on?0:.02),on)}
   shift+=holdOf(n)*beat;p+=n.d}
  return origin+shift+swing(p)}
@@ -271,9 +271,10 @@ for(const id of["bv","pbv"]){const el=$(id);
 $("bpm").onchange=$("oct").onchange=$("trills").onchange=$("metro").onchange=()=>playing&&start();
 addEventListener("keydown",e=>{// Open dialogs and input fields keep their keys
  if(document.querySelector("dialog[open]")||e.target.tagName==="TEXTAREA"||(e.target.tagName==="INPUT"&&!["range","checkbox"].includes(e.target.type)))return;
+ if(e.target.type==="range"&&e.code!="Space")return;   // a slider keeps its arrow keys
  if(e.target.tagName==="SELECT"&&e.code!="Space")return;
  // If a button has keyboard focus, the space bar triggers that button
- if(e.code==="Space"&&e.target.matches("button:focus-visible,summary:focus-visible"))return;
+ if(e.code==="Space"&&e.target.matches("button:focus-visible,summary:focus-visible,[type=checkbox]:focus-visible"))return;
  if(e.code=="Space"){e.preventDefault();$("play").click()}
  else if(e.code=="ArrowRight"){e.preventDefault();jump(pos+1)}else if(e.code=="ArrowLeft"){e.preventDefault();jump(pos-1)}
  else if(e.code=="Home"){e.preventDefault();jump(0)}else if(e.code=="Escape")$("all").click()});

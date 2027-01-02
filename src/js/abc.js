@@ -34,12 +34,14 @@ function parseSong(text){
  s.meter=f[0]*4/f[1];s.sig=f[1]==4?null:M;s.meterText=M=="C"?"4/4":M;
  return s}
 
+// Does note b only go on with note a? Judged in playing order: a tie may lead into a second ending, and to another pitch it is none
+const tiedTo=(a,b)=>!!(a&&b&&a.tie&&a.midi===b.midi);
 // Notes of a piece bar by bar, straight from the notation library's parser
 function readBars(abc){
  const tune=ABCJS.parseOnly(abc)[0],bars=[];
  const SEMI=[0,2,4,5,7,9,11],ACC={sharp:1,flat:-1,natural:0,dblsharp:2,dblflat:-2};
  const mod=(x,n)=>((x%n)+n)%n;
- let key={},acc={},cur=[],depth=0,fac=1,repeat=false,ending=0;
+ let key={},acc={},tied=null,cur=[],depth=0,fac=1,repeat=false,ending=0;
  const keyOf=k=>{const o={};for(const a of k.accidentals||[])o["cdefgab".indexOf(a.note.toLowerCase())]=ACC[a.acc];return o};
  const midi=(step,a)=>60+12*Math.floor(step/7)+SEMI[mod(step,7)]+a;
  const close=(endRepeat)=>{if(cur.length){cur.startRepeat=repeat;cur.endRepeat=endRepeat;cur.ending=ending;bars.push(cur);cur=[];repeat=false}
@@ -64,7 +66,8 @@ function readBars(abc){
     // grace notes come first: the accidental of the main note does not hold for them yet
     n.grace=(e.gracenotes||[]).map(g=>midi(g.pitch,g.accidental?ACC[g.accidental]??0:g.pitch in acc?acc[g.pitch]:key[mod(g.pitch,7)]||0));
     if(p.accidental)acc[p.pitch]=ACC[p.accidental]??0;
-    n.midi=midi(p.pitch,p.pitch in acc?acc[p.pitch]:key[st7]||0);
+    // a tie carries the accidental over the bar line, for this one note
+    n.midi=tied&&!p.accidental&&tied[0]===p.pitch?tied[1]:midi(p.pitch,p.pitch in acc?acc[p.pitch]:key[st7]||0);tied=p.startTie?[p.pitch,n.midi]:null;
     const near=s=>midi(s,s in acc?acc[s]:key[mod(s,7)]||0);
     n.up=near(p.pitch+1);n.lo=near(p.pitch-1);
     n.tie=!!p.startTie;depth+=(p.startSlur||[]).length}

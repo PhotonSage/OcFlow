@@ -1,10 +1,13 @@
 /* Follow mode: you play, the app listens and only moves on at the right note. It stays silent itself. */
 let wm=null;
 const WTOL=.75; // allowed deviation in semitones: ocarinas vary a lot with breath pressure
-const waitable=i=>flat[i].midi!==null&&!(i&&flat[i-1].tie);
+// Is the note at position p (in playing order) played anew? Rests and the second half of a tie are not
+const waitable=(p,s=seq())=>flat[s[p]].midi!==null&&!(p&&tiedTo(flat[s[p-1]],flat[s[p]]));
 // next position to play from p (skipping rests and ties), otherwise -1
-function waitFrom(p){const s=seq();while(p<s.length&&!waitable(s[p]))p++;return p<s.length?p:-1}
+function waitFrom(p){const s=seq();while(p<s.length&&!waitable(p,s))p++;return p<s.length?p:-1}
 const waitNote=()=>flat[seq()[pos]];
+// A note counts after a tenth of a second, very short ones (sixteenths in a dance) after about a third of their length
+const beatLen=()=>ownSpb()??60/+$("bpm").value,holdFor=p=>Math.max(.05,Math.min(.1,.35*lengths(p).note*beatLen()));
 // A wrong tone on the sheet: the expected note turns red, a ghost note shows what was heard instead
 let missTimer;
 function unmiss(){clearTimeout(missTimer);document.querySelectorAll("#score .miss").forEach(e=>e.remove());
@@ -20,8 +23,8 @@ function miss(n,heard){unmiss();n.el.classList.add("wrong");if(heard<48||heard>9
 /* Note lengths: measured against the player's own tempo, not the BPM setting. One bar grows above the
    note that sounds and fades once it is judged; what was off is listed on the sheet after the run. */
 const ownSpb=()=>wm.beats.length>2?median(wm.beats):null;
-// length in beats of the note at flat index i: alone (with ties), and up to the next note (with rests)
-function lengths(i){let note=flat[i].d,j=i+1;while(flat[j-1].tie&&flat[j])note+=flat[j++].d;let full=note;while(flat[j]&&flat[j].midi===null)full+=flat[j++].d;
+// length in beats of the note at position pos: alone (with ties), and up to the next note (with rests)
+function lengths(at){const s=seq(),i=s[at],nth=k=>flat[s[k]];let note=flat[i].d,j=at+1;while(tiedTo(nth(j-1),nth(j)))note+=nth(j++).d;let full=note;while(nth(j)&&nth(j).midi===null)full+=nth(j++).d;
  const p=offset(i),unit=60/+$("bpm").value,sw=b=>(swing(p+b)-swing(p))/unit;return{note:sw(note),full:sw(full),fermata:flat[i].fermata}}
 // Free spot right above a note: over its own staff, not at the top of the line's whole box
 function aboveNote(el){const line=(el.closest(".abcjs-staff-wrapper")||el.parentNode).querySelector(".abcjs-top-line");
@@ -67,7 +70,7 @@ function waitBegin(){const p=waitFrom(pos);pos=p<0?waitFrom(0):p;if(pos<0){pos=0
 function waitAdvance(skipped,msg){const n=waitNote(),i=seq()[pos],onset=wm.t-wm.held;
  if(skipped){wm.cur?.g.remove();wm.cur=wm.last=null;wm.grace=0}
  else{durClose(onset,!wm.missed&&wm.cur?.next===i);
-  const c=wm.cur={i,el:n.el,m:n.midi+trans,t0:onset,sound:wm.held,cents:[],...lengths(i)};durBar(c);wm.last={t0:onset,note:c.note};   // kept when the piece starts over
+  const c=wm.cur={i,el:n.el,m:n.midi+trans,t0:onset,sound:wm.held,cents:[],...lengths(pos)};durBar(c);wm.last={t0:onset,note:c.note};   // kept when the piece starts over
   // it may ring on for its whole length without counting as a wrong tone
   wm.grace=wm.t+Math.max(1,c.note*(ownSpb()??60/+$("bpm").value)*1.5-c.sound);
   // A new attack is measured against this note alone: the break before it, or a louder note before it, must not
@@ -88,31 +91,39 @@ function waitFinish(){const hard=Object.entries(wm.hard).sort((a,b)=>b[1]-a[1]).
    last are aligned with the piece around the current note; a wrong, an extra or a left out note costs a point.
    Moving on takes three right ones in a row (or two after a good stretch), more for a longer jump, and two tones the
    current note cannot explain: trying out fingerings at a difficult spot must not move the piece on. */
-const AHEAD=8,NEAR=.6;
+const AHEAD=8,NEAR=.6,HEARD=12,FAR=7;
 // How far off the calibration this player blows right now: median of the notes recognised last
 const drift=()=>wm.devs.length<6?0:Math.max(-.4,Math.min(.4,median(wm.devs)));
 // the piece from note a to b as [{n,p}], repeated notes merged (their attack is easy to miss)
-function merged(a,b){const s=seq(),r=[];for(let p=Math.max(0,a);p<s.length&&p<=b;p++)if(waitable(s[p])){const n=flat[s[p]].midi+trans;if(n!==r.at(-1)?.n)r.push({n,p})}return r}
+function merged(a,b){const s=seq(),r=[];for(let p=Math.max(0,a);p<s.length&&p<=b;p++)if(waitable(p,s)){const n=flat[s[p]].midi+trans;if(n!==r.at(-1)?.n)r.push({n,p})}return r}
 // Best alignment of the heard tones that ends with the last one on notes[k]: points, and right ones in a row at the end
-function align(notes,k){const H=wm.heard,hit=(h,j)=>Math.abs(H[h]-notes[j].n)<=NEAR;let tail=0;while(tail<H.length&&k-tail>=0&&hit(H.length-1-tail,k-tail))tail++;
+const hit=(h,x)=>Math.abs(wm.heard[h]-x.n)<=NEAR;
+function tailAt(notes,k){const H=wm.heard;let tail=0;while(tail<H.length&&k-tail>=0&&hit(H.length-1-tail,notes[k-tail]))tail++;return tail}
+function align(notes,k){const H=wm.heard,tail=tailAt(notes,k);
  if(!tail)return{score:0,tail};
  let prev=new Array(k+2).fill(0);   // row = heard tones so far, column = notes of the piece so far; it may start anywhere
- for(let h=0;h<H.length;h++){const row=[0];for(let j=0;j<=k;j++)row.push(Math.max(0,prev[j]+(hit(h,j)?1:-1),prev[j+1]-1,row[j]-1));
+ for(let h=0;h<H.length;h++){const row=[0];for(let j=0;j<=k;j++)row.push(Math.max(0,prev[j]+(hit(h,notes[j])?1:-1),prev[j+1]-1,row[j]-1));
   if(h===H.length-1)return{score:prev[k]+1,tail};prev=row}}
 function waitTrack(x,dt){x-=drift();
  if(wm.tone===null||Math.abs(x-wm.tone)>.5)Object.assign(wm,{tone:x,toneFor:0,toneN:0,counted:false});
  wm.toneFor+=dt;wm.toneN++;wm.tone+=(x-wm.tone)/Math.min(wm.toneN,8);const m=wm.tone,due=waitNote().midi+trans;
  // The same note is due again, but the next one sounds already: its attack was missed, or it was too short
- if(wm.rep&&wm.toneFor>=.2){const next=merged(pos,pos+AHEAD)[1];if(next&&Math.abs(m-next.n)<=.4){unmiss();
+ if(wm.rep){const next=merged(pos,pos+AHEAD)[1];if(next&&wm.toneFor>=Math.min(.2,1.5*holdFor(next.p)+.03)&&Math.abs(m-next.n)<=.4){unmiss();
    // no break in the breath before the one that leads to this tone: both notes sounded as one
-   if(wm.cur&&(wm.gapAt===null||wm.gapAt>wm.t-wm.toneFor-.13))wm.joined++;wm.cur?.g.remove();wm.cur=null;pos=next.p;wm.again=false;waitArm();wm.stale=false;waitShow();return}}
+   if(wm.cur&&(wm.gapAt===null||wm.gapAt>wm.t-wm.toneFor-.13))wm.joined++;wm.cur?.g.remove();wm.cur=null;pos=next.p;wm.again=false;const held=wm.toneFor;waitArm();wm.stale=false;wm.held=held;waitAdvance();return}}
  if(wm.toneN<2||wm.toneFor<.06)return;
  if(wm.heard.length&&Math.abs(wm.heard.at(-1)-m)<=NEAR){wm.heard[wm.heard.length-1]=m;if(wm.counted)return}
- else{wm.heard=[...wm.heard,m].slice(-AHEAD);if(wm.prev===null||Math.abs(m-wm.prev)>NEAR)wm.strays++}
+ else{wm.heard=[...wm.heard,m].slice(-HEARD);if(wm.strays||wm.prev===null||Math.abs(m-wm.prev)>NEAR)wm.strays++}
  wm.counted=true;if(wm.strays<2||Math.abs(m-due)<=NEAR)return;
- const notes=merged(pos-AHEAD,pos+AHEAD),here=notes.findLastIndex(x=>x.p<=pos);let best=null;
- for(let k=here+1;k<notes.length;k++){const{score,tail}=align(notes,k),more=Math.floor((k-here)/4);
-  if((tail>=3+more||tail>=2&&score>=4+more)&&score>(best?.score||0))best={p:notes[k].p,score}}
+ const notes=merged(pos-AHEAD,pos+AHEAD),here=notes.findLastIndex(x=>x.p<=pos),s=seq(),lastNote=merged(pos,s.length).at(-1).p;let best=null;
+ for(let k=here+1;k<notes.length;k++){const{score,tail}=align(notes,k),more=Math.floor((k-here)/4),end=notes[k].p===lastNote;   // in the last bar no third tone may follow
+  if((tail>=3+more||tail>=2&&(end||score>=4+more))&&score>(best?.score||0))best={p:notes[k].p,score}}
+ // A passage just played, practised once more, fits better there than further on: wait for the player
+ if(best){const old=merged(0,pos-1);for(let k=0;k<old.length;k++)if(align(old,k).score>best.score+1)return}
+ // Further on (a repeat or a whole line left out): only after many right ones in a row, and not when the tones
+ // are a passage played before once more, practising it again
+ if(!best&&wm.heard.length>=FAR){const all=merged(0,Infinity),now=all.findLastIndex(x=>x.p<=pos);let behind=0;
+  for(let k=0;k<all.length;k++){const tail=tailAt(all,k);if(k<=now)behind=Math.max(behind,tail);else if(tail>=FAR&&tail>behind){best={p:all[k].p,score:tail};break}}}
  if(best){unmiss();pos=best.p;waitAdvance(true,T("Caught up with you."))}}
 // f = detected frequency or null, level = loudness of the window, dt = seconds, dip = quietest moment since the last call
 function waitStep(f,level,dt,dip=level){if(!wm)return;const run=wm;waitHear(f,level,dt,dip);
@@ -141,7 +152,7 @@ function waitHear(f,level,dt,dip){wm.t+=dt;wm.level=level;
  if(!f||wm.gap!==null&&level<wm.peak*.25&&!(ok&&Math.round(x)!==wm.prev)){wm.held=Math.max(0,wm.held-dt);wm.wrongFor=0;return}
  // Still the note before, only a bit off: a sharp E must not count as the F that follows
  if(ok&&wm.stale&&wm.prev!==null&&wm.prev!==m&&Math.abs(x-wm.prev)<Math.abs(x-m))return;
- if(ok){unmiss();if(wm.again)return;wm.wrongFor=0;if(Math.abs(x-m)<=WTOL)wm.devs=[...wm.devs,x-m].slice(-40);wm.held+=dt;if(wm.held>=.1)waitAdvance();return}
+ if(ok){unmiss();if(wm.again)return;wm.wrongFor=0;if(Math.abs(x-m)<=WTOL)wm.devs=[...wm.devs,x-m].slice(-40);wm.held+=dt;if(wm.held>=holdFor(pos))waitAdvance();return}
  wm.held=Math.max(0,wm.held-dt);const heard=Math.round(x-drift());
  if(heard===wm.prev&&(wm.stale||wm.t<wm.grace)){wm.wrongFor=0;return}   // the previous note is still sounding
  wm.wrongFor=heard===wm.wrong?wm.wrongFor+dt:0;wm.wrong=heard;

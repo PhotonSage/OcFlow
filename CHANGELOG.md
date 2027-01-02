@@ -32,6 +32,10 @@ The version number lives in `VERSION`.
 - Editor: the ABC text keeps its height when the ornaments are open; the keys for low A and B read ↓A and ↓B
 - Follow mode: a long, soft last note no longer counts as the first note when the piece or a part starts again
 - Follow mode: after a run only the close button is left, the others had no effect there
+- Follow mode: finds you again when you leave out a repeat or a whole line, and keeps up with fast repeated notes
+- Follow mode: practising a passage once more no longer makes it jump ahead; a missed note in the last bar no longer keeps the piece from ending
+- Ties: the accidental holds over the bar line; the note after a tie into a second ending is played when its pitch differs
+- Arrow keys on a slider move the slider, not the piece; the space bar on a focused checkbox switches it
 - PDF button: saves the sheet straight as a PDF file (A4) instead of opening the print dialog; page breaks fall between the staff lines. Printing still works with Ctrl+P
 
 ## 0.3.0

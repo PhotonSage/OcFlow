@@ -109,7 +109,7 @@ function edPlay(){
  const beat=60/s.tempo,mult=2**((+$("oct").value-12)/12),times=[];let t=ctx.currentTime+.1;
  const sing=singer(m=>440*2**((m+12-69)/12)*mult,true);
  for(let i=0;i<list.length;i++){const n=list[i];times.push([t,n.el]);
-  if(n.midi!==null&&!(i&&list[i-1].tie)){let d=n.d,h=holdOf(n),j=i;while(list[j].tie&&list[j+1]){d+=list[++j].d;h+=holdOf(list[j])}
+  if(n.midi!==null&&!tiedTo(list[i-1],n)){let d=n.d,h=holdOf(n),j=i;while(tiedTo(list[j],list[j+1])){d+=list[++j].d;h+=holdOf(list[j])}
    const on=leadsOn(list,j);sing(n,t,(d+h)*beat-(on?0:.02),on)}
   t+=(n.d+holdOf(n))*beat}
  edPlaying=true;setBtn($("eplay"),"stop",T("Stop"));
