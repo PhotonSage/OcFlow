@@ -3,7 +3,7 @@
 All notable changes to this project. Versions follow [Semantic Versioning](https://semver.org/).
 The version number lives in `VERSION`.
 
-## 0.4.0
+## 0.5.0
 
 - The playback bar is tidier: volume is just the speaker, its slider opens when you point at it or click it, and the tempo slider, percent and BPM stand together
 - 8-hole ocarina (pendant with six holes in front and two for the thumbs): you need not know its notes. Close all holes and open one after the other; OcFlow finds out the notes. Fingerings for the notes between are calculated and marked with “?” until you have played them in. Fingerings can be measured again or changed by tapping the holes
@@ -15,31 +15,15 @@ The version number lives in `VERSION`.
 - Follow mode: “flat” and “sharp” compare a note with the notes around it. An ocarina that sounds lower as a whole no longer gets “flat” over every note; it is said once at the end
 - Follow mode: its window is one flat line, beside the playback bar where there is room, and keeps its height whatever it says, so the sheet no longer moves while you play
 - Follow mode: the line being played always stands at the top, with the next one readable below it; it moves up as soon as its first note is due, also for repeats, jumps and the last lines
-- Calibration starts listening right away, shows how long to hold, repeats only the note that does not fit and ends with a “Done” button; it says so when the browser cannot save it. A wrong low C no longer leads into a dead end
-- Song folder (Chrome and Edge): open a folder with `.abc` files; the editor saves straight into the file, also under a new title
-- Library: genres as coloured tiles instead of a long list of checkboxes, sorting by title, difficulty or artist, number of songs found, and the list uses the whole window
-- Library: filter by artist (composer or band); the search takes several words and ignores accents; difficulty is shown as a quarter, eighth or sixteenth note
+- Calibration says so when the browser cannot save it. A wrong low C no longer leads into a dead end
 - Song folder: joined files and old line ends keep every tune when one of them is saved; of two tunes with the same title the one shown is saved; one unreadable file no longer keeps the folder shut
-- Private notes per song, shown under the practice tips; left out when you save a single song
-- Editor: short help with the most important ABC signs and an example to try
-- “Tune & train” fits on the screen without scrolling: note and pitch curve sit side by side, all exercises are in one row
-- Less scrolling in small windows: editor help in two columns, more sheet in the editor, header and library filters in one row
-- Check intonation: uses the calibration to tell a flat note from a wrong fingering, shows deviations beyond 50 cents and what the calibration expects
-- The editor keeps comments, further titles and unknown settings of a song file
-- Carol of the Bells: written with repeat signs, 17 bars instead of 27, sounds the same as before
-- Lyrics under the notes for 17 songs, further verses below the sheet; Arirang and Sakura also in Latin letters
-- Ornaments: under “Practice”, switch on “Add ornaments” and click a note for a trill, grace note, slide or vibrato. The buttons have a fixed place at the bottom and cover no notes. You hear it at once and see which finger moves. The song itself stays as it is; a version you like can be kept as your own song
+- Ornament buttons have a fixed place at the bottom and cover no notes
 - Vibrato is a wavy line over the whole note, slides are one clear stroke up to the note
-- “Practice” lists the ornaments of a song and how to play them, with a button to remove each kind; slide and vibrato also in the editor
-- Playback: notes under a slur now sound in one breath, only the fingers change
+- “Practice” has a button to remove each kind of ornament from the song
 - Playback sounds softer: long notes swell and let go, with a little air in the tone. Under “Instrument” you can choose clear (least battery), soft, or wide like in a church
-- A grace note on the same line as its main note is no longer read with the accidental of the main note
 - OcFlow asks before ornaments you have not kept are lost
 - Editor: a tempo in words or beyond the slider is kept; a renamed song keeps its key and tempo; playing in goes on before the lyrics, not inside them
-- Lyrics: words on crowded lines no longer touch each other
 - Fingerings under the notes: on wide screens and in the PDF a line holds as many bars as fit, so there is about a quarter less to scroll
-- Fingerings under the notes have a more even size on phones
-- Editor: the ABC text keeps its height when the ornaments are open; the keys for low A and B read ↓A and ↓B
 - Ties: the accidental holds over the bar line; the note after a tie into a second ending is played when its pitch differs
 - Arrow keys on a slider move the slider, not the piece; the space bar on a focused checkbox switches it
 - Songs with invisible rests, spacers, rests over whole bars or extra space between lines no longer leave the sheet empty
@@ -66,6 +50,31 @@ The version number lives in `VERSION`.
 - A melody written on one endless line is broken into several
 - Playback of long pieces needs only a fraction of the computing power: sounds are made shortly before they are due
 - PDF button: saves the sheet straight as a PDF file (A4) instead of opening the print dialog; page breaks fall between the staff lines. Printing still works with Ctrl+P
+
+## 0.4.0
+
+- Song folder (Chrome and Edge): open a folder with `.abc` files; the editor saves straight into the file, also under a new title
+- Library: genres as coloured tiles instead of a long list of checkboxes, sorting by title, difficulty or artist, number of songs found, and the list uses the whole window
+- Library: filter by artist (composer or band); the search takes several words and ignores accents; difficulty is shown as a quarter, eighth or sixteenth note
+- Private notes per song, shown under the practice tips; left out when you save a single song
+- Editor: short help with the most important ABC signs and an example to try
+- “Tune & train” fits on the screen without scrolling: note and pitch curve sit side by side, all exercises are in one row
+- Less scrolling in small windows: editor help in two columns, more sheet in the editor, header and library filters in one row
+- Calibration: starts listening right away, shows how long to hold, repeats only the note that does not fit and ends with a “Done” button
+- Check intonation: uses the calibration to tell a flat note from a wrong fingering, shows deviations beyond 50 cents and what the calibration expects
+- Follow mode: breath wavering right after the attack no longer counts as a second note
+- The editor keeps comments, further titles and unknown settings of a song file
+- Carol of the Bells: written with repeat signs, 17 bars instead of 27, sounds the same as before
+- Lyrics under the notes for 17 songs, further verses below the sheet; Arirang and Sakura also in Latin letters
+- Ornaments: under “Practice”, switch on “Add ornaments” and click a note for a trill, grace note, slide or vibrato. You hear it at once and see which finger moves. The song itself stays as it is; a version you like can be kept as your own song
+- “Practice” lists the ornaments of a song and how to play them; slide and vibrato also in the editor
+- Playback: notes under a slur now sound in one breath, only the fingers change
+- Follow mode: tells you after a run when repeated notes sounded like one long note
+- Fixed: a grace note on the same line as its main note was read with the accidental of the main note
+- Lyrics: words on crowded lines no longer touch each other
+- Fingerings under the notes have a more even size on phones
+- Editor: the ABC text keeps its height when the ornaments are open; the keys for low A and B read ↓A and ↓B
+- Follow mode: after a run only the close button is left, the others had no effect there
 
 ## 0.3.0
 

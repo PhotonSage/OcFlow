@@ -12,8 +12,11 @@ Practice app for the 12-hole, 8-hole and 6-hole ocarina. The result is a single 
 - Only free songs in `songs/`. `private/` is never committed and never used in tests.
 - Run `python3 tests/test_app.py` before every commit.
 - English everywhere. UI strings are `T("English text")` or fixed text in index.html, with German in `i18n.js`.
-- For visible changes update `CHANGELOG.md` and `VERSION`.
-- Commit messages start with the version from `VERSION`, e.g. `0.3.0: Add songs`.
+- Versions: a fix or small adjustment raises the last digit (0.5.1), a new feature the middle one (0.6.0), docs and
+  cleanup none. Raise once per coherent change that goes into `main`, in `VERSION` and `CHANGELOG.md` together.
+  Never add to a version that is already pushed.
+- Commit messages start with the version from `VERSION`, e.g. `0.3.0: Add songs`; commits on a branch already carry
+  the target version.
 - Your own songs are in `private/songs/`, the handoff notes in `private/songs/HANDOFF.md`.
 
 ## Layout notes
