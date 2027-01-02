@@ -30,7 +30,7 @@ Roles: inventor writes cases, testers run them, lead reproduces, fixes, adds per
 - Small tap targets on the phone (24 to 30 px), landscape phone: note keys of the editor and "Start microphone" in calibration below the edge, white on orange only 2.4:1, search placeholder cut off.
 - Library: say on the card when a song does not fit the chosen ocarina ("Easy" songs that a 6-hole pendant cannot play).
 - Bar numbers on sheet, PDF and paper (a tip may speak of "bar 5"). Key per ocarina instead of per song. One typo in the search finds nothing.
-- New behaviour to judge: after about 5 right notes follow mode goes back with a player who practises a passage once more. After a pause of more than 5 s follow mode goes back with the player who starts an earlier phrase again.
+- New behaviour to judge: after about 5 right notes follow mode goes back with a player who practises a passage once more. After a pause (from 1.2 s) already after 4 notes.
 
 ## Open
 - Known limit: very strong waver (dips under 40 %) on long notes counts as a new attack (A7).

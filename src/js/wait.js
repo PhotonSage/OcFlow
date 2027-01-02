@@ -141,7 +141,8 @@ function waitTrack(x,dt){x-=drift();if(x<55.5||x>HI+2)return;   // two notes rin
  else{wm.heard=[...wm.heard,m].slice(-HEARD);wm.after++;wm.counted=true;if(wm.strays||wm.prev===null||Math.abs(m-wm.prev)>NEAR)wm.strays++;locate(all,m)}
  const S=wm.points,here=noteAt(all,pos),loop=$("loop").checked;let k=S.lastIndexOf(Math.max(...S));
  const lead=S[k]-Math.max(S[here],here?S[here-1]:loop?S[N-1]:-99),tail=tailAt(all,k),ahead=loop?(k-here+N)%N:k-here,forth=ahead>0&&(k>here||ahead<=REACH);
- if(lead<LEAD)return;
+ if(lead<(tail>3?.5:tail>2?1:2))return;
+ if(wm.rep&&ahead===1)return;   // only the same note not tongued again: see above
  if(forth){
   // three right ones in a row, or two after a good stretch or in the last bar: trying out fingerings at a difficult spot must not move the piece on
   if(tail<(ahead<=2&&S[k]-wm.trail[0]>=3.5||!loop&&k===N-1?2:3))return;
@@ -149,9 +150,9 @@ function waitTrack(x,dt){x-=drift();if(x<55.5||x>HI+2)return;   // two notes rin
   pos=all[k].p;return waitAdvance(true,T("Caught up with you."))}
  // Further back: after a few right ones the app goes back with the player. Sooner when they paused and started again, or
  // when it was the app that had moved on to the wrong one of two places alike
- if(k<here-1&&(tail>=5&&lead>LEAD+1||tail>=4&&(wm.paused&&wm.after>=4||wm.from&&all[k].p>wm.from.p))){unmiss();if(!k||tail>k)Object.assign(wm,{done:k,first:k});
+ if(k<here-1&&(tail>=5&&lead>4||tail>=4&&(wm.paused&&wm.after>=4||wm.from&&all[k].p>wm.from.p))){unmiss();if(!k||tail>k)Object.assign(wm,{done:k,first:k});
   wm.paused=false;wm.from=null;pos=all[k].p;waitAdvance(true,T("Going back with you."))}}
-const LEAD=3;
+
 // f = detected frequency or null, level = loudness of the window, dt = seconds, dip = quietest moment since the last call
 function waitStep(f,level,dt,dip=level){if(!wm)return;
  // the microphone delivers nothing at all: say so, as the tuner does. Once there was a sound, silence is only a rest
@@ -176,7 +177,7 @@ function waitHear(f,level,dt,dip){wm.t+=dt;wm.level=level;wm.on=!!f;
  // the detector loses for a moment must not count, or one long note would pass as two.
  if(dip<wm.peak*.45){wm.gapAt??=wm.t;wm.gap=Math.min(wm.gap??dip,dip);wm.peak*=.98}
  else{if(wm.gap!==null&&dip>Math.max(wm.gap*2.5,wm.peak*.25)){const shallow=wm.gap>wm.peak*.3,l=wm.last,
-    len=l?l.note*(ownSpb()??60/+$("bpm").value):0,since=l?wm.t-l.t0:9;wm.gap=null;
+    len=l?l.note*(ownSpb()??Math.min(.5,60/+$("bpm").value)):0,since=l?wm.t-l.t0:9;wm.gap=null;
    // the breath may waver right after the attack: too early for the same note once more
    if(wm.again&&since<Math.min(.2,.6*len))wm.peak=level;
    // the tongue nearly stops the sound. A long soft note that only swells and fades has not ended yet
