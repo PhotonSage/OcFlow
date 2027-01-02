@@ -18,7 +18,8 @@ Roles: inventor writes cases, testers run them, lead reproduces, fixes, adds per
 
 - Round 2 C/D and round 3 F/G/H: breath pauses, going back after a pause, trills held long, ringing tone after a jump; metronome accents, bar numbers, chords, spacers, damaged storage, backup marks, old encodings, duplicate titles, playing in (tempo, long breaks); reverb, soft background music, silent microphone, octave error above 3400 Hz; Ctrl+P, phone sideways, pinch zoom, long titles, keyboard shortcuts, high contrast, pasted tunes, no meter.
 
-- Round 4: follow mode now tracks the place over the whole piece (`locate` in wait.js: points per note). Fuzz (480 runs, 8 % slips, dist/night/fuzz.py): ahead by more than 4 notes 19 to 48 -> 0 runs; stuck for more than 15 right notes about 5 % -> 3 % (almost all in the four-note pattern of Carol of the Bells). User journeys: undo after pasting a tune, songs without M:, difficulty menu growing, fingering out of sight at 200 %, German key names, third endings.
+- Round 4: follow mode now tracks the place over the whole piece (`locate` in wait.js: points per note). Fuzz (480 runs, 8 % slips, dist/night/fuzz.py): ahead by more than 4 notes 19 to 48 -> 0 runs; stuck for more than 8 right notes 54 to 79 -> 23 runs, 21 of them in the four-note pattern of Carol of the Bells, where nobody can know the round; it is right again with the first new tone. User journeys: undo after pasting a tune, songs without M:, difficulty menu growing, fingering out of sight at 200 %, German key names, third endings.
+- Round 5: a reviewer read the whole diff (playing in with lyrics, built-in songs edited from a backup, private notes lost when pasting, bar numbers with a pickup, calibration on full storage); an independent tester attacked the tracking (soft playing after loud, one looped note, long grace notes).
 
 ## Ideas / taste (for Benni)
 - Backup file without favourites, tempo and key: include them, or say so?
@@ -36,7 +37,10 @@ Roles: inventor writes cases, testers run them, lead reproduces, fixes, adds per
 - Known limit: very strong waver (dips under 40 %) on long notes counts as a new attack (A7).
 - Known limit: a missed note inside a melody that came before in the same form (Star of the County Down) waits until the melodies differ.
 - record.js: four sixteenths are rounded to eighths.
-- Sweep numbers (sweep.py, lost notes): plain 0, miss5 36, wrong5 4, mix 0, skip16 0; before the night about 600 in all.
+- Sweep numbers (sweep.py, 17 ways of playing times 12 songs): all but one of 204 runs reach the end, 4 notes lost (Star of the County Down, 5 wrong notes in a row); before the night about 600 lost.
+- Repeats: who pauses in the second pass and plays the part again is taken to the first pass (the place is the same music; needs 3 notes after the repeat).
+- Grace notes that are not written and last .12 s or more can move the app on.
+- Player who pauses more than 5 s after every single note: one left-out note is not caught up.
 
 ## Performance (measured, phone emulation on this PC)
 - Playback: computing time per second of music, Theme Vannetaise: soft 191 ms -> about 21, clear 97 -> about 5 (sounds are made 12 s ahead instead of all at once). Estimated from a 24-note part, not measured on a real phone.
