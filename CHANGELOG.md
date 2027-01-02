@@ -3,6 +3,10 @@
 All notable changes to this project. Versions follow [Semantic Versioning](https://semver.org/).
 The version number lives in `VERSION`.
 
+## 0.5.1
+
+- The percent figure beside the tempo is gone. A mark below the slider shows the song's own tempo, and a double click on the slider returns to it
+
 ## 0.5.0
 
 - The playback bar is tidier: volume is just the speaker, its slider opens when you point at it or click it, and the tempo slider, percent and BPM stand together

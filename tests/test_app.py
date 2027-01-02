@@ -75,7 +75,7 @@ with sync_playwright() as p:
     check("built-in songs: no warnings, complete bars, nothing out of range in the original key", page.evaluate(
         "SONGS.filter(s=>!s.user).every(s=>{const r=readBars(s.abc);return !r.warnings.length&&r.bars.slice(1,-1).every(b=>Math.abs(barLen(b)-s.meter)<.01)&&r.bars.flat().every(n=>n.midi===null||n.midi>=57&&n.midi<=79)})"))
     r = page.evaluate("""(()=>{loadSong(1);transpose(2);$('bpm').value=60;$('bpm').oninput();loadSong(0);loadSong(1);const a=[trans,+$('bpm').value];
-        transpose(0);$('pct').onclick();a.push(+$('bpm').value===cur.tempo);return a})()""")
+        transpose(0);$('bpm').ondblclick();a.push(+$('bpm').value===cur.tempo);return a})()""")
     check("transposition and tempo are remembered per song", r == [2, 60, True])
     check("nonsense is rejected", page.evaluate("addSongs('hallo')") == 0)
     # Note test: detection with synthetic signals, scoring with given frequencies
