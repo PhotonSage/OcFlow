@@ -273,7 +273,7 @@ with sync_playwright() as p:
     other.goto(URL)
     check("English by default", other.evaluate("LANG") == "en")
     collect = """(()=>{let t=document.body.innerText;$('pick').click();t+=$('lib').innerText;$('lib').close();openEditor(cur);t+=$('editor').innerText;$('editor').close();
-        $('about').click();t+=$('info-dlg').querySelector('h2').innerText+$('info-dlg').querySelectorAll('p')[0].innerText;$('info-dlg').close();$('test').click();t+=$('tuner').innerText;$('tuner').close();for(const id of ['p-key','p-inst','p-view','tips','p-info']){openPanel(id);t+=$(id).innerText}
+        $('about').click();t+=$('info-dlg').querySelector('h2').innerText+$('info-dlg').querySelectorAll('.hero p, :scope>p')[0].innerText+$('info-dlg').querySelector(':scope>p').innerText;$('info-dlg').close();$('test').click();t+=$('tuner').innerText;$('tuner').close();for(const id of ['p-key','p-inst','p-view','tips','p-info']){openPanel(id);t+=$(id).innerText}
         return t+[...document.querySelectorAll('[title],[placeholder],[aria-label],option')].map(e=>[e.title,e.placeholder,e.getAttribute('aria-label'),e.tagName==='OPTION'?e.text:''].join(' ')).join(' ')})()"""
     german = re.findall(r"\w*[äöüÄÖÜß]\w*|\b(?:und|der|das|Takt|Lied|Noten|Griff|wie|nicht)\b", other.evaluate(collect).replace("Für Elise", ""))  # a title, not German UI
     check(f"no German left in English {sorted(set(german))[:8]}", not german)
@@ -355,6 +355,13 @@ with sync_playwright() as p:
     first.reload()
     check("later visits open the last song", first.evaluate("cur.title") == last)
     first.context.close()
+
+    # --- the About window ---
+    de = browser.new_context().new_page()
+    de.goto(URL); de.click("#lang"); de.wait_for_load_state(); de.click("#about")
+    r = de.evaluate("async()=>{const i=[...document.querySelectorAll('.hero img')];await Promise.all(i.map(x=>x.decode()));return [i.length,document.querySelector('.hero p').textContent]}")
+    check("about: picture and logo load offline, the line is translated", r == [2, "Hilft dir, die Ocarina besser zu spielen."])
+    de.context.close()
 
     # --- private songs and favourites stay out of the public build ---
     with tempfile.TemporaryDirectory() as tmp:

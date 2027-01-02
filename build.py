@@ -4,7 +4,7 @@
   python3 build.py                      -> dist/index.html (only the free songs from songs/)
   python3 build.py --extra private/songs -> dist/index-private.html (plus your own .abc files)
 """
-import argparse, json, os, pathlib, re, webbrowser
+import argparse, base64, json, os, pathlib, re, webbrowser
 
 ROOT = pathlib.Path(__file__).resolve().parent
 NAME = "OcFlow"  # app name, change it here
@@ -25,6 +25,10 @@ def song_text(path):
     return text.replace("\r\n", "\n").replace("\r", "\n")
 
 
+def data_uri(mime, *parts):
+    return f"data:{mime};base64," + base64.b64encode(ROOT.joinpath(*parts).read_bytes()).decode()
+
+
 def build(extra=None, out=None, songs_dir=None):
     files = sorted(pathlib.Path(songs_dir or ROOT / "songs").glob("*.abc"))
     if extra:
@@ -38,7 +42,7 @@ def build(extra=None, out=None, songs_dir=None):
     # escape "<" so that song texts cannot end the script block or open a comment in it
     data = json.dumps(songs, ensure_ascii=False).replace("<", "\\u003c")
     html = read("src", "index.html")
-    for marker in ("/*STYLE*/", "/*VENDOR*/", "/*SONGS*/", "/*APP*/", "{{SOURCE}}", "{{LICENSE}}", "{{ABCJS_LICENSE}}"):
+    for marker in ("/*STYLE*/", "/*VENDOR*/", "/*SONGS*/", "/*APP*/", "{{SOURCE}}", "{{LICENSE}}", "{{ABCJS_LICENSE}}", "{{ART}}", "{{LOGO}}"):
         if html.count(marker) != 1:
             raise SystemExit(f"src/index.html must contain {marker} exactly once (found {html.count(marker)}).")
     fav_file = pathlib.Path(extra) / "favorites.txt" if extra else None
@@ -51,6 +55,8 @@ def build(extra=None, out=None, songs_dir=None):
         "/*APP*/": "\n".join(read("src", "js", n) for n in ORDER),
         "{{NAME}}": NAME,
         "{{VERSION}}": read("VERSION").strip(),
+        "{{ART}}": data_uri("image/webp", "src", "art.webp"),
+        "{{LOGO}}": data_uri("image/svg+xml", "docs", "logo.svg"),
     }
     # AGPL section 13: offer the source code. GitHub Actions sets GITHUB_REPOSITORY ("owner/name").
     repo = os.environ.get("GITHUB_REPOSITORY")

@@ -3,6 +3,10 @@
 All notable changes to this project. Versions follow [Semantic Versioning](https://semver.org/).
 The version number lives in `VERSION`.
 
+## 0.5.2
+
+- The About window opens with a picture: an arm holding an ocarina, and what OcFlow is for
+
 ## 0.5.1
 
 - The percent figure beside the tempo is gone. As soon as you change the tempo, “BPM” is coloured and underlined; click or tap it to return to the song's own tempo

@@ -156,6 +156,13 @@ dialog:focus-visible{outline:none}
 :root[data-theme=dark] svg.ug.cur path{fill:#6e3320!important;stroke:#ff8a4c}
 
 #info-dlg{max-width:640px;width:92vw}#info-dlg pre{white-space:pre-wrap;font-size:12px;color:var(--mute)}#info-dlg summary{cursor:pointer;margin:8px 0}#info-dlg h2 small{font-weight:400;color:var(--mute);font-size:14px}
+/* the start picture of the demo video: same colours in light and dark, sizes follow its own width */
+.hero{container-type:inline-size;position:relative;aspect-ratio:16/9;margin:8px 0 14px;border-radius:12px;overflow:hidden;background:linear-gradient(25deg,#2b2350,#4a3a86);color:#fff}
+.hero>div{position:absolute;left:6.5cqw;top:0;bottom:0;width:47cqw;display:flex;flex-direction:column;justify-content:center}
+.hero .herologo{width:10cqw;height:10cqw;border-radius:22%;box-shadow:0 2px 10px #0004}
+.hero h3{margin:3cqw 0 1.2cqw;font-size:9cqw;line-height:1.1;letter-spacing:-.02em;color:#fff}
+.hero p{margin:0;font-size:max(13px,3.2cqw);line-height:1.4;opacity:.88}
+.hero .heroart{position:absolute;right:3cqw;bottom:.5cqw;height:98%;width:auto}
 #help{width:min(820px,94vw);max-height:92dvh;font-size:14px;line-height:1.5}#help h3{margin:16px 0 2px;font-size:15px}#help p{margin:0 0 8px;color:var(--mute);font-size:13px}#help ol{margin:12px 0;padding-left:20px}
 #help table{width:100%;border-collapse:collapse;margin-bottom:14px}#help td{line-height:1.35;padding:4px 10px 4px 0;border-top:1px solid var(--line)}#help code{font:600 14px ui-monospace,monospace;white-space:nowrap}#help .sheet{width:170px;color:var(--ink)}#help .sheet svg{display:block}
 #help .row small{flex:1;min-width:180px;color:var(--mute)}

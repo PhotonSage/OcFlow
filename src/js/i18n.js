@@ -38,6 +38,7 @@ const DE={
  "Original tempo": "Originaltempo",
  "Back to the original tempo: {n} BPM": "Zurück zum Originaltempo: {n} BPM",
  "Christmas": "Weihnachten",
+ "Helps you become a better ocarina player.": "Hilft dir, die Ocarina besser zu spielen.",
  "Free software. The program code is licensed under the GNU AGPL 3.0; the bundled song arrangements, practice tips and logo under CC BY-SA 4.0. Songs you add yourself are not covered.": "Freie Software. Der Programmcode steht unter der GNU AGPL 3.0, die mitgelieferten Liedfassungen, Übetipps und das Logo unter CC BY-SA 4.0. Selbst hinzugefügte Lieder sind nicht erfasst.",
  "Copyright © 2026 Benjamin Saft and OcFlow contributors. No warranty. The code was largely written with generative AI (Claude).": "Copyright © 2026 Benjamin Saft und die OcFlow-Mitwirkenden. Ohne Gewährleistung. Der Code wurde größtenteils mit generativer KI (Claude) geschrieben.",
  "Source code": "Quellcode",
