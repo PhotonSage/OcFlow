@@ -13,8 +13,6 @@ header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:8px 1
 #transport{position:sticky;top:0;z-index:4;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px 14px;padding:8px 10px;background:var(--bar);box-shadow:0 3px 10px #0002}
 .pill{display:flex;align-items:center;gap:4px;background:var(--panel);border-radius:99px;padding:3px 14px}
 #tempo{display:flex;align-items:center;gap:6px;margin-left:4px}
-/* mark at the original tempo, in line with the middle of the thumb (16px wide) */
-.tslide{display:flex;position:relative}#transport #bpm{margin:0}.tslide:after{content:"";position:absolute;left:calc(7px + (100% - 16px)*var(--orig,0));top:calc(50% + 7px);width:2px;height:6px;border-radius:1px;background:var(--accent2);pointer-events:none}
 .tog{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;cursor:pointer;color:var(--mute)}
 .tog input{position:absolute;opacity:0;pointer-events:none}.tog:has(:checked){background:var(--accent2);color:#fff}.tog:has(:focus-visible){outline:2px solid var(--accent)}
 #rew{border:0;background:none;padding:6px 8px}
@@ -222,7 +220,7 @@ body:has(#waitbar:not([hidden])) .layout{padding-bottom:100vh}
  #wait[aria-pressed=false]~#waitbar #w_msg{font-size:11.5px;line-height:13px}}
 @media(max-width:340px){#wait[aria-pressed=false]~#waitbar #w_msg,#waitbar.ask #w_msg{font-size:11px}#w_msg{font-size:11.5px}#w_note{font-size:16px}#wait[aria-pressed=false]~#waitbar #w_msg{line-height:12.5px}}
 #about,#more,header .right .vol{height:38px}header .right .vol{width:38px}header .right .vol>button{height:100%}
-#pbpm{display:flex;align-items:center;gap:4px;line-height:1.05;font-variant-numeric:tabular-nums}#pbpm small{font-size:9px;color:var(--mute);letter-spacing:.04em}
+#pbpm{display:flex;align-items:center;gap:4px;line-height:1.05;font-variant-numeric:tabular-nums}
 @media(max-width:600px){#pbpm{flex-direction:column;gap:0;min-width:28px}#tempo{gap:5px;margin:0}}
 @media(max-width:600px){#transport{gap:5px}#transport input[type=range]#bpm{width:52px}#rew{padding:6px 3px}#play{margin:-4px 0}#wait{width:40px;flex:none}}
 @media(max-width:380px){.pill .tog{width:27px}#transport input[type=range]#bpm{width:44px}}
@@ -283,3 +281,5 @@ body:has(#waitbar:not([hidden])) .layout{padding-bottom:100vh}
 :root[data-theme=dark]:not(:has(body.printing)) :is(.out,.out *){fill:#cf86de;stroke:#cf86de}:root[data-theme=dark] .miss :is(ellipse,text){fill:#ff6f61;opacity:1}:root[data-theme=dark] .miss line{stroke:#ff6f61}
 @media(forced-colors:active){.switch input,.switch input:after,.tog,.chip,.tile{forced-color-adjust:none}}
 @media(prefers-reduced-motion:reduce){*,:before,:after{transition:none!important;scroll-behavior:auto!important}}
+/* BPM: coloured and a button as soon as the tempo is not the one of the song. Keeps its size */
+#orig{border:0;background:none;padding:6px 2px;margin:-6px 0;font-size:10px;font-weight:600;line-height:1;color:var(--mute);letter-spacing:.04em}#orig:disabled{opacity:1;cursor:default}#orig:not(:disabled){color:var(--accent);text-decoration:underline;text-underline-offset:2px}@media(max-width:600px){#orig{padding:2px 2px 8px;margin:0 0 -8px;font-size:9px}}

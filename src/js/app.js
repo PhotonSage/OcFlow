@@ -301,15 +301,11 @@ function jump(p){const was=playing;halt();pos=Math.max(0,Math.min(seq().length-1
 $("play").onclick=()=>playing?stop():start();
 $("rew").onclick=()=>jump(0);
 $("all").onclick=()=>{halt();const c=curNote();sel=null;pos=Math.max(0,seq().indexOf(c));mark();waitMoved(true)};
-// the song's own tempo is a mark below the slider; a double click on the slider returns to it
-const tempoLabel=()=>{const s=$("bpm");$("pbv").value=s.value;s.parentNode.style.setProperty("--orig",Math.max(0,Math.min(1,(cur.tempo-s.min)/(s.max-s.min))));
- s.title=T("Original tempo: {n} BPM. Double-click to return.",{n:cur.tempo})};
+// “BPM” is the way back: a button as soon as the tempo is not the one of the song
+const tempoLabel=()=>{$("pbv").value=$("bpm").value;const own=+$("bpm").value===cur.tempo,b=$("orig");b.disabled=own;b.title=own?T("Original tempo"):T("Back to the original tempo: {n} BPM",{n:cur.tempo})};
 const keepTempo=()=>store.set("bpm-"+songKey(cur),+$("bpm").value===cur.tempo?"":$("bpm").value);
 $("bpm").oninput=()=>{tempoLabel();keepTempo()};
-const ownTempo=()=>{$("bpm").value=cur.tempo;tempoLabel();keepTempo();if(playing)start()};
-$("bpm").ondblclick=ownTempo;
-// touch screens send no double click on a slider: two quick taps
-{let last=0;$("bpm").addEventListener("pointerup",e=>{if(e.pointerType!=="touch")return;if(e.timeStamp-last<400)setTimeout(ownTempo);last=e.timeStamp})}
+$("orig").onclick=()=>{$("bpm").value=cur.tempo;tempoLabel();keepTempo();if(playing)start()};
 // Typing the tempo: apply on blur or Enter, clamped to the slider range
 {const el=$("pbv");
  el.addEventListener("focus",()=>el.select());

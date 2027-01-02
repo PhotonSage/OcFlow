@@ -75,7 +75,7 @@ with sync_playwright() as p:
     check("built-in songs: no warnings, complete bars, nothing out of range in the original key", page.evaluate(
         "SONGS.filter(s=>!s.user).every(s=>{const r=readBars(s.abc);return !r.warnings.length&&r.bars.slice(1,-1).every(b=>Math.abs(barLen(b)-s.meter)<.01)&&r.bars.flat().every(n=>n.midi===null||n.midi>=57&&n.midi<=79)})"))
     r = page.evaluate("""(()=>{loadSong(1);transpose(2);$('bpm').value=60;$('bpm').oninput();loadSong(0);loadSong(1);const a=[trans,+$('bpm').value];
-        transpose(0);$('bpm').ondblclick();a.push(+$('bpm').value===cur.tempo);return a})()""")
+        transpose(0);$('orig').click();a.push(+$('bpm').value===cur.tempo);return a})()""")
     check("transposition and tempo are remembered per song", r == [2, 60, True])
     check("nonsense is rejected", page.evaluate("addSongs('hallo')") == 0)
     # Note test: detection with synthetic signals, scoring with given frequencies
@@ -235,6 +235,8 @@ with sync_playwright() as p:
     for val in ("110", "999", ""):
         page.fill("#pbv", val); page.press("#pbv", "Enter"); r.append(page.evaluate("[$('bpm').value,$('pbv').value]"))
     check("typing BPM: apply, clamp, discard empty", r == [["110"]*2, ["140"]*2, ["140"]*2])
+    page.evaluate("$('bpm').value=cur.tempo+15;$('bpm').oninput()"); on = page.is_enabled("#orig"); page.focus("#orig"); page.keyboard.press("Enter")
+    check("tempo: BPM leads back to the original tempo", on and page.evaluate("+$('bpm').value===cur.tempo&&+$('pbv').value===cur.tempo&&$('orig').disabled"))
     opened = lambda: page.is_visible("#vol")
     was = page.viewport_size
     page.set_viewport_size({"width": 1200, "height": 900})
