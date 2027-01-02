@@ -2,7 +2,7 @@
 function openPanel(id){for(const b of $("rail").children){const on=b.dataset.panel===id;b.setAttribute("aria-expanded",on);$(b.dataset.panel).classList.toggle("open",on)}
  store.set("panel",id||"")}
 // Draw the sheet again (other width or view) without interrupting playback: the sound is already scheduled
-function redraw(){show();if(playing){const s=seq();for(const e of events)e.el=flat[s[e.pos]].el}mark();if(wm&&wm.done!==undefined)waitShow()}
+function redraw(){show();if(playing){const s=seq();for(const e of events)e.el=flat[s[e.pos]].el}mark();waitRedrawn();if(waitLive())waitShow()}
 for(const b of $("rail").children)b.onclick=()=>{openPanel(b.getAttribute("aria-expanded")==="true"?"":b.dataset.panel);redraw()};
 {const p=store.get("panel");openPanel(p??(innerWidth>860?"p-key":""))}
 

@@ -95,8 +95,9 @@ function micStatus(h,f,level,dt){h.sound=level>.003?0:h.sound+dt;h.tone=f||level
  const el=$("t_mic");el.title=h.name;el.textContent=(h.name?T("Microphone: {x}",{x:h.name})+(msg?" · ":""):"")+msg;el.className=msg?"warn":""}
 function tunerStop(){micRequest++;micStarting=false;tm.running=false;mic?.close();mic=null;tunerUi()}
 function begin(){const mode=tm.mode;let queue=[];
- if(mode==="quiz"){const pool=SETS[$("t_set").value].filter(m=>COVER[m]!==undefined);while(queue.length<8){const m=pool[Math.random()*pool.length|0];if(m!==queue.at(-1))queue.push(m)}}
+ if(mode==="quiz"){const pool=SETS[$("t_set").value].filter(m=>COVER[m]!==undefined);while(pool.length&&queue.length<8){const m=pool[Math.random()*pool.length|0];if(m!==queue.at(-1)||pool.length<2)queue.push(m)}}
  if(mode==="measure")queue=NATURALS.filter(m=>COVER[m]!==undefined);
+ if(["quiz","measure"].includes(mode)&&!queue.length){tunerStop();return show_(null,null,T("OcFlow does not know the notes of your ocarina yet: Instrument → Calibrate ocarina."),"bad")}
  tm={mode,running:true,queue,i:0,results:[],recent:[],quiet:0,mute:0};$("t_live").hidden=false;$("t_report").hidden=true;
  mode==="free"?show_(null,null,T("Play a note.")):mode==="long"?longReset():mode==="cal"?calBegin():newNote();tunerUi()}
 /* Breath trainer: hold one note. The curve shows what your breath does to the pitch. */

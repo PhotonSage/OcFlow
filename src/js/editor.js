@@ -61,10 +61,10 @@ function caret(){const t=$("f_body"),end=t.value.search(/\s*\|\](?=\s*(?:\n[wW]:
  if(a===b&&end>=0&&a>end)a=b=end;return[t,a,b]}
 function changed(t){if(!t.hidden&&matchMedia("(pointer:fine)").matches)t.focus();preview();
  enotes.findLast(n=>n.from>=0&&n.from<t.selectionEnd)?.el.scrollIntoView({block:"nearest"})}
-function insert(str){remember();const[t,a,b]=caret(),pre=t.value.slice(0,a);
+function insert(str){if(rec)recStop();remember();const[t,a,b]=caret(),pre=t.value.slice(0,a);
  t.setRangeText((pre&&!/[\s(}!."]$/.test(pre)&&!str.startsWith(")")&&str!=="-"?" ":"")+str,a,b,"end");changed(t)}
 // Delete the selection, otherwise the last note or sign before the cursor
-function erase(){const[t,a,b]=caret();let from=a;
+function erase(){if(rec)recStop();const[t,a,b]=caret();let from=a;
  if(a===b){const m=t.value.slice(0,a).match(/[ \t]*(?:(?:![a-z]+!|"[^"]*"|\{[^}]*\}|\.)*[=^_]?[A-Ga-gz][,']*[\d\/]*[<>]?|\(3|:\||\|:|\S)\s*$/);if(!m)return;from=m.index}
  remember();t.setRangeText("",from,b,"end");changed(t)}
 // Length in eighths -> notation relative to the song's unit length L:
@@ -160,7 +160,7 @@ $("esave").onclick=async()=>{if(!$("f_title").value.trim()){edTab(false);$("emsg
   if(why){edTab(false);$("emsg").className="warn";$("emsg").textContent=why}else $("editor").close();return}
  if(addSongs(text))$("editor").close();else{$("emsg").className="warn";$("emsg").textContent=T("Not saved: the song has no notes yet, or your browser does not allow saving.")}};
 $("undo").onclick=undo;$("redo").onclick=redo;
-$("f_body").addEventListener("beforeinput",e=>{if(e.inputType==="historyUndo"||e.inputType==="historyRedo")e.preventDefault();else remember()});
+$("f_body").addEventListener("beforeinput",e=>{if(e.inputType==="historyUndo"||e.inputType==="historyRedo")e.preventDefault();else{if(rec)recStop();remember()}});
 $("editor").addEventListener("keydown",e=>{if(!(e.ctrlKey||e.metaKey))return;const k=e.key.toLowerCase();
  if(k==="z"&&!e.shiftKey){e.preventDefault();undo()}else if(k==="y"||(k==="z"&&e.shiftKey)){e.preventDefault();redo()}});
 // Short help: the most important signs, each with its drawing, and a tune to try out

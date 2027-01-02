@@ -115,7 +115,8 @@ function drawCursor(){document.getElementById("cursor")?.remove();const n=flat[c
  if(n.midi!==null)showNote(n.midi+trans,n.step);
  let j=curNote();while(tiedTo(flat[j-1],flat[j]))j--;
  document.querySelectorAll(".ug").forEach(u=>u.classList.toggle("cur",+u.dataset.i===j));info()}
-function setCursor(i){if(sel&&(i<sel[0]||i>sel[1]))sel=null;pos=Math.max(0,seq().indexOf(i));mark()}
+// A note that is played twice: the pass that is nearer to where we are
+function setCursor(i){if(sel&&(i<sel[0]||i>sel[1]))sel=null;const near=pos;pos=seq().reduce((b,x,p)=>x===i&&(b<0||Math.abs(p-near)<Math.abs(b-near))?p:b,-1);pos=Math.max(0,pos);mark()}
 function setSel(a,b){const c=curNote();sel=[Math.min(a,b),Math.max(a,b)];pos=c>=sel[0]&&c<=sel[1]?c-sel[0]:0;mark()}
 const NAMES=LANG==="de"?["C","Cis","D","Es","E","F","Fis","G","Gis","A","B","H"]:["C","C#","D","Eb","E","F","F#","G","G#","A","Bb","B"];
 const LETTERS="CDEFGAB",NAT=[0,2,4,5,7,9,11];
@@ -157,7 +158,7 @@ function show(){layout();keyGrid();facts();ornList();const out=bad(trans);out.fo
  $("range").textContent=unmeasured()?T("OcFlow does not know the notes of your ocarina yet: Instrument → Calibrate ocarina."):out.length?(out.length==1?T("⚠ 1 note (purple) is outside your range."):T("⚠ {n} notes (purple) are outside your range.",{n:out.length})):T("✓ All notes are within your range.");
  const m=notes().map(n=>n.midi+trans);$("srange").textContent=$("range").textContent+(m.length?T(" Lowest note: {a}, highest: {b}.",{a:nname(Math.min(...m)),b:nname(Math.max(...m))}):"");
  $("srange").classList.toggle("warn",out.length>0);}
-function transpose(s){if(!Number.isFinite(s))return;const was=playing;stop();trans=Math.max(-12,Math.min(12,s));store.set("tr-"+songKey(cur),trans);show();mark();panel();if(was)start()}
+function transpose(s){if(!Number.isFinite(s))return;const was=playing;if(!waitLive())stop();trans=Math.max(-12,Math.min(12,s));store.set("tr-"+songKey(cur),trans);show();mark();panel();waitMoved(true);if(was)start()}
 $("down").onclick=e=>{e.preventDefault();low=false;transpose(trans-1)};$("up").onclick=e=>{e.preventDefault();low=false;transpose(trans+1)};
 // Fingering effort: semitones > extra holes (below C) > very high notes
 const cost=s=>notes().reduce((c,n)=>{const m=n.midi+s;if(m<LO||m>HI||COVER[m]===undefined)return c+1000;
@@ -182,7 +183,7 @@ addEventListener("pointerup",()=>{if(!drag)return;if(drag.touch){drag.was=playin
 addEventListener("pointercancel",()=>{const was=drag&&drag.was;drag=null;if(was)start(false)});
 // While the user scrolls, playback does not pull the page back
 let scrolledAt=-1e9;for(const type of["touchmove","wheel"])addEventListener(type,()=>scrolledAt=performance.now(),{passive:true});
-$("score").addEventListener("dblclick",e=>{const i=at(e);if(i===null)return;const b=flat[i].bar,a=flat.indexOf(bars[b][0]);const was=playing;stop();setSel(a,a+bars[b].length-1);pos=0;mark();if(was)start(false)});
+$("score").addEventListener("dblclick",e=>{const i=at(e);if(i===null)return;const b=flat[i].bar,a=flat.indexOf(bars[b][0]);const was=playing;if(!waitLive())stop();setSel(a,a+bars[b].length-1);pos=0;mark();waitMoved(true);if(was)start(false)});
 function tone(f,t,dur,vol,type){const o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=f;o.type=type||"sine";
  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.02);g.gain.setValueAtTime(vol,t+Math.max(.025,dur-.05));g.gain.linearRampToValueAtTime(0,t+dur);
  o.connect(g).connect(master);o.start(t);o.stop(t+dur+.02)}
@@ -260,12 +261,12 @@ function start(countIn=$("cnt").checked){if(!flat.length)return;if(wm)waitStop()
   const ev=events.length&&events[0].s<=t?events[0]:null,el=ev?ev.el:null;
   if(el!==last){last&&last.classList.remove("now");if(el){el.classList.add("now");pos=ev.pos;drawCursor();if(ev.m!==null)lit(ev.m);if(performance.now()-scrolledAt>3000)inSight(el)}last=el}
   if(playing)raf=requestAnimationFrame(draw)})()}
-function stop(){if(typeof waitStop==="function"&&wm&&wm.done!==undefined)waitStop();playing=false;awake();clearInterval(timer);cancelAnimationFrame(raf);events=[];master&&master.disconnect();
+function stop(){if(wm||!$("waitbar").hidden)waitStop();playing=false;awake();clearInterval(timer);cancelAnimationFrame(raf);events=[];master&&master.disconnect();
  els.forEach(e=>e.classList.remove("now"));setBtn($("play"),"play")}
-function jump(p){const was=playing;stop();pos=Math.max(0,Math.min(seq().length-1,p));mark();if(was)start(false)}
+function jump(p){const was=playing;if(!waitLive())stop();pos=Math.max(0,Math.min(seq().length-1,p));mark();waitMoved(true);if(was)start(false)}
 $("play").onclick=()=>playing?stop():start();
 $("rew").onclick=()=>jump(0);
-$("all").onclick=()=>{stop();const c=curNote();sel=null;pos=Math.max(0,seq().indexOf(c));mark()};
+$("all").onclick=()=>{if(!waitLive())stop();const c=curNote();sel=null;pos=Math.max(0,seq().indexOf(c));mark();waitMoved(true)};
 const tempoLabel=()=>{$("bv").value=$("pbv").value=$("bpm").value;$("pct").textContent=Math.round(100*$("bpm").value/cur.tempo)+" %"};
 const keepTempo=()=>store.set("bpm-"+songKey(cur),+$("bpm").value===cur.tempo?"":$("bpm").value);
 $("bpm").oninput=()=>{tempoLabel();keepTempo()};
